@@ -129,7 +129,8 @@
       <div v-if="result" class="result">
         <el-alert v-if="result.status === 'expired'" type="error" :closable="false" :title="result.message" />
         <template v-else>
-          <div class="result-score">得分:{{ result.score }} / {{ result.total }}</div>
+          <div v-if="allGradedFailed" class="result-score">暂无法评分（AI 评分失败，待复核）</div>
+          <div v-else class="result-score">得分:{{ result.score }} / {{ result.total }}</div>
           <el-alert v-if="aiFailedCount" type="warning" :closable="false" show-icon
                     :title="`本卷有 ${aiFailedCount} 道主观题 AI 评分失败，已标记为「待复核」，总分可能偏低。`" />
           <div class="result-body">
@@ -194,6 +195,11 @@ const resultVisible = ref(false)
 const result = ref(null)
 // 本卷 AI 判分失败的主观题数量(结果页据此提示「待复核」与「总分可能偏低」)
 const aiFailedCount = computed(() => (result.value?.items || []).filter((i) => i.aiFailed).length)
+// 整卷题目都被 AI 判分失败 → 0 分不是真实成绩,不展示误导性的「得分: 0 / X」
+const allGradedFailed = computed(() => {
+  const items = result.value?.items || []
+  return items.length > 0 && items.every((i) => i.aiFailed)
+})
 
 const typeName = (t) => ({ 0: '单选', 1: '多选', 2: '判断', 3: '填空', 4: '简答' }[t] || '题')
 const displayAnswer = (v) => (v == null || String(v).trim() === '') ? '未作答' : String(v)
