@@ -21,6 +21,7 @@ services:
       - mysql-data:/var/lib/mysql
       # 首次启动(空数据卷)按文件名字母序执行 sql/*.sql:
       # init.sql(旧版遗留,会多建一个不用的 rag_edu 库) → init_learning.sql(learn_platform 34 张表) → upgrade_*.sql(增量)
+      # sql/demo/ 下的脚本不会被自动执行(子目录被入口脚本忽略),见 README「答辩演示数据准备」
       - ./sql:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]

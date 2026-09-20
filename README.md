@@ -65,6 +65,7 @@ RAG/
 # 1) 准备配置(Windows 用 copy,macOS/Linux 用 cp)
 cp .env.example .env
 #    编辑 .env,填入 LLM_API_KEY 与 EMBED_API_KEY(服务商见下表)
+#    注意:docker compose 默认以 prod 启动,请同时把 JWT_SECRET 设为随机强密钥(>=32 字符),否则后端拒绝启动
 # 2) 一键构建并启动 MySQL + Redis + Chroma + 后端
 #    MySQL 数据卷为空时会自动按序执行 sql/*.sql 完成建库建表
 docker compose up -d --build
@@ -132,6 +133,21 @@ npm run dev    # http://localhost:5174,/api 自动代理到 8080
 6. 「项目辅导」输入项目题目 → 查看 AI 拆解方案。
 7. 「社区」发帖(发帖后进入待审核,本人可见、他人不可见)→ 切换 admin 账号在「内容审核 → 社区帖子」通过 → 切回普通账号确认帖子对他可见。
 8. 管理端:数据看板、内容审核(课程/教材/社区帖)、RAG 检索参数。
+
+### 答辩演示数据准备(可选,手动执行一次)
+
+> 社区/问答里的演示帖子**不会自动出现**:`sql/demo/demo_seed.sql` 位于子目录,MySQL 入口脚本不会执行它(这是刻意设计,避免把演示数据写进生产库)。请在演示前**手动执行一次**下面这条命令。前置条件:后端已成功启动过一次(已自动创建 `admin` / `student` 账号)。
+
+```bash
+# Docker 部署(容器名 rag-mysql;root 密码取自 .env 的 DB_PASSWORD,默认 root123456):
+docker exec -i rag-mysql mysql -uroot -proot123456 < sql/demo/demo_seed.sql
+
+# 本机 MySQL(非 Docker)等价命令:
+mysql -u root -p < sql/demo/demo_seed.sql
+```
+
+- 脚本自带 `USE learn_platform;`,并内置幂等守卫:重复执行不会产生重复帖子/回答/评论;若账号尚未创建则整体空操作(不新建任何用户)。
+- **公共教材**:脚本刻意不预置 `resource` 行(纯 SQL 造出的行 `file_url` 指向真实上传目录内的文件,点开会 404)。请在「我的知识库」上传一份 `sample-materials/` 下的 PDF,并把可见性设为**公开**,再走一遍「管理员审核通过」流程——顺带演示了审核链路。
 
 ## 五、常用环境变量
 
