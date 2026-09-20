@@ -262,6 +262,7 @@ class ExamPracticeServiceTest {
         assertEquals(10, objective.get("score"));           // 客观全对=满分(10)
         assertFalse(objective.containsKey("aiComment"));    // 客观题不透出 AI 字段
         assertFalse(objective.containsKey("aiScore"));
+        assertNotEquals(Boolean.TRUE, objective.get("aiFailed")); // 客观题不标记「待复核」
 
         Map<String, Object> subjective = items.get(1);
         assertEquals(2, subjective.get("order"));
@@ -274,6 +275,7 @@ class ExamPracticeServiceTest {
         assertEquals(0.0, (double) subjective.get("score"), 1e-9);
         assertEquals("AI评分失败,待人工复核", subjective.get("aiComment")); // 失败仍透出
         assertEquals(0.0, (double) subjective.get("aiScore"), 1e-9);
+        assertEquals(Boolean.TRUE, subjective.get("aiFailed")); // AI 判分失败 → 前端显示「待复核」而非「错」
 
         // 作答落库与判分副作用:客观对 -> isCorrect=1;主观 AI 评分失败 -> 不入错题本、不写 AI 诊断
         ArgumentCaptor<ExamAnswer> eaCaptor = ArgumentCaptor.forClass(ExamAnswer.class);

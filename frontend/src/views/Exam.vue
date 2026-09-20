@@ -130,11 +130,14 @@
         <el-alert v-if="result.status === 'expired'" type="error" :closable="false" :title="result.message" />
         <template v-else>
           <div class="result-score">得分:{{ result.score }} / {{ result.total }}</div>
+          <el-alert v-if="aiFailedCount" type="warning" :closable="false" show-icon
+                    :title="`本卷有 ${aiFailedCount} 道主观题 AI 评分失败，已标记为「待复核」，总分可能偏低。`" />
           <div class="result-body">
             <div v-for="(item, i) in (result.items || [])" :key="i" class="result-item">
               <div class="ri-head">
                 <span class="ri-title">第 {{ item.order ?? (i + 1) }} 题 · {{ typeName(item.qtype) }}</span>
-                <el-tag :type="item.correct ? 'success' : 'danger'" size="small">{{ item.correct ? '对' : '错' }}</el-tag>
+                <el-tag v-if="item.aiFailed" type="warning" size="small">待复核</el-tag>
+                <el-tag v-else :type="item.correct ? 'success' : 'danger'" size="small">{{ item.correct ? '对' : '错' }}</el-tag>
               </div>
               <div class="ri-stem">{{ item.stem || '—' }}</div>
               <div v-if="item.options?.length" class="ri-options">
@@ -189,6 +192,8 @@ const loadingMistakes = ref(false)
 
 const resultVisible = ref(false)
 const result = ref(null)
+// 本卷 AI 判分失败的主观题数量(结果页据此提示「待复核」与「总分可能偏低」)
+const aiFailedCount = computed(() => (result.value?.items || []).filter((i) => i.aiFailed).length)
 
 const typeName = (t) => ({ 0: '单选', 1: '多选', 2: '判断', 3: '填空', 4: '简答' }[t] || '题')
 const displayAnswer = (v) => (v == null || String(v).trim() === '') ? '未作答' : String(v)

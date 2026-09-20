@@ -312,6 +312,9 @@ public class ExamPracticeService {
                         "correctAnswer", q.getAnswer(),
                         "analysis", q.getAnalysis(),
                         "correct", sub >= 60,
+                        // correct 保留"未通过判定"语义以维持总计分口径与既有测试一致;AI 判分失败这种
+                        // "无结论"状态由 aiFailed 单独表达,UI 据此显示「待复核」而非「错」。
+                        "aiFailed", aiFailed,
                         "score", score * sub / 100.0,
                         "aiComment", ea.getAiComment(),
                         "aiScore", ea.getAiScore()));
