@@ -149,7 +149,7 @@ public class ChatService {
             return Flux.concat(refs, deltas, done);
         }).onErrorResume(e -> {
             // 对外事件用统一文案(原始异常由 ErrorText 记入日志),避免流式失败时把内部细节推到前端
-            return Flux.just(event("error", ErrorText.of("生成失败", e, "userId=" + userId)));
+            return Flux.just(event("error", ErrorText.of("回答生成失败", e, "userId=" + userId)));
         });
     }
 

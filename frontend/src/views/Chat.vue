@@ -158,7 +158,7 @@ const send = async () => {
             // done 数据异常不阻塞收尾
           }
         } else if (type === 'error') {
-          if (!msg.content) msg.content = '回答生成失败: ' + (data || '未知错误')
+          if (!msg.content) msg.content = data || '回答生成失败,请稍后重试'
         }
       }
     )
