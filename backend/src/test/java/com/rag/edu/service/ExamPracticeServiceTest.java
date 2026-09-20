@@ -3,6 +3,7 @@ package com.rag.edu.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rag.edu.common.BizException;
 import com.rag.edu.dto.QuestionDtos.GeneratedQuestion;
+import com.rag.edu.dto.QuestionDtos.GradeItem;
 import com.rag.edu.dto.QuestionDtos.GradeReq;
 import com.rag.edu.entity.ExamAnswer;
 import com.rag.edu.entity.ExamRecord;
@@ -14,7 +15,10 @@ import com.rag.edu.entity.Question;
 import com.rag.edu.mapper.*;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 
 import java.time.LocalDateTime;
@@ -36,13 +40,14 @@ class ExamPracticeServiceTest {
     private final PaperMapper paperMapper = mock(PaperMapper.class);
     private final PaperQuestionMapper paperQuestionMapper = mock(PaperQuestionMapper.class);
     private final ExamRecordMapper examRecordMapper = mock(ExamRecordMapper.class);
+    private final ExamAnswerMapper examAnswerMapper = mock(ExamAnswerMapper.class);
     private final MistakeMapper mistakeMapper = mock(MistakeMapper.class);
     private final KnowledgePointMapper knowledgePointMapper = mock(KnowledgePointMapper.class);
     private final AiDiagnosisMapper aiDiagnosisMapper = mock(AiDiagnosisMapper.class);
     private final ChatModel chatModel = mock(ChatModel.class);
     private final ExamPracticeService service = new ExamPracticeService(chatModel, objectMapper,
             mock(ExamSourceMapper.class), questionMapper, paperMapper, paperQuestionMapper,
-            examRecordMapper, mock(ExamAnswerMapper.class), mistakeMapper,
+            examRecordMapper, examAnswerMapper, mistakeMapper,
             knowledgePointMapper, aiDiagnosisMapper, mock(StudyLogService.class),
             mock(CourseAccessService.class), mock(QuotaService.class));
 
@@ -215,6 +220,205 @@ class ExamPracticeServiceTest {
         assertEquals(5L, captor.getValue().getKpId());
         assertEquals(11L, captor.getValue().getRefId());
         assertTrue(captor.getValue().getContent().contains("链式法则"));
+    }
+
+    // ---- 回归:cb45aa2「逐题明细透出」不改变判分语义 ----
+
+    @Test
+    void gradeExposesFullPerQuestionDetailAndKeepsScoringSemantics() {
+        ExamRecord exam = exam(5L, 1L, 0, LocalDateTime.now());
+        when(examRecordMapper.selectById(5L)).thenReturn(exam);
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(
+                paperQuestion(101L, 10, 0), paperQuestion(102L, 10, 1)));
+        when(examRecordMapper.claim(any(), any(), any(Integer.class), any())).thenReturn(1);
+        when(questionMapper.selectById(101L))
+                .thenReturn(question(101L, 0, "客观题干", "[\"A.甲\",\"B.乙\"]", "A", "客观解析"));
+        when(questionMapper.selectById(102L))
+                .thenReturn(question(102L, 4, "主观题干", null, "参考答案", "主观解析"));
+        // 主观题无 sub>=60 的 AI 返回 -> 走降级占位分支
+        when(chatModel.call(any(Prompt.class))).thenThrow(new RuntimeException("ai down"));
+
+        Map<String, Object> result = service.grade(1L, new GradeReq(5L, List.of(
+                new GradeItem(101L, "A"), new GradeItem(102L, "我的作答"))));
+
+        assertEquals("submitted", result.get("status"));
+        assertEquals(10.0, (double) result.get("score"), 1e-9);   // 客观满分10 + 主观0
+        assertEquals(20.0, (double) result.get("total"), 1e-9);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = (List<Map<String, Object>>) result.get("items");
+        assertEquals(2, items.size());
+
+        Map<String, Object> objective = items.get(0);
+        assertEquals(1, objective.get("order"));            // 1 基且随试卷顺序递增
+        assertEquals(101L, objective.get("questionId"));
+        assertEquals(0, objective.get("qtype"));
+        assertEquals("客观题干", objective.get("stem"));
+        assertEquals(List.of("A.甲", "B.乙"), objective.get("options"));
+        assertEquals("A", objective.get("userAnswer"));
+        assertEquals("A", objective.get("correctAnswer"));
+        assertEquals("客观解析", objective.get("analysis"));
+        assertEquals(Boolean.TRUE, objective.get("correct"));
+        assertEquals(10, objective.get("score"));           // 客观全对=满分(10)
+        assertFalse(objective.containsKey("aiComment"));    // 客观题不透出 AI 字段
+        assertFalse(objective.containsKey("aiScore"));
+
+        Map<String, Object> subjective = items.get(1);
+        assertEquals(2, subjective.get("order"));
+        assertEquals(4, subjective.get("qtype"));
+        assertEquals(List.of(), subjective.get("options")); // 非选择题选项为空数组,非 null
+        assertEquals("我的作答", subjective.get("userAnswer"));
+        assertEquals("参考答案", subjective.get("correctAnswer"));
+        assertEquals("主观解析", subjective.get("analysis"));
+        assertEquals(Boolean.FALSE, subjective.get("correct"));
+        assertEquals(0.0, (double) subjective.get("score"), 1e-9);
+        assertEquals("AI评分失败,待人工复核", subjective.get("aiComment")); // 失败仍透出
+        assertEquals(0.0, (double) subjective.get("aiScore"), 1e-9);
+
+        // 作答落库与判分副作用:客观对 -> isCorrect=1;主观失败 -> 错题入库,但不写 AI 诊断
+        ArgumentCaptor<ExamAnswer> eaCaptor = ArgumentCaptor.forClass(ExamAnswer.class);
+        verify(examAnswerMapper, times(2)).insert(eaCaptor.capture());
+        assertEquals(1, eaCaptor.getAllValues().get(0).getIsCorrect());
+        assertNull(eaCaptor.getAllValues().get(0).getAiComment());
+        assertEquals("AI评分失败,待人工复核", eaCaptor.getAllValues().get(1).getAiComment());
+        verify(mistakeMapper, times(1)).insert(any(Mistake.class)); // 仅主观题计入错题
+        verify(aiDiagnosisMapper, never()).insert(any(com.rag.edu.entity.AiDiagnosis.class));
+    }
+
+    @Test
+    void gradeExposesAiCommentAndScoreOnSuccessfulSubjectiveGrade() {
+        ExamRecord exam = exam(5L, 1L, 0, LocalDateTime.now());
+        when(examRecordMapper.selectById(5L)).thenReturn(exam);
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(paperQuestion(401L, 10, 0)));
+        when(examRecordMapper.claim(any(), any(), any(Integer.class), any())).thenReturn(1);
+        when(questionMapper.selectById(401L))
+                .thenReturn(question(401L, 4, "简答题干", null, "参考答案", "解析"));
+        when(chatModel.call(any(Prompt.class))).thenReturn(reflectiveChatResponse(
+                "{\"score\":80.0,\"comment\":\"结构清晰,论证充分\"}"));
+
+        Map<String, Object> result = service.grade(1L,
+                new GradeReq(5L, List.of(new GradeItem(401L, "我的作答"))));
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = (List<Map<String, Object>>) result.get("items");
+        assertEquals(1, items.size());
+        Map<String, Object> item = items.get(0);
+        assertEquals(4, item.get("qtype"));
+        assertEquals(Boolean.TRUE, item.get("correct"));            // 80>=60
+        assertEquals(8.0, (double) item.get("score"), 1e-9);       // 按 AI 百分比折算 10*80/100
+        assertEquals("结构清晰,论证充分", item.get("aiComment"));
+        assertEquals(80.0, (double) item.get("aiScore"), 1e-9);
+        assertEquals(8.0, (double) result.get("score"), 1e-9);
+        verify(mistakeMapper, never()).insert(any(Mistake.class));  // 及格不入错题本
+        verify(aiDiagnosisMapper, times(1)).insert(any(com.rag.edu.entity.AiDiagnosis.class));
+    }
+
+    @Test
+    void gradeToleratesNullAnswerAndAnalysisAndUnansweredQuestion() throws Exception {
+        ExamRecord exam = exam(5L, 1L, 0, LocalDateTime.now());
+        when(examRecordMapper.selectById(5L)).thenReturn(exam);
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(
+                paperQuestion(201L, 10, 0), paperQuestion(202L, 10, 1)));
+        when(examRecordMapper.claim(any(), any(), any(Integer.class), any())).thenReturn(1);
+        when(questionMapper.selectById(201L))                       // answer/analysis 均为 null
+                .thenReturn(question(201L, 0, "题干A", null, null, null));
+        when(questionMapper.selectById(202L))
+                .thenReturn(question(202L, 0, "题干B", null, "对", "解析B"));
+
+        // 202 未作答(GradeReq 里缺该 questionId)
+        Map<String, Object> result = service.grade(1L,
+                new GradeReq(5L, List.of(new GradeItem(201L, "B"))));
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = (List<Map<String, Object>>) result.get("items");
+        assertEquals(2, items.size());
+        Map<String, Object> a = items.get(0);
+        assertNull(a.get("correctAnswer"));
+        assertNull(a.get("analysis"));
+        assertEquals(Boolean.FALSE, a.get("correct"));               // null 答案 vs "B" 判错,不 NPE
+        Map<String, Object> b = items.get(1);
+        assertEquals("", b.get("userAnswer"));                       // 未作答 -> 空串而非 null
+        assertEquals(Boolean.FALSE, b.get("correct"));
+
+        String json = objectMapper.writeValueAsString(items);        // 含 null 仍可序列化
+        assertTrue(json.contains("\"userAnswer\":\"\""));
+        assertTrue(json.contains("\"analysis\":null"));
+    }
+
+    @Test
+    void gradeRoutesNullQtypeQuestionToAiGradingWithoutNpe() {
+        ExamRecord exam = exam(5L, 1L, 0, LocalDateTime.now());
+        when(examRecordMapper.selectById(5L)).thenReturn(exam);
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(paperQuestion(301L, 10, 0)));
+        when(examRecordMapper.claim(any(), any(), any(Integer.class), any())).thenReturn(1);
+        when(questionMapper.selectById(301L))
+                .thenReturn(question(301L, null, "qtype为空的题", null, "答案", "解析"));
+        when(chatModel.call(any(Prompt.class))).thenThrow(new RuntimeException("ai down"));
+
+        Map<String, Object> result = service.grade(1L,
+                new GradeReq(5L, List.of(new GradeItem(301L, "任意作答"))));
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = (List<Map<String, Object>>) result.get("items");
+        assertNull(items.get(0).get("qtype"));
+        assertTrue(items.get(0).containsKey("aiComment")); // 走主观题分支(含 AI 字段)
+        assertEquals("AI评分失败,待人工复核", items.get(0).get("aiComment"));
+    }
+
+    @Test
+    void gradeRejectsAnswerBelongingToAnotherPaper() {
+        ExamRecord exam = exam(5L, 1L, 0, LocalDateTime.now());
+        when(examRecordMapper.selectById(5L)).thenReturn(exam);
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(paperQuestion(501L, 10, 0)));
+
+        BizException error = assertThrows(BizException.class, () -> service.grade(1L,
+                new GradeReq(5L, List.of(new GradeItem(999L, "x")))));
+
+        assertEquals("提交内容包含不属于该试卷的题目", error.getMessage());
+    }
+
+    @Test
+    void expiredExamResultStillOmitsItemDetails() {
+        ExamRecord exam = exam(5L, 1L, 0, LocalDateTime.now().minusMinutes(31));
+        when(examRecordMapper.selectById(5L)).thenReturn(exam);
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of());
+        when(examRecordMapper.claim(any(), any(), any(Integer.class), any())).thenReturn(1);
+
+        Map<String, Object> result = service.grade(1L, new GradeReq(5L, List.of()));
+
+        assertEquals("expired", result.get("status"));
+        assertFalse(result.containsKey("items"));
+    }
+
+    /** 构造一个返回固定文本内容的 ChatResponse,供主观题 AI 评分路径使用 */
+    private static ChatResponse reflectiveChatResponse(String content) {
+        return new ChatResponse(List.of(new Generation(new AssistantMessage(content))));
+    }
+
+    private static PaperQuestion paperQuestion(Long questionId, int score, int orderNum) {
+        PaperQuestion pq = new PaperQuestion();
+        pq.setPaperId(2L);
+        pq.setQuestionId(questionId);
+        pq.setScore(score);
+        pq.setOrderNum(orderNum);
+        return pq;
+    }
+
+    private static Question question(Long questionId, Integer qtype, String stem,
+                                     String options, String answer, String analysis) {
+        Question q = new Question();
+        q.setQuestionId(questionId);
+        q.setQtype(qtype);
+        q.setStem(stem);
+        q.setOptions(options);
+        q.setAnswer(answer);
+        q.setAnalysis(analysis);
+        return q;
     }
 
     private static Paper paper(Long paperId, Long userId, int durationMin) {
