@@ -93,8 +93,8 @@ const startBallDrag = (e) => {
     ball.y = clamp(oy + dy, 4, window.innerHeight - BALL_H - 4)
   }
   const up = () => {
-    window.removeEventListener('pointermove', move)
-    window.removeEventListener('pointerup', up)
+    window.removeEventListener('mousemove', move)
+    window.removeEventListener('mouseup', up)
     savePos()
   }
   window.addEventListener('mousemove', move)
