@@ -74,6 +74,7 @@ cd frontend && npm install && npm run dev    # http://localhost:5174
 
 - 后端地址 `http://localhost:8080`,首次启动自动创建账号 **admin/admin123(管理员)、student/123456(用户)**。
 - 常用命令:`docker compose logs -f backend` 查看后端日志;`docker compose down` 停止(数据保留在命名卷,删卷需 `docker compose down -v`)。
+- 安全默认:`docker compose` 默认以 `prod` profile 启动(启用 JWT 弱密钥启动拦截、关闭 SQL 打印);因此 `.env` 中必须设置非默认的强 `JWT_SECRET`,否则后端会拒绝启动。本地开发如需 `dev`,在 `.env` 中设置 `SPRING_PROFILES_ACTIVE=dev`。
 - 说明:首次建库会执行全部 `sql/*.sql`,其中旧版 `init.sql` 会多建一个不使用的 `rag_edu` 库,可忽略。
 - **使用本机嵌入服务(localhost:9100)的用户注意**:容器内 `localhost` 指容器自身,需在 `.env` 中设置 `EMBED_BASE_URL=http://host.docker.internal:9100` 并先在宿主机启动该服务(`.venv/Scripts/python.exe scripts/embed_server.py`);使用云端 SiliconFlow 嵌入则无需此设置。
 
@@ -145,7 +146,7 @@ npm run dev    # http://localhost:5174,/api 自动代理到 8080
 | `OCR_BASE_URL` | (空) | OCR 服务(PaddleOCR),扫描件解析用 |
 | `RERANK_API_KEY` | (空) | 重排模型 Key,为空则关闭重排(可复用 EMBED_API_KEY) |
 | `JWT_SECRET` | (内置默认值) | JWT 签名密钥,**对外部署必改**(随机字符串 ≥32 字符,如 `openssl rand -base64 32`;更换后所有已登录用户失效);`prod` 下仍为默认值将导致启动失败 |
-| `SPRING_PROFILES_ACTIVE` | `dev` | 运行 profile;本机开发留默认,**对外部署设为 `prod`**(启用 JWT 默认密钥启动拦截、关闭 SQL 打印,见「设计与安全取舍说明」) |
+| `SPRING_PROFILES_ACTIVE` | `prod`(Docker 部署)/ `dev`(本机启动) | 运行 profile;`docker compose` 默认以 `prod` 启动(启用 JWT 默认密钥启动拦截、关闭 SQL 打印),本机手动启动默认 `dev`。本地开发走 Docker 时如需 `dev`,在 `.env` 中覆盖为 `dev`(见「设计与安全取舍说明」) |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:5174` | 允许跨域的前端来源(逗号分隔),**对外部署改为可信域名白名单**,勿用 `*` |
 | `QUOTA_ENABLED` / `QUOTA_*_LIMIT` | true / 见 application.yml | 每月每用户 AI 用量配额(0=不限;管理员不受限) |
 | `NEWS_FETCH_CRON` | `0 0 9 * * ?` | 知识资讯定时抓取(默认每天早上 9:00) |

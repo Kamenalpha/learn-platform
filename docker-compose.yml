@@ -73,6 +73,9 @@ services:
       chroma:
         condition: service_healthy
     environment:
+      # 安全默认:部署侧默认 prod(启用 JWT 弱密钥启动拦截、关闭 SQL 打印);
+      # 本地开发如需 dev,请在 .env 中显式覆盖 SPRING_PROFILES_ACTIVE=dev
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       DB_HOST: mysql
       DB_NAME: learn_platform
       DB_USER: root
