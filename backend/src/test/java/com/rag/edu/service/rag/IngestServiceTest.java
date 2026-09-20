@@ -69,4 +69,33 @@ class IngestServiceTest {
         assertFalse(saved.getFailReason().contains("poppler"));
         assertFalse(saved.getFailReason().contains("/opt/secret"));
     }
+
+    @Test
+    void bizExceptionBranchRethrowsOriginalMessageAndStoresItAsFailReason() {
+        DocResource res = new DocResource();
+        res.setResourceId(7L);
+        res.setCourseId(2L);
+        res.setTitle("讲义");
+        res.setFileUrl("abc.pdf");
+        res.setFileType("pdf");
+        Course course = new Course();
+        course.setCourseName("操作系统");
+        when(resourceMapper.selectById(7L)).thenReturn(res);
+        when(courseMapper.selectById(2L)).thenReturn(course);
+        when(kbConfigService.get()).thenReturn(new KbConfig(10, 0.3, 800, 100, null, false));
+        when(props.getUploadDir()).thenReturn("uploads");
+        when(extractor.extract(any(), any())).thenThrow(new BizException("未解析到文本内容"));
+
+        BizException error = assertThrows(BizException.class, () -> service.ingest(7L));
+
+        // BizException 分支原样重抛,不经 ErrorText 二次包装(这正是刻意保留 e.getMessage() 的理由)
+        assertEquals("未解析到文本内容", error.getMessage());
+
+        // fail_reason 存业务自撰的可操作提示(而非原始异常)
+        ArgumentCaptor<DocResource> captor = ArgumentCaptor.forClass(DocResource.class);
+        verify(resourceMapper).updateById(captor.capture());
+        DocResource saved = captor.getValue();
+        assertEquals(2, saved.getParseStatus());
+        assertEquals("未解析到文本内容", saved.getFailReason());
+    }
 }
