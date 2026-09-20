@@ -12,6 +12,7 @@ import com.rag.edu.service.DocumentService;
 import com.rag.edu.service.KbConfigService;
 import com.rag.edu.service.rag.RetrievalService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,6 +26,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/admin/kb")
 @RequiredArgsConstructor
+@Slf4j
 public class KbController {
 
     private final KbConfigService kbConfigService;
@@ -66,6 +68,7 @@ public class KbController {
                 ok++;
             } catch (Exception e) {
                 fail++;
+                log.warn("课程 {} 文档 {} 重建失败", courseId, doc.getResourceId(), e);
             }
         }
         Map<String, Object> data = new LinkedHashMap<>();
