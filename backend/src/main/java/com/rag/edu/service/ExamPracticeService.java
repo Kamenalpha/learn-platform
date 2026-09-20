@@ -36,6 +36,14 @@ public class ExamPracticeService {
     /** 试卷/题目出处扩展值:3=变式训练(原枚举 0教材块 1用户重点 2样卷) */
     static final int SOURCE_VARIANT = 3;
 
+    /**
+     * AI 判分降级时的评语文案与判定前缀。产出(aiGrade)与消费(grade 的错题守卫、
+     * recordAiDiagnosis)必须共用这两个常量——此前是三处字面量,任一处改字即静默失配:
+     * 守卫失效会把「AI 失败」当「答错」写入错题本,或把占位文案当真实诊断写进学习画像。
+     */
+    private static final String AI_FAIL_PREFIX = "AI评分失败";
+    private static final String AI_FAIL_COMMENT = AI_FAIL_PREFIX + ",待人工复核";
+
     private final ChatClient chatClient;
     private final ObjectMapper objectMapper;
     private final ExamSourceMapper sourceMapper;
@@ -295,13 +303,13 @@ public class ExamPracticeService {
                 ea.setAiScore(sub);
                 ea.setAiComment(String.valueOf(grade.get("comment")));
                 got += score * sub / 100.0;
-                // AI 评分失败(aiGrade 降级:score=0、comment="AI评分失败,待人工复核")不得当作"答错"写入错题本;
+                // AI 评分失败(aiGrade 降级:score=0、comment 见 AI_FAIL_COMMENT)不得当作"答错"写入错题本;
                 // 判据与 recordAiDiagnosis 完全一致。真实低分(如交白卷、AI 正常判低分)仍照常入库。
-                boolean aiFailed = ea.getAiComment() != null && ea.getAiComment().startsWith("AI评分失败");
+                boolean aiFailed = ea.getAiComment() != null && ea.getAiComment().startsWith(AI_FAIL_PREFIX);
                 if (sub < 60 && !aiFailed) {
                     upsertMistake(userId, q.getQuestionId());
                 }
-                // 主观题额外透出 AI 评语与 AI 得分(来自 ea,降级语义不变:失败仍为 "AI评分失败,待人工复核"/0)
+                // 主观题额外透出 AI 评语与 AI 得分(来自 ea,降级语义不变:失败仍为 AI_FAIL_COMMENT/0)
                 itemResults.add(map(
                         "order", order,
                         "questionId", q.getQuestionId(),
@@ -349,7 +357,7 @@ public class ExamPracticeService {
      */
     void recordAiDiagnosis(Long userId, Question q, ExamAnswer ea) {
         String comment = ea.getAiComment();
-        if (comment == null || comment.isBlank() || comment.startsWith("AI评分失败")) {
+        if (comment == null || comment.isBlank() || comment.startsWith(AI_FAIL_PREFIX)) {
             return;
         }
         try {
@@ -389,8 +397,8 @@ public class ExamPracticeService {
             return map("score", result == null ? 0 : result.score(),
                     "comment", result == null ? "" : result.comment());
         } catch (Exception e) {
-            log.warn("主观题AI评分失败,待人工复核: {}", e.getMessage());
-            return map("score", 0, "comment", "AI评分失败,待人工复核");
+            log.warn("{}: {}", AI_FAIL_COMMENT, e.getMessage());
+            return map("score", 0, "comment", AI_FAIL_COMMENT);
         }
     }
 
