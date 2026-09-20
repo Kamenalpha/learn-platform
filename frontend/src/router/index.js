@@ -47,7 +47,12 @@ router.beforeEach((to) => {
     return '/kb'
   }
   if (to.meta.admin) {
-    const userInfo = JSON.parse(localStorage.getItem('userInfo') || 'null')
+    let userInfo = null
+    try {
+      userInfo = JSON.parse(localStorage.getItem('userInfo') || 'null')
+    } catch (e) {
+      userInfo = null
+    }
     if (userInfo?.role !== 1) {
       ElMessage.error('该页面仅管理员可访问')
       return '/kb'
