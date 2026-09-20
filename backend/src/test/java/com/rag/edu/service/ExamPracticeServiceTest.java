@@ -275,13 +275,13 @@ class ExamPracticeServiceTest {
         assertEquals("AI评分失败,待人工复核", subjective.get("aiComment")); // 失败仍透出
         assertEquals(0.0, (double) subjective.get("aiScore"), 1e-9);
 
-        // 作答落库与判分副作用:客观对 -> isCorrect=1;主观失败 -> 错题入库,但不写 AI 诊断
+        // 作答落库与判分副作用:客观对 -> isCorrect=1;主观 AI 评分失败 -> 不入错题本、不写 AI 诊断
         ArgumentCaptor<ExamAnswer> eaCaptor = ArgumentCaptor.forClass(ExamAnswer.class);
         verify(examAnswerMapper, times(2)).insert(eaCaptor.capture());
         assertEquals(1, eaCaptor.getAllValues().get(0).getIsCorrect());
         assertNull(eaCaptor.getAllValues().get(0).getAiComment());
         assertEquals("AI评分失败,待人工复核", eaCaptor.getAllValues().get(1).getAiComment());
-        verify(mistakeMapper, times(1)).insert(any(Mistake.class)); // 仅主观题计入错题
+        verify(mistakeMapper, never()).insert(any(Mistake.class)); // AI 评分失败 ≠ 答错:不入错题本
         verify(aiDiagnosisMapper, never()).insert(any(com.rag.edu.entity.AiDiagnosis.class));
     }
 
@@ -393,6 +393,62 @@ class ExamPracticeServiceTest {
 
         assertEquals("expired", result.get("status"));
         assertFalse(result.containsKey("items"));
+    }
+
+    // ---- 回归:AI 评分失败 ≠ 学生答错(错题本守卫) ----
+
+    @Test
+    void aiGradeFailureDoesNotPolluteMistakeBook() {
+        ExamRecord exam = exam(5L, 1L, 0, LocalDateTime.now());
+        when(examRecordMapper.selectById(5L)).thenReturn(exam);
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(paperQuestion(601L, 10, 0)));
+        when(examRecordMapper.claim(any(), any(), any(Integer.class), any())).thenReturn(1);
+        when(questionMapper.selectById(601L))
+                .thenReturn(question(601L, 4, "简答", null, "参考答案", "解析"));
+        when(chatModel.call(any(Prompt.class))).thenThrow(new RuntimeException("llm down"));
+
+        service.grade(1L, new GradeReq(5L, List.of(new GradeItem(601L, "作答"))));
+
+        // 失败降级(score=0、comment="AI评分失败,待人工复核")不得当作"答错"写入错题本
+        verify(mistakeMapper, never()).insert(any(Mistake.class));
+        // 但作答仍照常落库
+        verify(examAnswerMapper, times(1)).insert(any(ExamAnswer.class));
+    }
+
+    @Test
+    void realLowAiScoreStillRecordsMistake() {
+        ExamRecord exam = exam(5L, 1L, 0, LocalDateTime.now());
+        when(examRecordMapper.selectById(5L)).thenReturn(exam);
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(paperQuestion(602L, 10, 0)));
+        when(examRecordMapper.claim(any(), any(), any(Integer.class), any())).thenReturn(1);
+        when(questionMapper.selectById(602L))
+                .thenReturn(question(602L, 4, "简答", null, "参考答案", "解析"));
+        when(chatModel.call(any(Prompt.class))).thenReturn(reflectiveChatResponse(
+                "{\"score\":30.0,\"comment\":\"要点缺失,建议补充\"}"));
+
+        service.grade(1L, new GradeReq(5L, List.of(new GradeItem(602L, "作答"))));
+
+        // AI 正常判低分(30 < 60)属真实答错,仍入错题本(防守卫被写成"主观题一律不入库")
+        verify(mistakeMapper, times(1)).insert(any(Mistake.class));
+        verify(aiDiagnosisMapper, times(1)).insert(any(com.rag.edu.entity.AiDiagnosis.class));
+    }
+
+    @Test
+    void wrongObjectiveAnswerStillRecordsMistake() {
+        ExamRecord exam = exam(5L, 1L, 0, LocalDateTime.now());
+        when(examRecordMapper.selectById(5L)).thenReturn(exam);
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(paperQuestion(603L, 10, 0)));
+        when(examRecordMapper.claim(any(), any(), any(Integer.class), any())).thenReturn(1);
+        when(questionMapper.selectById(603L))
+                .thenReturn(question(603L, 0, "单选", "[\"A.甲\",\"B.乙\"]", "A", "解析"));
+
+        service.grade(1L, new GradeReq(5L, List.of(new GradeItem(603L, "B"))));
+
+        // 客观题答错仍照常入库(守卫不得误伤客观题路径)
+        verify(mistakeMapper, times(1)).insert(any(Mistake.class));
     }
 
     /** 构造一个返回固定文本内容的 ChatResponse,供主观题 AI 评分路径使用 */

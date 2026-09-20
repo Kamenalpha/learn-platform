@@ -294,7 +294,10 @@ public class ExamPracticeService {
                 ea.setAiScore(sub);
                 ea.setAiComment(String.valueOf(grade.get("comment")));
                 got += score * sub / 100.0;
-                if (sub < 60) {
+                // AI 评分失败(aiGrade 降级:score=0、comment="AI评分失败,待人工复核")不得当作"答错"写入错题本;
+                // 判据与 recordAiDiagnosis 完全一致。真实低分(如交白卷、AI 正常判低分)仍照常入库。
+                boolean aiFailed = ea.getAiComment() != null && ea.getAiComment().startsWith("AI评分失败");
+                if (sub < 60 && !aiFailed) {
                     upsertMistake(userId, q.getQuestionId());
                 }
                 // 主观题额外透出 AI 评语与 AI 得分(来自 ea,降级语义不变:失败仍为 "AI评分失败,待人工复核"/0)
