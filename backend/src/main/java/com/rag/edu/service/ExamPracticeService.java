@@ -248,7 +248,9 @@ public class ExamPracticeService {
         List<Map<String, Object>> itemResults = new ArrayList<>();
         double total = 0, got = 0;
         boolean gradeQuotaChecked = false;
-        for (PaperQuestion pq : pqs) {
+        for (int pqIndex = 0; pqIndex < pqs.size(); pqIndex++) {
+            PaperQuestion pq = pqs.get(pqIndex);
+            int order = pqIndex + 1; // pqs 已按 orderNum 升序,下标即 1 基题号
             Question q = questionMapper.selectById(pq.getQuestionId());
             if (q == null) {
                 continue;
@@ -269,7 +271,18 @@ public class ExamPracticeService {
                 } else {
                     upsertMistake(userId, q.getQuestionId());
                 }
-                itemResults.add(map("questionId", q.getQuestionId(), "correct", correct, "score", correct ? score : 0));
+                // 逐题作答报告:透出题号/题干/选项/作答/参考答案/解析,供结果页渲染(判分逻辑不变)
+                itemResults.add(map(
+                        "order", order,
+                        "questionId", q.getQuestionId(),
+                        "qtype", q.getQtype(),
+                        "stem", q.getStem(),
+                        "options", parseOptions(q.getOptions()),
+                        "userAnswer", userAnswer,
+                        "correctAnswer", q.getAnswer(),
+                        "analysis", q.getAnalysis(),
+                        "correct", correct,
+                        "score", correct ? score : 0));
             } else {
                 if (!gradeQuotaChecked) {
                     quotaService.checkQuota(userId, QuotaService.GRADE);
@@ -284,7 +297,20 @@ public class ExamPracticeService {
                 if (sub < 60) {
                     upsertMistake(userId, q.getQuestionId());
                 }
-                itemResults.add(map("questionId", q.getQuestionId(), "correct", sub >= 60, "score", score * sub / 100.0));
+                // 主观题额外透出 AI 评语与 AI 得分(来自 ea,降级语义不变:失败仍为 "AI评分失败,待人工复核"/0)
+                itemResults.add(map(
+                        "order", order,
+                        "questionId", q.getQuestionId(),
+                        "qtype", q.getQtype(),
+                        "stem", q.getStem(),
+                        "options", parseOptions(q.getOptions()),
+                        "userAnswer", userAnswer,
+                        "correctAnswer", q.getAnswer(),
+                        "analysis", q.getAnalysis(),
+                        "correct", sub >= 60,
+                        "score", score * sub / 100.0,
+                        "aiComment", ea.getAiComment(),
+                        "aiScore", ea.getAiScore()));
             }
             examAnswerMapper.insert(ea);
             if (ea.getAiComment() != null) {

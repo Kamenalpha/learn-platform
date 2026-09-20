@@ -12,11 +12,10 @@
         <el-form-item label="出处">
           <el-radio-group v-model="sourceType">
             <el-radio :label="0">教材块</el-radio>
-            <el-radio :label="1">用户重点</el-radio>
             <el-radio :label="2">样卷</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item v-if="sourceType !== 1" label="课程">
+        <el-form-item label="课程">
           <el-select v-model="courseId" placeholder="选择课程" style="width:180px" @change="loadResources">
             <el-option v-for="c in courses" :key="c.course_id" :label="c.course_name" :value="c.course_id" />
           </el-select>
@@ -126,20 +125,32 @@
     </div>
 
     <!-- 评分结果 -->
-    <el-dialog v-model="resultVisible" title="考试结果" width="480px">
+    <el-dialog v-model="resultVisible" title="考试结果" width="720px">
       <div v-if="result" class="result">
         <el-alert v-if="result.status === 'expired'" type="error" :closable="false" :title="result.message" />
-        <div v-else class="result-score">得分:{{ result.score }} / {{ result.total }}</div>
-        <el-table v-if="result.status !== 'expired'" :data="result.items" size="small">
-          <el-table-column label="题号" width="70">
-            <template #default="{}">{{ '—' }}</template>
-          </el-table-column>
-          <el-table-column label="是否正确" width="110">
-            <template #default="{ row }">
-              <el-tag :type="row.correct ? 'success' : 'danger'" size="small">{{ row.correct ? '对' : '错' }}</el-tag>
-            </template>
-          </el-table-column>
-        </el-table>
+        <template v-else>
+          <div class="result-score">得分:{{ result.score }} / {{ result.total }}</div>
+          <div class="result-body">
+            <div v-for="(item, i) in (result.items || [])" :key="i" class="result-item">
+              <div class="ri-head">
+                <span class="ri-title">第 {{ item.order ?? (i + 1) }} 题 · {{ typeName(item.qtype) }}</span>
+                <el-tag :type="item.correct ? 'success' : 'danger'" size="small">{{ item.correct ? '对' : '错' }}</el-tag>
+              </div>
+              <div class="ri-stem">{{ item.stem || '—' }}</div>
+              <div v-if="item.options?.length" class="ri-options">
+                <div v-for="(op, j) in item.options" :key="j">{{ op }}</div>
+              </div>
+              <div class="ri-line"><span class="ri-label">你的作答:</span><span>{{ displayAnswer(item.userAnswer) }}</span></div>
+              <div class="ri-line"><span class="ri-label">参考答案:</span><span>{{ item.correctAnswer || '—' }}</span></div>
+              <div v-if="item.analysis" class="ri-line ri-analysis"><span class="ri-label">解析:</span><span>{{ item.analysis }}</span></div>
+              <template v-if="item.qtype > 2">
+                <div v-if="item.aiComment" class="ri-line ri-analysis"><span class="ri-label">AI 评语:</span><span>{{ item.aiComment }}</span></div>
+                <div v-if="item.aiScore != null" class="ri-line"><span class="ri-label">AI 得分:</span><span>{{ item.aiScore }}</span></div>
+              </template>
+            </div>
+            <el-empty v-if="!(result.items || []).length" description="暂无作答明细" />
+          </div>
+        </template>
       </div>
     </el-dialog>
   </div>
@@ -180,6 +191,7 @@ const resultVisible = ref(false)
 const result = ref(null)
 
 const typeName = (t) => ({ 0: '单选', 1: '多选', 2: '判断', 3: '填空', 4: '简答' }[t] || '题')
+const displayAnswer = (v) => (v == null || String(v).trim() === '') ? '未作答' : String(v)
 const examStatus = (status) => ({ 0: '进行中', 1: '已交卷', 2: '已截止' }[status] || '未知')
 const formatTime = (time) => time ? String(time).replace('T', ' ').slice(0, 19) : '—'
 const optionKey = (option) => String(option || '').match(/^\s*([A-Za-z])(?:[.、:：)）]|\s)/)?.[1]?.toUpperCase() || String(option)
@@ -191,7 +203,7 @@ const loadResources = async () => {
 }
 
 const generate = async () => {
-  if (sourceType.value !== 1 && !courseId.value) {
+  if (!courseId.value) {
     ElMessage.warning('请选择课程')
     return
   }
@@ -356,5 +368,58 @@ onBeforeUnmount(stopTimer)
   font-weight: 700;
   color: var(--amber);
   margin-bottom: 12px;
+}
+
+.result-body {
+  max-height: 62vh;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.result-item {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.ri-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.ri-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ri-stem {
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 6px;
+}
+
+.ri-options {
+  color: var(--mist);
+  font-size: 13px;
+  line-height: 1.6;
+  margin-bottom: 6px;
+}
+
+.ri-line {
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 4px;
+}
+
+.ri-label {
+  color: var(--mist);
+  margin-right: 4px;
+}
+
+.ri-analysis {
+  color: var(--mist);
 }
 </style>
