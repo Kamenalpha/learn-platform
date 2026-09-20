@@ -3,6 +3,7 @@ package com.rag.edu.service.rag;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rag.edu.common.BizException;
+import com.rag.edu.common.ErrorText;
 import com.rag.edu.dto.AssistantDtos.AssistantVO;
 import com.rag.edu.dto.ChatDtos.AskResp;
 import com.rag.edu.dto.ChatDtos.Source;
@@ -92,8 +93,7 @@ public class ChatService {
                     .call()
                     .content();
         } catch (Exception e) {
-            log.error("大模型调用失败", e);
-            throw new BizException("大模型调用失败,请检查 API Key 与网络: " + e.getMessage());
+            throw new BizException(ErrorText.of("大模型调用失败", e, "userId=" + userId));
         }
 
         // 保存对话上下文(Redis)与问答记录(MySQL);拒答时上下文未被采用,引用来源不随回答返回
@@ -148,8 +148,8 @@ public class ChatService {
             }).subscribeOn(Schedulers.boundedElastic());
             return Flux.concat(refs, deltas, done);
         }).onErrorResume(e -> {
-            log.error("流式问答失败", e);
-            return Flux.just(event("error", e.getMessage() == null ? "生成失败" : e.getMessage()));
+            // 对外事件用统一文案(原始异常由 ErrorText 记入日志),避免流式失败时把内部细节推到前端
+            return Flux.just(event("error", ErrorText.of("生成失败", e, "userId=" + userId)));
         });
     }
 

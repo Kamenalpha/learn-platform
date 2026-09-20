@@ -2,6 +2,7 @@ package com.rag.edu.service.rag;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rag.edu.common.BizException;
+import com.rag.edu.common.ErrorText;
 import com.rag.edu.config.RagProperties;
 import com.rag.edu.dto.KbDtos.KbConfig;
 import com.rag.edu.entity.Course;
@@ -31,6 +32,12 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class IngestService {
+
+    /**
+     * 非预期异常写入 fail_reason 的"可操作"文案:fail_reason 会经前端 el-tooltip 展示给用户,
+     * 故只给下一步动作提示,原始异常一律只进日志(见 ErrorText)。
+     */
+    private static final String PARSE_FAIL_REASON = "文档解析失败,请确认文件不是加密/扫描件后重试";
 
     private final DocResourceMapper resourceMapper;
     private final CourseMapper courseMapper;
@@ -104,9 +111,10 @@ public class IngestService {
             markFailed(res, e.getMessage());
             throw e;
         } catch (Exception e) {
-            log.error("资料入库失败: {}", res.getTitle(), e);
-            markFailed(res, e.getMessage());
-            throw new BizException("资料入库失败: " + e.getMessage());
+            // fail_reason 面向用户:给可操作文案而非原始异常;原始异常由 ErrorText 记入日志
+            markFailed(res, PARSE_FAIL_REASON);
+            throw new BizException(ErrorText.of("资料入库失败", e,
+                    "resourceId=" + resourceId, "title=" + res.getTitle()));
         }
     }
 

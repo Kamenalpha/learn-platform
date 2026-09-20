@@ -1,6 +1,7 @@
 package com.rag.edu.service.rag;
 
 import com.rag.edu.common.BizException;
+import com.rag.edu.common.ErrorText;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -55,8 +56,7 @@ public class TextExtractor {
         } catch (BizException e) {
             throw e;
         } catch (Exception e) {
-            log.error("文档解析失败: {}", file.getName(), e);
-            throw new BizException("文档解析失败: " + e.getMessage());
+            throw new BizException(ErrorText.of("文档解析失败", e, "file=" + file.getName()));
         }
     }
 

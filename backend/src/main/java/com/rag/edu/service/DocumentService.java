@@ -2,6 +2,7 @@ package com.rag.edu.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rag.edu.common.BizException;
+import com.rag.edu.common.ErrorText;
 import com.rag.edu.config.RagProperties;
 import com.rag.edu.entity.DocChunk;
 import com.rag.edu.entity.DocResource;
@@ -57,7 +58,8 @@ public class DocumentService {
             Files.createDirectories(dir);
             file.transferTo(dir.resolve(storedName).toAbsolutePath());
         } catch (IOException e) {
-            throw new BizException("文件保存失败: " + e.getMessage());
+            throw new BizException(ErrorText.of("文件保存失败", e,
+                    "uploaderId=" + uploaderId, "courseId=" + courseId));
         }
 
         DocResource res = new DocResource();

@@ -1,6 +1,7 @@
 package com.rag.edu.service.rag;
 
 import com.rag.edu.common.BizException;
+import com.rag.edu.common.ErrorText;
 import com.rag.edu.dto.KbDtos.KbConfig;
 import com.rag.edu.entity.Course;
 import com.rag.edu.service.CourseAccessService;
@@ -67,7 +68,8 @@ public class ExamService {
             quotaService.record(userId, QuotaService.GENERATE);
             return content;
         } catch (Exception e) {
-            throw new BizException("大模型调用失败: " + e.getMessage());
+            throw new BizException(ErrorText.of("大模型调用失败", e,
+                    "userId=" + userId, "courseId=" + courseId));
         }
     }
 

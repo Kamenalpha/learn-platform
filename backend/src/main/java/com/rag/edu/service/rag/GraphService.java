@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rag.edu.common.BizException;
+import com.rag.edu.common.ErrorText;
 import com.rag.edu.dto.KbDtos.GraphData;
 import com.rag.edu.dto.KbDtos.GraphEdge;
 import com.rag.edu.dto.KbDtos.GraphNode;
@@ -100,7 +101,7 @@ public class GraphService {
         } catch (BizException e) {
             throw e;
         } catch (Exception e) {
-            throw new BizException("大模型调用失败: " + e.getMessage());
+            throw new BizException(ErrorText.of("大模型调用失败", e, "userId=" + userId));
         }
 
         Map<String, Integer> freq = new LinkedHashMap<>();

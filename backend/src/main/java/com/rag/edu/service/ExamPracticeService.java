@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rag.edu.common.BizException;
+import com.rag.edu.common.ErrorText;
 import com.rag.edu.dto.QuestionDtos.AiGradeResult;
 import com.rag.edu.dto.QuestionDtos.GeneratedQuestion;
 import com.rag.edu.dto.QuestionDtos.GenerateReq;
@@ -107,7 +108,7 @@ public class ExamPracticeService {
                     .entity(new ParameterizedTypeReference<List<GeneratedQuestion>>() {
                     });
         } catch (Exception e) {
-            throw new BizException("大模型出题失败: " + e.getMessage());
+            throw new BizException(ErrorText.of("大模型出题失败", e, "userId=" + userId));
         }
         if (items == null || items.isEmpty()) {
             throw new BizException("生成题目为空,请重试");
@@ -540,7 +541,7 @@ public class ExamPracticeService {
                     .entity(new ParameterizedTypeReference<List<GeneratedQuestion>>() {
                     });
         } catch (Exception e) {
-            throw new BizException("大模型出题失败: " + e.getMessage());
+            throw new BizException(ErrorText.of("大模型出题失败", e));
         }
     }
 
