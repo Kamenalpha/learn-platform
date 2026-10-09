@@ -600,6 +600,10 @@ h1, h2, h3 { font-weight: 700; letter-spacing: .01em; }
   html:not(.fx-on) *::after {
     animation-duration: .01ms !important;
     animation-delay: 0s !important;
+    /* ⚠️ 必须同时把循环次数压成 1:只压时长的话,`infinite` 的动画会变成
+       "0.01ms 无限重放"——每帧取到随机相位,视觉上就是**频闪**(实测被反馈
+       "这个光束为什么一闪一闪的")。压成 1 次后动画播完即停在末态,才是真正的静止。 */
+    animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
   html:not(.fx-on) .page-card::after,

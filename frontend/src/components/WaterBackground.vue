@@ -40,6 +40,8 @@ const beamsRef = ref(null)
 
 // 动态效果是否开启(默认跟随系统,?motion=on 可显式覆盖)
 const FX = motionEnabled()
+// 静态降级帧的气泡透明度(比动态时淡一档,免得抢内容)
+const STATIC_ALPHA = 0.72
 
 let ctx = null
 let raf = 0
@@ -93,7 +95,7 @@ function spawn(anywhere) {
   }
 }
 
-function draw(dt) {
+function draw(dt, alphaScale = 1) {
   ctx.clearRect(0, 0, w, h)
   for (const b of bubbles) {
     b.y -= b.v * dt
@@ -102,14 +104,14 @@ function draw(dt) {
     // 视差:滚动时整层水体轻微错动,近处气泡位移更大
     const y = b.y + parallax * b.depth
     if (b.y + b.r < -20) Object.assign(b, spawn(false))
-    ctx.globalAlpha = b.alpha
+    ctx.globalAlpha = b.alpha * alphaScale
     ctx.beginPath()
     ctx.arc(x, y, b.r, 0, Math.PI * 2)
     ctx.fillStyle = 'rgba(214, 236, 250, 1)'
     ctx.fill()
     // 只给较大的气泡画一点顶部高光,便宜的"泡泡感"
     if (b.r > 2.4) {
-      ctx.globalAlpha = Math.min(0.5, b.alpha * 2.4)
+      ctx.globalAlpha = Math.min(0.5, b.alpha * alphaScale * 2.4)
       ctx.beginPath()
       ctx.arc(x - b.r * 0.28, y - b.r * 0.3, b.r * 0.32, 0, Math.PI * 2)
       ctx.fillStyle = 'rgba(255, 255, 255, 1)'
@@ -181,7 +183,11 @@ function initBeamFollow() {
 
 function onResize() {
   window.clearTimeout(resizeTimer)
-  resizeTimer = window.setTimeout(resize, 180)
+  resizeTimer = window.setTimeout(() => {
+    resize()
+    // 关闭动态效果时没有 rAF 循环在跑,尺寸变化后必须手动重画一帧,否则画布会空掉
+    if (!FX) draw(0, STATIC_ALPHA)
+  }, 180)
 }
 function onVisibility() {
   if (document.hidden) stop()
@@ -191,8 +197,12 @@ function onVisibility() {
 onMounted(() => {
   initBeamFollow()
   if (!FX) {
-    // 关闭动态效果:不启动粒子与偏移,只留静态水体(画面仍然成立)
+    // 关闭动态效果(**不是"什么都没有"**):只画一帧静态气泡,不启动 rAF——
+    // 画面仍然成立(气泡是静止的纹理),只是完全不动。
+    // 之前这里直接 return,页面上一个气泡都不画,看页面的人只会觉得"没有变化"。
     resize()
+    draw(0, STATIC_ALPHA)
+    window.addEventListener('resize', onResize)
     return
   }
   resize()
