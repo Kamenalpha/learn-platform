@@ -47,6 +47,14 @@
   --deck-top: rgba(255, 255, 255, .95);   /* 工作面顶部 1px 高光 */
   --deck-sheen: rgba(127, 227, 232, .16); /* 落在工作面上的光斑 */
 
+  /* —— 页头材质(水层决定,三层各不同;见 PublicHeader.vue 的说明) ——
+     --water-glass* 是"这层水的高光面",水位越深白 α 越低:
+       海面 → 白泡沫玻璃带 · 海底/深海 → 深色玻璃带。
+     因此页头始终读作"你所在那层水的顶部",与下面的水体是同一材料的两段,
+     不会在深色页面上扣一条撞色的亮带。 */
+  --water-hi: rgba(255, 255, 255, .9);    /* 页头顶边 1px 高光 */
+  --on-water-accent: var(--accent-strong); /* 水上的强调/当前项(深色水层要换成亮青) */
+
   /* —— 海青(唯一强调,低饱和蓝绿) —— */
   --accent: #2f8f96;
   --accent-strong: #1f6e75;
@@ -189,6 +197,8 @@ html[data-water="surface"] {
   --deck-2: rgba(240, 250, 252, .90);
   --deck-top: rgba(255, 255, 255, 1);
   --deck-sheen: rgba(255, 255, 255, .75);
+  --water-hi: rgba(255, 255, 255, .9);
+  --on-water-accent: var(--accent-strong);
   --focus-ring: var(--accent);
   --el-bg-color-page: #c9e6ee;
   --el-overlay-color-lighter: rgba(16, 45, 58, 0.44);
@@ -220,6 +230,9 @@ html[data-water="seabed"] {
   --deck-2: rgba(238, 248, 250, .89);
   --deck-top: rgba(255, 255, 255, .92);
   --deck-sheen: rgba(127, 227, 232, .2);
+  --water-hi: rgba(255, 255, 255, .14);
+  /* 深色水上的强调色:--accent(#2f8f96) 压在海底深青上几乎分不出边界,换亮青 */
+  --on-water-accent: #7fe3e8;
   --focus-ring: var(--accent);
   --el-bg-color-page: #0c3543;
   --el-overlay-color-lighter: rgba(3, 18, 24, 0.66);
@@ -246,6 +259,8 @@ html[data-water="abyss"] {
   --deck-2: rgba(255, 255, 255, .06);
   --deck-top: rgba(255, 255, 255, .16);
   --deck-sheen: rgba(95, 208, 216, .2);
+  --water-hi: rgba(255, 255, 255, .12);
+  --on-water-accent: var(--deep-glow);
   --focus-ring: var(--deep-glow);
   --el-bg-color-page: var(--deep-bottom);
   --el-overlay-color-lighter: rgba(2, 14, 19, 0.7);

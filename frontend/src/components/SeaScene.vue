@@ -51,7 +51,7 @@ const tone = computed(() => {
   return ['surface', 'seabed', 'abyss'].includes(t) ? t : 'surface'
 })
 
-const count = computed(() => ({ abyss: 14, seabed: 9, surface: 7 }[tone.value]))
+const count = computed(() => ({ abyss: 14, seabed: 9, surface: 16 }[tone.value]))
 
 const bubbles = computed(() =>
   Array.from({ length: count.value }, (_, i) => {
@@ -59,8 +59,10 @@ const bubbles = computed(() =>
       ? (i % 3 === 0 ? 22 + (i % 5) : i % 3 === 1 ? 11 + (i % 4) : 5 + (i % 3))
       : tone.value === 'seabed'
         ? 5 + (i % 4) * 3
-        : 4 + (i % 3) * 3
-    const step = tone.value === 'abyss' ? 6.9 : tone.value === 'seabed' ? 10.5 : 13.5
+        /* 海面要"一眼看出在水下",气泡就得看得见:第一版 4–10px 在浅青水面上
+           几乎是一条白点噪声。加大到 6–22px,并用错落延迟保证任何一屏都有若干枚。 */
+        : (i % 3 === 0 ? 18 + (i % 4) : i % 3 === 1 ? 10 + (i % 3) : 6 + (i % 2))
+    const step = tone.value === 'abyss' ? 6.9 : tone.value === 'seabed' ? 10.5 : 6.4
     return {
       id: i,
       style: {
@@ -142,12 +144,15 @@ const bubbles = computed(() =>
 .sea-crest {
   --motion-dur: 38s;
   position: absolute;
-  inset: 0 0 auto 0;
-  height: 50%;
+  /* 从页头下沿起算:第一版从视口顶(inset 0)起算,而页头是 64px 高且压在上面,
+     于是最亮的那几条浪脊整条藏在页头背后,只露出半截——看起来"几乎没有浪"。
+     这个偏移要跟着 PublicHeader 的高度走(改页头高度时同步改这里)。 */
+  inset: 62px 0 auto 0;
+  height: 46%;
   overflow: hidden;
   /* 越过这一段就淡出,免得波纹在页面中段被硬切一刀 */
-  mask-image: linear-gradient(180deg, #000 0%, #000 56%, transparent 100%);
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 56%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 52%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 52%, transparent 100%);
 }
 .sea-crest::before,
 .sea-crest::after {
@@ -158,31 +163,40 @@ const bubbles = computed(() =>
   background-repeat: repeat-x;
   animation: crestDrift var(--motion-dur) cubic-bezier(.45, .05, .55, .95) infinite alternate;
 }
-/* 近处:波长 900px,波脊在 y≈34/18/52,波谷错开在它们下方 */
+/* 近处:波长 760px。第①②两层是**水线**——一条细而亮的波脊(短半径小=线细)
+   紧接一道暗面,两者贴合才有"一条水面横在头顶"的实感;③④⑤是其余起伏。
+   形状仍是"又宽又扁的透镜":短半径 15–30px、长半径约半个 tile——
+   半径接近元素高度的大圆弧会糊成云雾块,波纹是一条长而浅的曲线。 */
 .sea-crest::before {
   top: 0;
-  height: 190px;
+  height: 210px;
   background-image:
-    radial-gradient(ellipse 44% 26px at 26% 34px, rgba(255, 255, 255, .97), rgba(255, 255, 255, 0) 74%),
-    radial-gradient(ellipse 34% 19px at 62% 18px, rgba(255, 255, 255, .88), rgba(255, 255, 255, 0) 74%),
-    radial-gradient(ellipse 50% 23px at 88% 52px, rgba(255, 255, 255, .93), rgba(255, 255, 255, 0) 76%),
-    radial-gradient(ellipse 46% 22px at 34% 96px, rgba(30, 106, 130, .32), rgba(30, 106, 130, 0) 76%),
-    radial-gradient(ellipse 38% 18px at 72% 74px, rgba(30, 106, 130, .28), rgba(30, 106, 130, 0) 76%),
-    radial-gradient(ellipse 48% 20px at 4% 118px, rgba(30, 106, 130, .26), rgba(30, 106, 130, 0) 78%);
-  background-size: 900px 100%;
+    /* 浪脊上的泡沫:白点必须落在水线那一带上(y≈20–52),"浪上有白沫"是比任何渐变
+       都更容易一眼认出是水的记号。两层不同 tile 宽度,免得点距整齐得像网格。 */
+    radial-gradient(circle 2.4px at 26px 40px, rgba(255, 255, 255, .95) 0 60%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(circle 1.8px at 96px 24px, rgba(255, 255, 255, .85) 0 60%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(ellipse 72% 15px at 50% 20px, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(ellipse 66% 18px at 44% 52px, rgba(24, 96, 120, .3), rgba(24, 96, 120, 0) 74%),
+    radial-gradient(ellipse 34% 22px at 14% 96px, rgba(255, 255, 255, .92), rgba(255, 255, 255, 0) 74%),
+    radial-gradient(ellipse 40% 26px at 70% 112px, rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 76%),
+    radial-gradient(ellipse 30% 20px at 92% 84px, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 74%),
+    radial-gradient(ellipse 38% 20px at 28% 148px, rgba(24, 96, 120, .24), rgba(24, 96, 120, 0) 78%),
+    radial-gradient(ellipse 44% 22px at 82% 152px, rgba(24, 96, 120, .22), rgba(24, 96, 120, 0) 78%);
+  background-size: 148px 100%, 148px 100%, 760px 100%, 760px 100%, 760px 100%, 760px 100%,
+                   760px 100%, 760px 100%, 760px 100%;
 }
-/* 远处:波长 520px、更细更密,漂得慢一点(视差) */
+/* 远处:波长 440px、更细更密,漂得慢一点(视差) */
 .sea-crest::after {
-  top: 106px;
-  height: 150px;
+  top: 96px;
+  height: 170px;
   background-image:
-    radial-gradient(ellipse 42% 12px at 18% 20px, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0) 78%),
-    radial-gradient(ellipse 36% 10px at 56% 44px, rgba(255, 255, 255, .62), rgba(255, 255, 255, 0) 78%),
-    radial-gradient(ellipse 44% 11px at 84% 8px, rgba(255, 255, 255, .66), rgba(255, 255, 255, 0) 78%),
-    radial-gradient(ellipse 40% 10px at 30% 76px, rgba(30, 106, 130, .16), rgba(30, 106, 130, 0) 78%),
-    radial-gradient(ellipse 34% 9px at 68% 62px, rgba(30, 106, 130, .14), rgba(30, 106, 130, 0) 78%);
-  background-size: 520px 100%;
-  opacity: .85;
+    radial-gradient(ellipse 40% 12px at 18% 28px, rgba(255, 255, 255, .82), rgba(255, 255, 255, 0) 78%),
+    radial-gradient(ellipse 34% 11px at 56% 52px, rgba(255, 255, 255, .76), rgba(255, 255, 255, 0) 78%),
+    radial-gradient(ellipse 42% 12px at 84% 16px, rgba(255, 255, 255, .8), rgba(255, 255, 255, 0) 78%),
+    radial-gradient(ellipse 38% 11px at 30% 88px, rgba(24, 96, 120, .2), rgba(24, 96, 120, 0) 78%),
+    radial-gradient(ellipse 32% 10px at 68% 74px, rgba(24, 96, 120, .18), rgba(24, 96, 120, 0) 78%);
+  background-size: 440px 100%;
+  opacity: .9;
   animation-duration: calc(var(--motion-dur) * .72);
   animation-direction: alternate-reverse;
 }
@@ -337,22 +351,24 @@ const bubbles = computed(() =>
    ============================================================ */
 .is-surface .sea-depth {
   background:
-    /* 水面最亮:光从头顶射下来 */
-    radial-gradient(128% 68% at 50% -6%,
-      rgba(255, 255, 255, 1) 0%, rgba(240, 251, 253, .74) 34%, rgba(240, 251, 253, 0) 68%),
+    /* 日光:水面正上方一大团亮。海面的光来自"上面"(太阳在头顶),不是来自四周 */
+    radial-gradient(86% 44% at 50% -6%,
+      rgba(255, 255, 255, 1) 0%, rgba(236, 250, 252, .88) 28%, rgba(236, 250, 252, 0) 66%),
+    /* 四周压深:让整页读作"一柱水",而不是一块平色铺满画布 */
+    radial-gradient(132% 94% at 50% 52%,
+      rgba(18, 84, 104, 0) 54%, rgba(18, 84, 104, .17) 100%),
     /* 水体:浅层礁湖的青色,一路加深。
        注意最深处只到 #92cddb——再深,水上的次级文字就压不过 AA 了。
        色标刻意排得很密:只放 3 个色标时(0/26%/60%),色阶变化率在色标处突变,
        整条渐变会出现两条肉眼可见的横向"台阶",读起来像 UI 面板而不是水。 */
     linear-gradient(180deg,
-      #eaf8fa 0%, #dff2f6 12%, #cfe9ef 30%, #bfe2ea 46%,
-      #b0dbe5 64%, #a1d3df 82%, #92cddb 100%);
+      #ecf9fb 0%, #ddf2f6 14%, #c6e6ec 34%, #b2dde6 56%, #a2d5e0 78%, #93cddb 100%);
 }
 /* 焦散(水面的光网):这一层在海面不是点缀而是主体——它是"水下感"的主要来源。
    铺满全页(只在最底部淡出),因此侧边留白、卡片缝隙,甚至半透明卡片的后面都能看到
    光网在动;只压在顶部一条的话,页面中段仍然是一张平色纸。 */
 .is-surface .sea-caustics {
-  opacity: .6;
+  opacity: .65;
   /* 同上:密集色标 + 小步长。海面想要的形状是"上下强、中间弱而不消失",
      这条曲线在 26% 处有峰——峰本身就是拐点,所以峰也要摊平(峰前后各留两档缓升缓降)。 */
   mask-image: linear-gradient(180deg,
@@ -364,33 +380,43 @@ const bubbles = computed(() =>
     rgba(0, 0, 0, .78) 40%, rgba(0, 0, 0, .68) 54%, rgba(0, 0, 0, .55) 68%,
     rgba(0, 0, 0, .38) 80%, rgba(0, 0, 0, .2) 90%, rgba(0, 0, 0, 0) 100%);
 }
+/* 日光光柱:海面的光柱比海底粗、比深海亮(浅水衰减少)。
+   加遮罩让它在页面中段散掉,免得整页被白光洗平、把文字压没。 */
 .is-surface .sea-rays {
-  background: linear-gradient(101deg,
-    transparent 10%, rgba(255, 255, 255, .46) 16%, rgba(255, 255, 255, .12) 21%, transparent 26%,
-    transparent 40%, rgba(255, 255, 255, .34) 46%, rgba(255, 255, 255, .08) 51%, transparent 57%,
-    transparent 68%, rgba(255, 255, 255, .28) 74%, transparent 80%,
-    transparent 88%, rgba(255, 255, 255, .2) 92%, transparent 96%);
+  background: linear-gradient(99deg,
+    transparent 8%, rgba(255, 255, 255, .55) 13%, rgba(255, 255, 255, .14) 18%, transparent 24%,
+    transparent 33%, rgba(255, 255, 255, .42) 39%, rgba(255, 255, 255, .1) 45%, transparent 51%,
+    transparent 58%, rgba(255, 255, 255, .5) 64%, rgba(255, 255, 255, .12) 69%, transparent 75%,
+    transparent 82%, rgba(255, 255, 255, .34) 87%, transparent 93%);
+  mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, .9) 0%, rgba(0, 0, 0, .7) 34%, rgba(0, 0, 0, .38) 58%,
+    rgba(0, 0, 0, .14) 76%, rgba(0, 0, 0, 0) 92%);
+  -webkit-mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, .9) 0%, rgba(0, 0, 0, .7) 34%, rgba(0, 0, 0, .38) 58%,
+    rgba(0, 0, 0, .14) 76%, rgba(0, 0, 0, 0) 92%);
 }
 /* 微粒在浅层读作"悬浮泡沫",所以聚在上半部、偏白偏亮 */
 .is-surface .sea-snow {
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, .9) 0%, rgba(0, 0, 0, .18) 62%, rgba(0, 0, 0, 0) 84%);
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, .9) 0%, rgba(0, 0, 0, .18) 62%, rgba(0, 0, 0, 0) 84%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, .9) 0%, rgba(0, 0, 0, .34) 66%, rgba(0, 0, 0, 0) 88%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, .9) 0%, rgba(0, 0, 0, .34) 66%, rgba(0, 0, 0, 0) 88%);
 }
 .is-surface .sea-snow::before {
   box-shadow:
-    9vw 16vh 0 0 rgba(255, 255, 255, .95), 31vw 54vh 0 0 rgba(255, 255, 255, .85),
-    44vw 24vh 0 0 rgba(255, 255, 255, .9), 58vw 68vh 0 0 rgba(255, 255, 255, .8),
-    70vw 38vh 0 0 rgba(255, 255, 255, .88), 88vw 60vh 0 0 rgba(255, 255, 255, .78);
+    9vw 16vh 0 0 rgba(255, 255, 255, 1), 31vw 54vh 0 0 rgba(255, 255, 255, .9),
+    44vw 24vh 0 0 rgba(255, 255, 255, .95), 58vw 68vh 0 0 rgba(255, 255, 255, .85),
+    70vw 38vh 0 0 rgba(255, 255, 255, .92), 88vw 60vh 0 0 rgba(255, 255, 255, .82),
+    16vw 76vh 0 0 rgba(255, 255, 255, .8), 52vw 8vh 0 0 rgba(255, 255, 255, .88);
 }
 .is-surface .sea-snow::after {
   box-shadow:
-    17vw 42vh 0 0 rgba(255, 255, 255, .8), 39vw 12vh 0 0 rgba(255, 255, 255, .72),
-    61vw 50vh 0 0 rgba(255, 255, 255, .76), 82vw 26vh 0 0 rgba(255, 255, 255, .64);
+    17vw 42vh 0 0 rgba(255, 255, 255, .85), 39vw 12vh 0 0 rgba(255, 255, 255, .78),
+    61vw 50vh 0 0 rgba(255, 255, 255, .82), 82vw 26vh 0 0 rgba(255, 255, 255, .7),
+    25vw 88vh 0 0 rgba(255, 255, 255, .72), 74vw 74vh 0 0 rgba(255, 255, 255, .66);
 }
 .is-surface .sea-bubble {
   background: radial-gradient(circle at 34% 30%,
-    rgba(255, 255, 255, .95), rgba(196, 231, 236, .34) 68%, rgba(196, 231, 236, .16));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .75);
+    rgba(255, 255, 255, 1), rgba(196, 231, 236, .4) 68%, rgba(196, 231, 236, .2));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85);
 }
 
 /* ============================================================

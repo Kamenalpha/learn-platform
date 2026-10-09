@@ -170,11 +170,13 @@ const onCommand = (command) => {
   height: 100%;
 }
 
-/* 页头 = 水面光带。
-   与公开页(components/PublicHeader.vue)是**同一块东西**:半透明浅色玻璃 +
-   发丝线 + 上边缘高光,文字始终是墨色。工作台的水在页头之下才转深,
-   所以这一条读作"头顶的水面",而不是外挂的浏览器工具条;
-   两个页头也因此长得一样,不会一眼看出是两套壳。 */
+/* 页头 = 本层水的高光面。
+   与公开页(components/PublicHeader.vue)是**同一套材质配方**:取本层的
+   --water-glass* / --water-line / --on-water* 一组 token。
+   工作台在海底(深水),所以这条带在这里是**深色玻璃**,而不是上一版的浅色光带
+   ——上一版为了"页头全站一致"把材质也统一成浅色,结果在深色水体上扣了一条
+   特显眼的亮带(用户反馈原话:「首页底下是深色,顶部是个特显眼的浅色」)。
+   一致的是结构与导航;材质跟着水走,页头才与下面连成一体。 */
 .header {
   position: relative;
   z-index: 2;
@@ -182,12 +184,12 @@ const onCommand = (command) => {
   align-items: center;
   justify-content: space-between;
   background: linear-gradient(180deg,
-    rgba(255, 255, 255, .92) 0%,
-    rgba(255, 255, 255, .72) 100%);
+    var(--water-glass-2) 0%,
+    var(--water-glass) 100%);
   backdrop-filter: blur(14px) saturate(125%);
   -webkit-backdrop-filter: blur(14px) saturate(125%);
-  border-bottom: 1px solid rgba(255, 255, 255, .5);
-  box-shadow: 0 1px 0 rgba(4, 24, 32, .22), inset 0 1px 0 rgba(255, 255, 255, .92);
+  border-bottom: 1px solid var(--water-line);
+  box-shadow: inset 0 1px 0 var(--water-hi);
   height: var(--header-height);
   padding: 0 20px;
   flex-shrink: 0;
@@ -227,7 +229,7 @@ const onCommand = (command) => {
   box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28);
 }
 .brand-name {
-  color: var(--paper);
+  color: var(--on-water);
   font-weight: 700;
   font-size: 15px;
   white-space: nowrap;
@@ -236,7 +238,7 @@ const onCommand = (command) => {
 .header-divider {
   width: 1px;
   height: 20px;
-  background: var(--line);
+  background: var(--water-line);
   margin: 0 10px;
   flex-shrink: 0;
 }
@@ -250,17 +252,18 @@ const onCommand = (command) => {
   overflow-y: hidden;
 }
 .top-nav::-webkit-scrollbar { height: 4px; }
-.top-nav::-webkit-scrollbar-thumb { background: var(--line-strong); }
+.top-nav::-webkit-scrollbar-thumb { background: var(--water-line); }
 
 .top-menu {
   background: transparent;
   border-bottom: none !important;
   --el-menu-item-height: var(--header-height);
-  --el-menu-active-color: var(--accent-strong);
+  /* 深色水层上,当前项的强调色必须换成亮青:--accent-strong 压在深青玻璃上几乎看不见 */
+  --el-menu-active-color: var(--on-water-accent);
 }
 .top-menu :deep(.el-menu-item),
 .top-menu :deep(.el-sub-menu__title) {
-  color: var(--ink-2);
+  color: var(--on-water-2);
   font-size: 14px;
   font-weight: 500;
   border-bottom: 2px solid transparent;
@@ -268,16 +271,16 @@ const onCommand = (command) => {
 }
 .top-menu :deep(.el-menu-item:hover),
 .top-menu :deep(.el-sub-menu__title:hover) {
-  color: var(--accent-strong);
+  color: var(--on-water-accent);
   background: transparent;
 }
 .top-menu :deep(.el-menu-item.is-active),
 .top-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
-  color: var(--accent-strong);
+  color: var(--on-water-accent);
   font-weight: 600;
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--on-water-accent);
 }
-.top-menu :deep(.el-sub-menu__icon-arrow) { color: var(--ink-3); }
+.top-menu :deep(.el-sub-menu__icon-arrow) { color: var(--on-water-3); }
 
 .header-right {
   display: flex;
@@ -295,14 +298,14 @@ const onCommand = (command) => {
   padding: 3px 6px;
   transition: background .15s;
 }
-.user-info:hover { background: var(--surface-2); }
+.user-info:hover { background: var(--water-glass-2); }
 .user-avatar {
-  background: var(--accent-wash);
-  color: var(--accent-strong);
+  background: var(--water-glass-2);
+  color: var(--on-water);
   font-weight: 600;
 }
 .user-name {
-  color: var(--paper);
+  color: var(--on-water);
   font-size: 14px;
 }
 .user-info :deep(.el-tag) { border: none; }
