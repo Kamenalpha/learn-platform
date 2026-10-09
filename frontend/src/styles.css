@@ -1,144 +1,147 @@
 /* ============================================================
-   全局设计系统 : 海洋 · 三档水深
-   整个项目是一根水柱,页面按所处深度分三层(模型定义见 src/utils/water.js):
-
-     海面 surface — 公开资源 / 知识资讯 / 登录页。最亮的一层,日光从上方射入。
-                    面向"还没下潜"的访客,长时间阅读,氛围让位给内容。
-     海底 seabed  — 登录后的工作台(知识库/AI 助手/计划/考试/社区/画像/后台)。
-                    有光但仍在水下:光柱自上而下打在"工作面"上,四周水体转深。
-     深海 abyss   — 只给首页这一处沉浸式品牌场景。无光,只靠自身发光。
-
-   水层由 <html data-water="…"> 切换(路由在 afterEach 里写,见 utils/water.js),
-   所以要区分的是**两套 token**:
-     · 水上的(--content-bg / --on-water* / --water-*)——逐层不同;
-     · 面板上的(--surface* / --line* / --ink*)——三层相同,因为"工作面"在任何
-       水深下都是被照亮的浅色(深海首页的深色玻璃卡是它自己的局部实现,
-       见 Home.vue,不走这套面板 token)。
-   把这两套分开,是让"同一个组件换个水层就能用"的前提。
-
-   圆角规则:控件 8px / 卡片 12px / 标签胶囊。强调色只用于主操作、当前选中与
-   状态指示,不作装饰。
-   2026-10-09 由「纸页·靛青」海洋化;同日第二轮:补出三档水深并把内页
-   (此前是"海雾白 + 白卡片"的单色平铺)改造成海底工作面。
+   全局设计系统 : 水下质感(深海蓝系 · 低饱和)
+   ------------------------------------------------------------
+   定位(2026-10-09 按需求方 brief 重做):
+     网站业务内容与海无关,**只借鉴水下质感**——
+     深海蓝系渐变、低饱和度、柔和朦胧的水下光影、丁达尔光束的通透柔光、
+     全局轻微水体色散、气泡与水体惯性。**不出现海洋生物、海底景观、海洋科普内容**
+     (鱼/珊瑚/海藻/海床/沙纹等一律没有)。
+   结构:
+     · 水体(页面底):由 components/WaterBackground.vue 画——渐变 + 丁达尔光束(随鼠标偏移)
+       + 雾化 + canvas 气泡粒子(滚动视差)。本文件只负责"水面之上的界面"。
+     · 工作面(卡片/面板/表单):**被光照亮的浅色玻璃**。水下的暗是水体的暗,不是工作面的暗
+       ——工作面上要放表格、表单、正文,压暗只会牺牲可读性。
+     · 两套 token:水上的(前缀 --water- 与 --on-water-)与工作面(前缀 --surface- 与 --ink-),
+       分开是为了"文字可读性"与"水下质感"能同时成立。
+   关键约束(brief 原文要求,不要违反):
+     · 全局「轻微」水体色散模糊,不能过度模糊,必须保证文字可读性 → 模糊只作用于水体图层,
+       永不作用于内容;
+     · 阴影一律是水体软漫反射(大模糊、低透明度),不用生硬硬阴影;
+     · 全局动画遵循 prefers-reduced-motion,偏好减少动画的用户关闭全部粒子与转场。
    ============================================================ */
 :root {
-  /* —— 墨与水(文字基色,三层共用) —— */
-  --paper: #1f3540;        /* 主文字:深海墨蓝 */
-  --ink: #1f3540;          /* 墨色本体 */
-  --ink-2: #45606b;        /* 次级文字 */
-  --ink-3: #6f8b96;        /* 辅助文字 */
-  --mist: #6f8b96;         /* 次级文字(沿用旧 token 名) */
-  --ink-4: #9fb4bd;        /* 占位/禁用文字 */
+  /* —— 深海水色(低饱和蓝;唯一一套,全站统一) —— */
+  --water-950: #040b13;
+  --water-900: #071523;
+  --water-800: #0b2033;
+  --water-700: #0f2c45;
+  --water-600: #14385a;   /* 受光最亮处 */
+  --water-500: #1b4a72;
+  --water-beam: 168, 205, 232;   /* 丁达尔光束/高光(RGB,便于拼 alpha) */
+  --water-scroll: #2b5473;
 
-  /* —— 工作面:被光照亮的浅色载体(卡片/面板/表单) ——
-     三层水深共用。海底与深海的"暗"是水体的暗,不是工作面的暗:
-     工作面上要放表格、表单、正文,压暗只会牺牲可读性。 */
-  --content-bg: #0c3543;   /* 兜底 = 海底(工作台占绝大多数路由);由 data-water 覆盖 */
-  --surface: #ffffff;      /* 卡片/面板 */
-  --surface-2: #eaf4f6;    /* 次级面板:侧栏/工具条/表头 */
-  --surface-3: #dcebee;    /* 更深一级填充 */
-  --well: #f3f9fa;         /* 面板内的次级容器(列表项/代码块/凹槽) */
-  --well-line: #d9e9ec;
-  --line: #dbe8ec;         /* 发丝线 */
-  --line-strong: #c6dbe0;
-  --deck-line: #cfe3e8;    /* 工作面描边:比 --line 略深,让浅色面板浮在水上时有边 */
-  --deck-1: rgba(255, 255, 255, .95);      /* 工作面底色(上→下),按水层覆盖 */
-  --deck-2: rgba(238, 248, 250, .89);
-  --deck-top: rgba(255, 255, 255, .95);   /* 工作面顶部 1px 高光 */
-  --deck-sheen: rgba(127, 227, 232, .16); /* 落在工作面上的光斑 */
+  /* —— 水上的文字 —— */
+  --on-water: #e6eef5;
+  --on-water-2: #b6cadb;
+  --on-water-3: #8ba5ba;
+  --on-water-accent: #9dc4e4;   /* 低饱和亮蓝:深水上的"当前项/强调" */
+  --water-line: rgba(200, 226, 244, .17);
+  --water-glass: rgba(214, 236, 250, .10);
+  --water-glass-2: rgba(214, 236, 250, .19);
+  --water-hi: rgba(220, 240, 252, .2);
+  --water-sel: rgba(157, 196, 228, .32);
+  --water-sel-ink: #e6eef5;
 
-  /* —— 页头材质(水层决定,三层各不同;见 PublicHeader.vue 的说明) ——
-     --water-glass* 是"这层水的高光面",水位越深白 α 越低:
-       海面 → 白泡沫玻璃带 · 海底/深海 → 深色玻璃带。
-     因此页头始终读作"你所在那层水的顶部",与下面的水体是同一材料的两段,
-     不会在深色页面上扣一条撞色的亮带。 */
-  --water-hi: rgba(255, 255, 255, .9);    /* 页头顶边 1px 高光 */
-  --on-water-accent: var(--accent-strong); /* 水上的强调/当前项(深色水层要换成亮青) */
+  /* —— 工作面:被光照亮的浅色玻璃(蓝调,不是纯白) —— */
+  --content-bg: var(--water-800);
+  --surface: #ffffff;
+  --surface-2: #eef4f9;
+  --surface-3: #e2ebf3;
+  --well: #f4f8fb;         /* 面板内的次级容器(列表项/凹槽) */
+  --well-line: #dae6ef;
+  --line: #dbe6ef;
+  --line-strong: #c3d5e2;
+  --deck-line: #cfdeea;
+  --deck-1: rgba(255, 255, 255, .94);
+  --deck-2: rgba(238, 246, 251, .88);
+  --deck-top: rgba(255, 255, 255, .95);
+  --deck-sheen: rgba(168, 205, 232, .20);   /* 落在工作面上的光斑 */
 
-  /* —— 海青(唯一强调,低饱和蓝绿) —— */
-  --accent: #2f8f96;
-  --accent-strong: #1f6e75;
-  --accent-wash: #e5f2f4;  /* 强调底色 */
-  --accent-wash-2: #cfe7eb;
-  --accent-line: #9ecbd2;
-  --accent-ripple: rgba(47, 143, 150, .30);  /* 点击涟漪(由 --accent 派生,仅供点击反馈) */
+  /* —— 文字(工作面内) —— */
+  --paper: #16283a;
+  --ink: #16283a;
+  --ink-2: #3f586d;
+  --ink-3: #6b8296;
+  --mist: #6b8296;
+  --ink-4: #9aafc0;
+
+  /* —— 强调(低饱和蓝;只用于主操作、当前选中、状态指示) —— */
+  --accent: #3d7ea6;
+  --accent-strong: #2b6182;
+  --accent-wash: #e8f1f7;
+  --accent-wash-2: #d3e4ef;
+  --accent-line: #a8c8dd;
+  --accent-ripple: rgba(120, 176, 214, .34);
 
   /* —— 语义色(柔和状态色) —— */
-  --cinnabar: #c26a58;     /* 珊瑚:错误/危险 */
-  --cinnabar-wash: #f9ece9;
-  --jade: #2f8f6e;         /* 海藻绿:成功 */
-  --jade-wash: #e6f3ee;
-  --gold: #a8853f;         /* 沙金:警告文字(浅底上可读) */
-  --gold-wash: #f7f0e2;
-  --gold-wash-2: #eee0c4;  /* 沙金描边(Explore/News 的公开内容提示条一直引用它,此前未定义、只靠 fallback 生效) */
-  --coral: #d2846a;        /* 珊瑚(海底的暖色记号,仅作水下的暖点,不作强调色) */
+  --cinnabar: #c2604f;     /* 错误/危险 */
+  --cinnabar-wash: #f9eeec;
+  --jade: #3f8f6e;         /* 成功 */
+  --jade-wash: #e9f4ef;
+  --gold: #a8853f;         /* 警告文字(浅底上可读) */
+  --gold-wash: #f7f1e4;
+  --gold-wash-2: #eee2c8;
 
-  /* —— 品牌印章(暖赭石:全站唯一暖色,仅品牌记号) —— */
+  /* —— 品牌印章 —— */
   --seal: #b5836a;
 
-  /* —— 层级(阴影带水色,不用暖灰) —— */
-  --shadow-card: 0 1px 2px rgba(6, 32, 42, 0.05), 0 4px 16px rgba(6, 32, 42, 0.07);
-  --shadow-pop: 0 4px 12px rgba(6, 32, 42, 0.09), 0 16px 44px rgba(6, 32, 42, 0.16);
+  /* —— 阴影:一律"水体软漫反射"(大模糊 + 低透明度 + 蓝调),不用硬阴影 —— */
+  --shadow-card: 0 2px 8px rgba(4, 16, 28, .10), 0 20px 44px rgba(4, 16, 28, .16);
+  --shadow-pop: 0 8px 26px rgba(4, 16, 28, .18), 0 32px 72px rgba(4, 16, 28, .28);
+  --water-shadow: 0 22px 52px rgba(3, 12, 22, .44), 0 4px 14px rgba(3, 12, 22, .26);
   --radius-ctl: 8px;
-  --radius-card: 12px;
+  --radius-card: 14px;
 
-  /* —— Element Plus 主题覆盖(海洋) —— */
-  --el-color-primary: #2f8f96;
-  --el-color-primary-light-3: #6fb2b8;
-  --el-color-primary-light-5: #97c7cc;
-  --el-color-primary-light-7: #bfdde1;
-  --el-color-primary-light-8: #d4e8eb;
-  --el-color-primary-light-9: #e5f2f4;
-  --el-color-primary-dark-2: #1f6e75;
-  --el-color-success: #2f8f6e;
+  /* —— Element Plus 主题覆盖 —— */
+  --el-color-primary: #3d7ea6;
+  --el-color-primary-light-3: #6f9fbe;
+  --el-color-primary-light-5: #96b8d0;
+  --el-color-primary-light-7: #bdd2e2;
+  --el-color-primary-light-8: #d3e4ef;
+  --el-color-primary-light-9: #e8f1f7;
+  --el-color-primary-dark-2: #2b6182;
+  --el-color-success: #3f8f6e;
   --el-color-warning: #a8853f;
-  --el-color-danger: #c26a58;
-  --el-color-error: #c26a58;
-  --el-color-info: #6f8b96;
+  --el-color-danger: #c2604f;
+  --el-color-error: #c2604f;
+  --el-color-info: #6b8296;
 
   --el-bg-color: #ffffff;
-  --el-bg-color-page: #0c3543;
+  --el-bg-color-page: #0b2033;
   --el-bg-color-overlay: #ffffff;
-  --el-text-color-primary: #1f3540;
-  --el-text-color-regular: #45606b;
-  --el-text-color-secondary: #6f8b96;
-  --el-text-color-placeholder: #9fb4bd;
-  --el-text-color-disabled: #bcccd3;
-  --el-border-color: #dbe8ec;
-  --el-border-color-light: #e2eef1;
-  --el-border-color-lighter: #e8f2f5;
-  --el-border-color-extra-light: #eff6f8;
-  --el-border-color-hover: #9ecbd2;
-  --el-border-color-dark: #c6dbe0;
-  --el-border-color-darker: #adc8ce;
-  --el-fill-color: #eef4f6;
-  --el-fill-color-light: #f3f8f9;
-  --el-fill-color-lighter: #f8fbfc;
-  --el-fill-color-extra-light: #fbfdfd;
-  --el-fill-color-dark: #e4eef1;
-  --el-fill-color-darker: #dcebee;
-  --el-mask-color: #ffffffe6;          /* 注意:EP 的 v-loading 遮罩用的就是这个变量,
-                                          它必须保持"浅色半透明";弹窗遮罩是另一个变量
-                                          (--el-overlay-color-lighter),别在这里按水层调深 */
+  --el-text-color-primary: #16283a;
+  --el-text-color-regular: #3f586d;
+  --el-text-color-secondary: #6b8296;
+  --el-text-color-placeholder: #9aafc0;
+  --el-text-color-disabled: #bccbd8;
+  --el-border-color: #dbe6ef;
+  --el-border-color-light: #e2ecf3;
+  --el-border-color-lighter: #e9f1f7;
+  --el-border-color-extra-light: #f0f6fa;
+  --el-border-color-hover: #a8c8dd;
+  --el-border-color-dark: #c3d5e2;
+  --el-border-color-darker: #adc3d2;
+  --el-fill-color: #eef4f9;
+  --el-fill-color-light: #f4f8fb;
+  --el-fill-color-lighter: #f9fbfd;
+  --el-fill-color-extra-light: #fcfdfe;
+  --el-fill-color-dark: #e2ebf3;
+  --el-fill-color-darker: #d8e4ee;
+  --el-fill-color-blank: #ffffff;
+  --el-mask-color: #ffffffe6;   /* EP 的 v-loading 遮罩用的就是它,必须保持浅色半透明 */
   --el-mask-color-extra-light: rgba(255, 255, 255, 0.76);
-  --el-box-shadow-light: 0 1px 3px rgba(6, 32, 42, 0.08), 0 6px 20px rgba(6, 32, 42, 0.08);
-  --el-box-shadow: 0 4px 12px rgba(6, 32, 42, 0.09), 0 16px 44px rgba(6, 32, 42, 0.16);
-  --el-border-radius-base: 8px;
+  --el-overlay-color-lighter: rgba(4, 16, 28, 0.62);
+  --el-box-shadow-light: 0 2px 10px rgba(4, 16, 28, .10), 0 14px 34px rgba(4, 16, 28, .12);
+  --el-box-shadow: 0 8px 26px rgba(4, 16, 28, .18), 0 32px 72px rgba(4, 16, 28, .26);
+  --el-border-radius-base: 10px;
   --el-font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'MiSans', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
 
-  /* —— 页面布局 —— */
+  /* —— 布局 —— */
   --sidebar-width: 214px;
   --header-height: 58px;
 
-  /* —— 动效语言(token 化,参考 byotone.com 的编排并适配本项目) ——
-     它的签名不是某个特效,而是「两条缓动 + 明确的时长分档」:
-       主导曲线 out-quart 用于绝大多数状态与揭示(占其过渡的 60%+),
-       out-cubic 用于位移类需要更明显收尾的场合,
-       in-out-circ 仅留给大场景切换。
-     时长分档:快 0.2(微反馈) / 常规 0.25(悬停与状态) / 中 0.4(面板) /
-       慢 0.5(较大位移) / 大揭示 0.8(入场与帘幕)。
-     本项目未引入 Lenis 与 WebGL 粒子球,改以 CSS 粒子场(各水层的光柱/微粒/气泡)
-     与 IntersectionObserver 揭示承担同样的角色——见 [[RAG项目-海洋主题重做-20261009]]。 */
+  /* —— 动效语言(token 化):两条主导曲线 + 五档时长 ——
+     in-out-circ 仅留给大场景切换(页面转场)。 */
   --ease-out-quart: cubic-bezier(.165, .84, .44, 1);
   --ease-out-cubic: cubic-bezier(.33, 1, .68, 1);
   --ease-in-out-circ: cubic-bezier(.785, .135, .15, .86);
@@ -148,159 +151,32 @@
   --dur-slow: .5s;
   --dur-reveal: .8s;
 
-  /* —— 深海调色板(首页 / 深色水体上的通用件) ——
-     首页是"水面之下"的独立场景,与内页刻意形成对比;
-     集中在此声明,避免 Home.vue 里散落硬编码色值。
-     分层思路:水面最亮 → 中层 → 深处趋近黑(但不用纯黑,纯黑会让纵深塌掉)。 */
-  --deep-surface-light: #7fe3e8;       /* 水面透下来的光 */
-  --deep-top: #14596a;                 /* 接近水面 */
-  --deep-mid: #0d3a4b;                 /* 中层 */
-  --deep-bottom: #06222c;              /* 深处 */
-  --deep-vignette: #020e13;            /* 四周暗角,压出景深 */
-  --deep-surface: rgba(255, 255, 255, 0.06);        /* 水泡/玻璃卡底 */
-  --deep-surface-strong: rgba(255, 255, 255, 0.11);
-  --deep-line: rgba(255, 255, 255, 0.14);           /* 水下发丝线 */
-  --deep-text: #eaf6f7;
-  --deep-text-2: #a9c9cf;
-  --deep-text-3: #87abb3;              /* 已按 WCAG AA 正文 4.5:1 校准(#7ba1a9 只有 4.45:1) */
-  --deep-glow: #5fd0d8;                /* 水下发光青(唯一强调色) */
-  --deep-ink: #062028;                 /* 亮色按钮上的文字(深墨,保证 AA 对比) */
-  --deep-scroll: #3d6f7c;              /* 深海页面的滚动条滑块 */
-  --deep-shadow: 0 18px 40px rgba(0, 0, 0, .34);
+  /* —— 兼容别名:统一水色之前按"三层水深"写下的 token ——
+     现在只有一层水,--deep-* 全部指向它,老组件(首页等)因此不需要改。 */
+  --deep-top: var(--water-600);
+  --deep-mid: var(--water-800);
+  --deep-bottom: var(--water-900);
+  --deep-vignette: var(--water-950);
+  --deep-surface-light: #bfe0f5;
+  --deep-surface: var(--water-glass);
+  --deep-surface-strong: var(--water-glass-2);
+  --deep-line: var(--water-line);
+  --deep-text: var(--on-water);
+  --deep-text-2: var(--on-water-2);
+  --deep-text-3: var(--on-water-3);
+  --deep-glow: var(--on-water-accent);
+  --deep-ink: #071523;
+  --deep-scroll: var(--water-scroll);
+  --deep-shadow: var(--water-shadow);
 }
 
 /* ============================================================
-   水层 ①:海面 surface —— 公开资源 / 知识资讯 / 登录页
-   **透光带**:水面之下、阳光还能透下来的那一层。它首先是**海底世界的一部分**,
-   不是"浅色底 + 白卡片"的普通页面——上一版把它做成高调冷白青,被明确否掉了:
-   「我说了主题是海底吧…别再让我看到你这个该死的淡青色的页面了」。
-   所以这一层现在是**深水**:文字是亮色、工作面是被照亮的浅色,
-   与工作台(海底)、首页(深海)在同一片水里,只靠"光从水面上打下来"区分层次。
-
-   与另两层的区别(每档必须一眼可辨,不能只是深浅):
-     · 相对深度:比海底(工作台)浅、比深海(首页)浅 → 水色最亮、光最强;
-     · 签名:**日光从头顶打下来**(水面就在上方,所以顶部一条亮、光柱最强);
-       海底脚下是海床,深海无光。
-   ⚠️ 三条前科(都写在这一层里,别改回去):
-     ① 曾把光柱/泡沫全画成白色、水色也近乎纯白 —— **白压白等于没画**;
-        **水必须先有色,光才有对比**。
-     ② 曾"只有渐变与柔光、没有可识别的物体" —— **一眼可辨靠的是物体(光柱/气泡/光网),
-        不是渐变**;先有色,再有物。
-     ③ ★ 曾试图**用 CSS 重复渐变"画出浪花"**,两版都不成立(大圆弧糊成云雾块 / 等距白点
-        + 横向亮痕),被否「这块丑,你这做的根本不像浪花,不如不要」。**浪花不要用 CSS 硬画**,
-        它的不规则形态靠 background 的规则重复表达不出来,只会像噪点;要么上真实素材,要么不画。
-        "离水面近"改由**光的来向与强度**表达。
+   "浏览器表面"也属于设计:选区、滚动条、焦点环。
+   色值一律取自上面那套水色。
    ============================================================ */
-html[data-water="surface"] {
-  --content-bg: #0d3f50;
-  /* 水上的文字改为亮色(水是深的) */
-  --on-water: #eaf7f9;
-  --on-water-2: #c8e3e8;
-  --on-water-3: #9dbec8;      /* 在 #0e4052 上约 6.2:1,过 AA 正文 */
-  --water-line: rgba(233, 246, 248, .18);
-  --water-glass: rgba(255, 255, 255, .09);
-  --water-glass-2: rgba(255, 255, 255, .17);
-  --water-scroll: #4a8b99;
-  --water-track: #0b3543;
-  --water-sel: rgba(150, 235, 240, .3);
-  --water-sel-ink: #eaf7f9;
-  --water-shadow: 0 20px 44px rgba(2, 20, 27, .44), 0 2px 6px rgba(2, 20, 27, .3);
-  --water-hi: rgba(255, 255, 255, .2);
-  /* 深水里的当前项/强调用亮青:--accent-strong 在深青上几乎看不见 */
-  --on-water-accent: #7fe3e8;
-  --focus-ring: var(--accent);
-  /* 工作面仍是"被照亮的浅色":新闻要读、公开课要挑,压暗只牺牲可读性。
-     浅色面板压在 #114b5e 上对比约 7:1,一眼分得开,这就是这一层的照明关系。 */
-  --deck-1: rgba(255, 255, 255, .95);
-  --deck-2: rgba(238, 248, 250, .89);
-  --deck-top: rgba(255, 255, 255, .92);
-  --deck-sheen: rgba(127, 227, 232, .2);
-  --el-bg-color-page: #0d3f50;
-  --el-overlay-color-lighter: rgba(3, 18, 24, 0.6);
+html {
+  scrollbar-color: var(--water-scroll) var(--water-900);
 }
-
-/* ============================================================
-   水层 ②:海底 seabed —— 工作台
-   工作面的"照明"关系是这一层的核心:四周水体中深偏暗,工作面是被光照亮的浅色。
-   所以这里 --content-bg 很深、--on-water 很亮,而 --surface 保持纯白。
-   对比度:白面板压在 #1b6072 上约 7:1,面板与水一眼分得开。
-   ============================================================ */
-html[data-water="seabed"] {
-  --content-bg: #0c3543;
-  --on-water: #e8f5f7;
-  --on-water-2: #b3d2d8;
-  --on-water-3: #8fb2bb;              /* 在 #12495c 上约 4.8:1,过 AA 正文 */
-  --water-line: rgba(232, 245, 247, .16);
-  --water-glass: rgba(255, 255, 255, .09);
-  --water-glass-2: rgba(255, 255, 255, .16);
-  --water-scroll: #3f7d8c;
-  --water-track: #0a2e3a;
-  --water-sel: rgba(127, 227, 232, .30);
-  --water-sel-ink: #eaf6f7;
-  --water-shadow: 0 20px 44px rgba(2, 20, 27, .44), 0 2px 6px rgba(2, 20, 27, .3);
-  /* 工作面在这一层刻意做得比海面"薄"一点(.93/.87 而不是 .99/.95):
-     面板越不透明,后面的水就越看不见,整页就退化成"深色边框 + 一大块白"。
-     压到 .93 仍远高于可读性所需(白 .88 压在中层水 #12495c 上约 #e2e9eb,与墨色约 11:1) */
-  --deck-1: rgba(255, 255, 255, .95);
-  --deck-2: rgba(238, 248, 250, .89);
-  --deck-top: rgba(255, 255, 255, .92);
-  --deck-sheen: rgba(127, 227, 232, .2);
-  --water-hi: rgba(255, 255, 255, .14);
-  /* 深色水上的强调色:--accent(#2f8f96) 压在海底深青上几乎分不出边界,换亮青 */
-  --on-water-accent: #7fe3e8;
-  --focus-ring: var(--accent);
-  --el-bg-color-page: #0c3543;
-  --el-overlay-color-lighter: rgba(3, 18, 24, 0.66);
-}
-
-/* ============================================================
-   水层 ③:深海 abyss —— 首页
-   无光的深渊。水上的文字是亮的,强调色换成水下发光青(深海底色上海青太闷)。
-   ============================================================ */
-html[data-water="abyss"] {
-  --content-bg: var(--deep-bottom);
-  --on-water: var(--deep-text);
-  --on-water-2: var(--deep-text-2);
-  --on-water-3: var(--deep-text-3);
-  --water-line: var(--deep-line);
-  --water-glass: var(--deep-surface);
-  --water-glass-2: var(--deep-surface-strong);
-  --water-scroll: var(--deep-scroll);
-  --water-track: #0a2a35;
-  --water-sel: rgba(95, 208, 216, .32);
-  --water-sel-ink: var(--deep-text);
-  --water-shadow: var(--deep-shadow);
-  --deck-1: rgba(255, 255, 255, .16);
-  --deck-2: rgba(255, 255, 255, .06);
-  --deck-top: rgba(255, 255, 255, .16);
-  --deck-sheen: rgba(95, 208, 216, .2);
-  --water-hi: rgba(255, 255, 255, .12);
-  --on-water-accent: var(--deep-glow);
-  --focus-ring: var(--deep-glow);
-  --el-bg-color-page: var(--deep-bottom);
-  --el-overlay-color-lighter: rgba(2, 14, 19, 0.7);
-}
-
-/* ============================================================
-   "浏览器表面"也是设计
-   选区、滚动条、焦点环这些没被画过的地方也属于设计。滚动条挂在根元素上,
-   没法用后代选择器命中,所以水层由 <html data-water> 承载——顺带让这一整组
-   也能整层切换,而不是只给首页开特例(此前只有 html.theme-deep 一条)。
-   色值一律取自本层的 --water-*,新增水层不必再来这里加一份。
-   ============================================================ */
-html[data-water] {
-  scrollbar-color: var(--water-scroll) var(--water-track);
-}
-html[data-water] ::-webkit-scrollbar-thumb {
-  background: var(--water-scroll);
-  border-color: var(--content-bg);
-}
-html[data-water] ::selection {
-  background: var(--water-sel);
-  color: var(--water-sel-ink);
-}
-html[data-water] :focus-visible { outline-color: var(--focus-ring); }
-
 * { box-sizing: border-box; }
 
 html, body, #app {
@@ -308,37 +184,36 @@ html, body, #app {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'MiSans', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
   background: var(--content-bg);
-  color: var(--paper);
+  color: var(--on-water);
   -webkit-font-smoothing: antialiased;
 }
 
-/* 焦点环与输入光标 */
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.el-input__inner { caret-color: var(--accent); }
+::selection { background: var(--water-sel); color: var(--water-sel-ink); }
+:focus-visible { outline: 2px solid var(--on-water-accent); outline-offset: 2px; border-radius: 6px; }
 
-/* 滚动条(工作面内的滚动容器:浅色滑块,与水体上的深色滑块相反) */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #bdd3d9; border-radius: 10px; border: 2px solid var(--content-bg); }
-::-webkit-scrollbar-thumb:hover { background: #9db9c1; }
+::-webkit-scrollbar-thumb {
+  background: var(--water-scroll);
+  border-radius: 10px;
+  border: 3px solid var(--water-900);
+}
+::-webkit-scrollbar-thumb:hover { background: #37678b; }
 ::-webkit-scrollbar-track { background: transparent; }
 
 /* 数字等宽(表格/统计) */
 .tabular, .el-table, .el-statistic__number { font-variant-numeric: tabular-nums; }
 
 /* ============================================================
-   工作面(deck):卡片/面板/次级容器的统一语汇
-   同一个公式在三层水里通用——自上而下的内光 + 1px 上边缘高光 + 水色投影:
-     · 内光渐变:让平面读作"被照亮的表面",而不是一块填色;
-     · 上边缘 1px 高光:边缘折射,物体才有厚度;
-     · 光斑(--deck-sheen):水面上方的光落在工作面上的那一块,极低透明度;
-     · backdrop-filter:让面板微微透出后面的水(海底的光柱会从面板里透出来),
-       这是"这张卡在水里"而不是"贴在水上"的关键。不透明度保持在 .92 以上,
-       所以可读性不受影响。
+   工作面(deck):卡片/面板的统一配方
+   自上而下的内光 + 1px 上边缘高光 + 落在面上的光斑 + 微透出水体的半透明底,
+   投影用大模糊低透明度的水体软漫反射(不是硬阴影)。
+   悬停时**:一道水膜反光自左向右扫过**(像光线穿过水体划过表面)。
    ============================================================ */
 .page-card,
 .water-deck,
 .el-card {
   position: relative;
+  overflow: hidden;             /* 扫光需要被裁切在卡片形状内 */
   color: var(--paper);
   border: 1px solid var(--deck-line);
   border-radius: var(--radius-card);
@@ -346,12 +221,40 @@ html, body, #app {
     radial-gradient(112% 76% at 14% -12%, var(--deck-sheen) 0%, rgba(255, 255, 255, 0) 62%),
     linear-gradient(180deg, var(--deck-1) 0%, var(--deck-2) 100%);
   box-shadow: var(--water-shadow), inset 0 1px 0 var(--deck-top);
-  backdrop-filter: blur(16px) saturate(118%);
-  -webkit-backdrop-filter: blur(16px) saturate(118%);
+  backdrop-filter: blur(16px) saturate(112%);
+  -webkit-backdrop-filter: blur(16px) saturate(112%);
+  transition: box-shadow var(--dur-mid) var(--ease-out-quart),
+              border-color var(--dur-mid) var(--ease-out-quart),
+              transform var(--dur-mid) var(--ease-out-quart);
 }
 
-/* 次级容器:面板里的凹槽(列表项/代码块/正文预览)。有底色的浅水槽,
-   而不是"只有一个边框的空白"——单色平铺正是这次要改掉的东西。 */
+/* 水膜扫光:默认停在卡片外(不可见),悬停时横掠而过 */
+.page-card::after,
+.water-deck::after,
+.el-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(104deg,
+    rgba(255, 255, 255, 0) 36%,
+    rgba(255, 255, 255, .5) 45%,
+    rgba(186, 222, 246, .34) 51%,
+    rgba(255, 255, 255, 0) 62%);
+  transform: translateX(-130%) skewX(-6deg);
+  opacity: 0;
+}
+.page-card:hover::after,
+.water-deck:hover::after,
+.el-card:hover::after {
+  opacity: 1;
+  transform: translateX(130%) skewX(-6deg);
+  transition: transform 1.05s var(--ease-out-quart), opacity .2s linear;
+}
+
+/* 次级容器:面板内的凹槽(列表项/代码块) —— 有底色的浅水槽,不是"只有一圈描边的空白" */
 .water-well {
   background: var(--well);
   border: 1px solid var(--well-line);
@@ -359,10 +262,137 @@ html, body, #app {
 }
 
 /* ============================================================
-   动效语言:统一缓动 + 环境微动
-   把参考站的两条主导曲线应用到本项目的交互面与 Element Plus 组件上。
-   只改 transition-timing-function(不改时长/属性),因此不会打乱 EP 自己的动画节奏,
-   但整站的"手感"会统一到同一套曲线上。
+   按钮 = 气泡(半透明玻璃拟态)
+   配方:顶部高光 + 内发光 + 薄水膜描边 + 胶囊形;悬停轻微放大并向外扩散一圈微光;
+   禁用态透明度降低、高光消失。点击的"气泡破裂粒子"由 utils/waterFx.js 生成。
+   为什么是胶囊而不是正圆:多数按钮带文字(开始探索/登录/免费注册…),
+   正圆装不下中文标签;正圆只留给纯图标按钮(.is-circle),材质完全一致。
+   ============================================================ */
+.el-button {
+  border-radius: 999px !important;
+  transition: transform var(--dur) var(--ease-out-quart),
+              box-shadow var(--dur-mid) var(--ease-out-quart),
+              background var(--dur) var(--ease-out-quart),
+              color var(--dur) var(--ease-out-quart);
+}
+/* 主操作:深蓝玻璃气泡(在白卡与深水上都能读,白字对比过 AA) */
+.el-button--primary:not(.is-plain):not(.is-text):not(.is-link) {
+  border: 1px solid rgba(186, 220, 244, .34) !important;
+  background: linear-gradient(180deg, rgba(74, 132, 178, .95) 0%, rgba(32, 74, 114, .95) 100%) !important;
+  color: #f2f8fc !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .36),      /* 顶部高光 */
+    inset 0 0 20px rgba(168, 210, 240, .26),     /* 内发光 */
+    0 10px 26px rgba(3, 12, 22, .34);            /* 软漫反射投影 */
+}
+.el-button--primary:not(.is-plain):not(.is-text):not(.is-link):hover {
+  transform: scale(1.04);
+  background: linear-gradient(180deg, rgba(88, 148, 194, .96) 0%, rgba(40, 86, 130, .96) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .44),
+    inset 0 0 26px rgba(190, 224, 248, .38),
+    0 12px 30px rgba(3, 12, 22, .4),
+    0 0 0 7px rgba(150, 200, 235, .13);          /* 外圈涟漪微光 */
+}
+.el-button--primary:not(.is-plain):not(.is-text):not(.is-link):active { transform: scale(.985); }
+
+/* 次级按钮:浅色玻璃气泡 */
+.el-button:not(.el-button--primary):not(.is-text):not(.is-link) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .9) 0%, rgba(233, 242, 249, .82) 100%) !important;
+  border: 1px solid rgba(158, 194, 220, .5) !important;
+  color: var(--ink-2) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .95),
+    inset 0 0 16px rgba(168, 205, 232, .18),
+    0 8px 20px rgba(3, 12, 22, .16);
+}
+.el-button:not(.el-button--primary):not(.is-text):not(.is-link):hover {
+  transform: scale(1.03);
+  color: var(--accent-strong) !important;
+  border-color: rgba(120, 170, 205, .75) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 0 20px rgba(186, 218, 240, .3),
+    0 10px 24px rgba(3, 12, 22, .2),
+    0 0 0 7px rgba(150, 200, 235, .16);
+}
+/* 禁用态:透明度降低,高光与内发光消失(气泡"瘪了") */
+.el-button.is-disabled,
+.el-button.is-disabled:hover {
+  opacity: .45;
+  transform: none !important;
+  box-shadow: none !important;
+  filter: saturate(.7);
+}
+/* 纯图标按钮:真正的圆形气泡 */
+.el-button.is-circle { padding: 0; }
+
+/* ============================================================
+   表单控件 = 水下玻璃
+   薄水膜描边 + 顶部高光;聚焦时**一层细水膜自内向外扩散**(两圈错开的波纹)。
+   文字保持高对比:工作面内的输入框用深墨字,水上的输入框用浅色玻璃底 + 深墨字。
+   ============================================================ */
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper {
+  position: relative;
+  border-radius: 10px !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .93) 0%, rgba(238, 246, 251, .86) 100%) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(152, 192, 220, .42),
+    inset 0 1px 0 rgba(255, 255, 255, .95) !important;
+  transition: box-shadow var(--dur-mid) var(--ease-out-quart);
+}
+.el-input__wrapper:hover,
+.el-textarea__inner:hover,
+.el-select__wrapper:hover {
+  box-shadow:
+    inset 0 0 0 1px rgba(120, 170, 205, .68),
+    inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+}
+.el-input__wrapper.is-focus,
+.el-textarea__inner:focus,
+.el-select__wrapper.is-focused {
+  box-shadow:
+    inset 0 0 0 1px rgba(86, 146, 190, .9),
+    inset 0 0 18px rgba(168, 208, 238, .38),
+    0 0 0 4px rgba(150, 200, 235, .14) !important;
+}
+/* 聚焦涟漪:输出到 wrapper 的伪元素上,只动 box-shadow(不触发重排) */
+.el-input__wrapper,
+.el-select__wrapper { overflow: visible; }
+.el-input__wrapper::after,
+.el-select__wrapper::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.el-input__wrapper:focus-within::after,
+.el-select__wrapper.is-focused::after {
+  animation: filmRipple .95s var(--ease-out-quart) 2;
+}
+@keyframes filmRipple {
+  0%   { box-shadow: 0 0 0 0 rgba(140, 190, 225, .5); }
+  100% { box-shadow: 0 0 0 14px rgba(140, 190, 225, 0); }
+}
+/* 输入文字与光标:高对比、清晰 */
+.el-input__inner,
+.el-textarea__inner { color: var(--paper) !important; caret-color: var(--accent); }
+.el-input__inner::placeholder,
+.el-textarea__inner::placeholder { color: var(--ink-4) !important; }
+/* 上传:同样的水下玻璃 */
+.el-upload-dragger {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(238, 246, 251, .84)) !important;
+  border: 1px dashed rgba(152, 192, 220, .7) !important;
+  border-radius: var(--radius-card) !important;
+}
+.el-upload-dragger:hover { border-color: rgba(120, 170, 205, .95) !important; }
+.el-upload__text, .el-upload__tip { color: var(--ink-2); }
+
+/* ============================================================
+   内容排布与通用件
    ============================================================ */
 .el-button,
 .el-input__wrapper,
@@ -384,58 +414,47 @@ html, body, #app {
   transition-timing-function: var(--ease-out-quart);
 }
 
-/* —— 环境微动:取自参考站的关键帧词汇,只保留本项目有真实落点的两个 ——
-   (参考站的 orbit 公转 / dash 描边行进 在本项目里没有不勉强的落点,
-    故未移植——机械搬运会变成"每个元素都在动"的噪音。) */
-
-/* 漂浮:极小幅度的三维漂移,让静态元素"在水里"而不是钉在纸上 */
+/* 漂浮:极小幅度的三维漂移(给静态装饰件用) */
 @keyframes ma-float-drift {
   0%, 100% { transform: translate3d(0, 0, 0); }
   33%      { transform: translate3d(2px, -4px, 0); }
-  66%      { transform: translate3d(-2px, -2px, 0); }
+  66%      { transform: translate3d(-2px, -4px, 0); }
 }
-
-/* 波形条:等宽条按相位差起伏(用于"正在生成/正在判分"这类等待反馈) */
+/* 波形条:等宽条按相位差起伏(等待反馈,如"正在检索/正在判分") */
 @keyframes ma-bars-wave {
   0%, 100% { transform: scaleY(.32); }
   50%      { transform: scaleY(1); }
 }
 
-/* 标题(重字重、收字距,中文不负字距) */
 h1, h2, h3 { font-weight: 700; letter-spacing: .01em; }
 
-/* 预格式化文本(问答回答/考点生成结果) */
-.pre-wrap {
-  white-space: pre-wrap;
-  word-break: break-word;
-  line-height: 1.75;
-}
+.pre-wrap { white-space: pre-wrap; word-break: break-word; line-height: 1.75; }
 
 /* 问答气泡 */
 .bubble {
   max-width: 78%;
   padding: 11px 15px;
-  border-radius: 10px;
+  border-radius: 12px;
   font-size: 14px;
   line-height: 1.7;
 }
 .bubble.user {
   background: var(--accent);
   color: #fff;
-  border-top-right-radius: 2px;
+  border-top-right-radius: 3px;
 }
 .bubble.assistant {
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--paper);
-  border-top-left-radius: 2px;
+  border-top-left-radius: 3px;
 }
 
 /* 引用来源卡片(RAG 溯源签名元素) */
 .source-card {
   border: 1px solid var(--line);
   border-left: 2px solid var(--accent-line);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 8px 11px;
   margin-top: 6px;
   font-size: 12px;
@@ -444,18 +463,16 @@ h1, h2, h3 { font-weight: 700; letter-spacing: .01em; }
   cursor: pointer;
   transition: border-color .2s, color .2s;
 }
-.source-card:hover {
-  border-color: var(--accent-line);
-  color: var(--accent-strong);
-}
+.source-card:hover { border-color: var(--accent-line); color: var(--accent-strong); }
 
-/* —— Element Plus 细节适配 —— */
 .page-card { padding: 20px; }
 
+/* ============================================================
+   Element Plus 细节适配
+   ============================================================ */
 .el-card {
   --el-card-bg-color: transparent;
   --el-card-border-color: var(--deck-line);
-  overflow: hidden;
 }
 .el-card__header { border-bottom: 1px solid var(--line); }
 .el-table {
@@ -497,9 +514,6 @@ h1, h2, h3 { font-weight: 700; letter-spacing: .01em; }
 }
 .el-empty { --el-empty-description-text-color: var(--ink-3); }
 .el-form-item__label { color: var(--ink-2); font-weight: 500; }
-.el-upload-dragger { background: var(--well) !important; border-color: var(--line-strong) !important; }
-.el-upload-dragger:hover { border-color: var(--accent) !important; }
-.el-upload__text, .el-upload__tip { color: var(--ink-2); }
 .el-timeline-item__timestamp { color: var(--ink-3); }
 
 /* 顶部导航下拉面板 */
@@ -513,7 +527,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: .01em; }
 .el-menu--popup .el-menu-item,
 .el-menu--popup .el-sub-menu__title {
   color: var(--ink-2) !important;
-  border-radius: 6px !important;
+  border-radius: 8px !important;
   min-width: 172px;
 }
 .el-menu--popup .el-menu-item:hover,
@@ -527,114 +541,62 @@ h1, h2, h3 { font-weight: 700; letter-spacing: .01em; }
 }
 
 /* ============================================================
-   点击反馈(水波涟漪 + 按压脉冲)
-   宿主选择器由 src/utils/ripple.js 的事件委托决定;此处只管视觉。
-   两者都只动 transform / opacity,不触发重排。
+   点击反馈:气泡破裂粒子(由 utils/waterFx.js 生成 DOM)
+   细小气泡自点击处向外飘散并缓慢消散;只动 transform/opacity,不触发重排。
    ============================================================ */
-
-/* 涟漪需要被裁切到宿主形状内 */
-.ui-ripple-host {
-  overflow: hidden;
-}
-
-.ui-ripple {
-  position: absolute;
+.wf-burst {
+  position: fixed;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
   border-radius: 50%;
   pointer-events: none;
-  will-change: transform, opacity;
-  background: radial-gradient(circle,
-    var(--accent-ripple) 0%,
-    var(--accent-ripple) 38%,
-    transparent 70%);
-  animation: uiRipple .62s cubic-bezier(.16, 1, .3, 1) forwards;
+  z-index: 4000;
+  background: radial-gradient(circle at 34% 30%,
+    rgba(255, 255, 255, .95) 0 16%, rgba(186, 222, 246, .34) 62%, rgba(186, 222, 246, .08) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6);
+  animation: burstOut var(--wf-dur, .7s) cubic-bezier(.16, 1, .3, 1) forwards;
+}
+@keyframes burstOut {
+  0%   { transform: translate3d(0, 0, 0) scale(.4); opacity: .95; }
+  35%  { opacity: .8; }
+  100% { transform: translate3d(var(--wf-x, 0), var(--wf-y, -24px), 0) scale(var(--wf-s, 1.15)); opacity: 0; }
 }
 
-@keyframes uiRipple {
-  0%   { transform: scale(.18); opacity: .85; }
-  55%  { opacity: .45; }
-  100% { transform: scale(1);   opacity: 0; }
-}
-
-/* 按压脉冲:用 animation 而非 transition —— 宿主(如 .el-menu-item)自带的 transition
-   不含 transform,靠 transition 会瞬间跳变;重声明又会抄一份 Element Plus 的过渡列表。 */
-.ui-ripple-host.is-pressing {
-  animation: uiPress .26s cubic-bezier(.32, .72, 0, 1);
-}
-
-@keyframes uiPress {
-  0%   { transform: scale(1); }
-  42%  { transform: scale(.975); }
-  100% { transform: scale(1); }
-}
-
+/* ============================================================
+   无障碍:偏好减少动态效果 → 关闭全部粒子与转场
+   (需求 brief 明确要求;此前"常开"的豁免段已按此删除)
+   判定写成 `html:not(.fx-on)`:开关由 utils/motionFx.js 统一决定——
+   默认跟随系统;用户显式在网址上加 ?motion=on 时才打开(见该文件说明)。
+   这样 CSS 动画与 JS 粒子/转场共用**同一个判定**,不会出现"CSS 关了 JS 还开着"。
+   ============================================================ */
 @media (prefers-reduced-motion: reduce) {
-  /* 关键:同时清零 animation-delay。只压时长的话,带错落延迟的入场元素
-     会在延迟期间停留在 opacity:0 的起始帧,等于"消失"一段时间。 */
-  *, *::before, *::after {
+  html:not(.fx-on) *,
+  html:not(.fx-on) *::before,
+  html:not(.fx-on) *::after {
     animation-duration: .01ms !important;
     animation-delay: 0s !important;
     transition-duration: .01ms !important;
   }
-
-  /* —— 刻意豁免:首页海底场景 + 点击反馈「常开」,不随系统"减少动态效果"关闭 ——
-     豁免范围是刻意限定的:其余动画(Element Plus 过渡、其它页面动效)仍尊重系统设置。
-     豁免必须写在同一媒体查询内并带 !important,否则压不过上面那条 `*` 规则;
-     时长/延迟取自元素上的 --motion-* 自定义属性——内联的 animation-* 样式会被上面的
-     !important 盖掉,自定义属性则不受影响。
-
-     ⚠️ 无障碍取舍(明确记录):对真正需要"减少动态效果"的用户,首页的常驻氛围
-     (气泡/微粒/光柱的无限循环)与入场动画、点击反馈都不再自动关闭。这是需求方
-     明确要求的("常开"),理由是演示所用机器的系统设置不可控;若需恢复,删掉本段即可。 */
-  .sea-shafts,
-  .sea-veil,
-  .sea-wash,
-  .sea-rays,
-  .sea-caustics,
-  .sea-snow::before,
-  .sea-snow::after,
-  .sea-sediment,
-  .sea-flora,
-  .sea-bubble,
-  .orb-a,
-  .orb-b,
-  .water-veil,
-  .wt-bubble,
-  .intro-play .cell,
-  .intro-play .path-steps li,
-  .intro-play .slide,
-  .intro-play > .sink {
-    animation-duration: var(--motion-dur, 1s) !important;
-    animation-delay: var(--motion-delay, 0s) !important;
-  }
-  .ui-ripple {
-    display: block;
-    animation-duration: .62s !important;
-  }
-  .ui-ripple-host.is-pressing {
-    animation-duration: .26s !important;
-  }
-  /* 首页的滚动揭示同样属于"首页场景常开"的一部分:
-     它用的是 transition 而非 animation,所以要单独把过渡时长还回去。
-     隐藏态本身仍由 .reveal-armed(JS 挂载)把守,脚本失效时内容不会消失。 */
-  .reveal-armed .reveal.is-revealed {
-    transition-duration: var(--dur-reveal) !important;
-    transition-delay: calc(var(--reveal-i, 0) * 70ms) !important;
-  }
+  html:not(.fx-on) .page-card::after,
+  html:not(.fx-on) .water-deck::after,
+  html:not(.fx-on) .el-card::after { display: none !important; }
+  html:not(.fx-on) .wf-burst { display: none !important; }
 }
 
-/* 毛玻璃的成本在低端机上不便宜;系统明确要求减少透明度时退回实色,
-   工作面的可读性本来就不依赖它。 */
+/* 系统要求减少透明度时,玻璃退回实色(可读性本来就不依赖半透明) */
 @media (prefers-reduced-transparency: reduce) {
   .page-card,
   .water-deck,
   .el-card {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    background: linear-gradient(180deg, #ffffff 0%, #f5fbfc 100%);
+    background: linear-gradient(180deg, #ffffff 0%, #f4f9fc 100%);
   }
-  .answer-card {
+  .el-input__wrapper,
+  .el-textarea__inner,
+  .el-select__wrapper {
     backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: rgba(9, 38, 50, .94);
+    background: #ffffff !important;
   }
 }

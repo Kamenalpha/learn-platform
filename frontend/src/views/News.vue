@@ -1,7 +1,7 @@
 <template>
   <div class="news-page">
-    <!-- 海面水体:与工作台(海底)、首页(深海)共用同一套层次语言(见 components/SeaScene.vue) -->
-    <SeaScene tone="surface" />
+    <!-- 全站统一的水体背景(见 components/WaterBackground.vue) -->
+    <WaterBackground />
     <PublicHeader class="sink" active="/news" />
 
     <main class="sink">
@@ -96,7 +96,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { InfoFilled, Link, Loading, Right, TopRight } from '@element-plus/icons-vue'
 import { api } from '../api'
-import SeaScene from '../components/SeaScene.vue'
+import WaterBackground from '../components/WaterBackground.vue'
 import PublicHeader from '../components/PublicHeader.vue'
 import { useUserStore } from '../store/user'
 
@@ -193,7 +193,7 @@ onMounted(() => load(true))
 </script>
 
 <style scoped>
-/* 海面层:底色是浅水,"水上的文字"用 --on-water 一组(与工作台的深水共用同一套语义)。 */
+/* 水上的文字用 --on-water 一组(深色水体上必须是浅色)。 */
 .news-page { min-height: 100%; background: transparent; color: var(--on-water); display: flex; flex-direction: column; }
 main { flex: 1; }
 

@@ -1,10 +1,9 @@
 <template>
   <div class="login-page">
-    <!-- 登录页正好骑在水线上:左侧品牌面板在水面之下(深海),右侧表单在水面之上(海面)。
-         所以这里挂海面水体,而左面板自己是不透明的深色面——"登录"读作一次下潜。 -->
-    <SeaScene tone="surface" class="scene" />
+    <!-- 全站统一的水体背景(视觉只借鉴水下质感,不使用任何海洋生物/海底景观) -->
+    <WaterBackground />
 
-    <!-- 左:品牌面板(深海色面,与首页同一套水体 token,登录页成为同一世界的一角) -->
+    <!-- 左:品牌面板(深水色面,与首页同一套水体 token,登录页成为同一世界的一角) -->
     <aside class="brand-panel">
       <router-link class="brand" to="/">
         <span class="brand-mark">智</span>
@@ -19,7 +18,7 @@
           <li><span class="point-dot"></span>计划、测验与画像，记录成长</li>
         </ul>
       </div>
-      <p class="brand-foot">海洋 · 像潜入一本自己的书</p>
+      <p class="brand-foot">全学科 · 以你自己的教材为核心</p>
     </aside>
 
     <!-- 右:表单 -->
@@ -73,6 +72,9 @@
         </form>
       </div>
     </main>
+    <!-- 登录成功的海水冲刷转场:水从左侧涌入覆盖当前页 → 切路由 → 向右侧褪去露出新页面。
+         转场期间有少量气泡上浮迸发;结束后整体移除,气泡回到背景常态粒子场。 -->
+    <WaterFlush ref="flushRef" />
   </div>
 </template>
 
@@ -82,7 +84,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '../api'
 import { useUserStore } from '../store/user'
-import SeaScene from '../components/SeaScene.vue'
+import WaterBackground from '../components/WaterBackground.vue'
+import WaterFlush from '../components/WaterFlush.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -91,6 +94,7 @@ const tab = ref('login')
 const loading = ref(false)
 const loginForm = reactive({ username: '', password: '' })
 const regForm = reactive({ username: '', password: '', nickname: '' })
+const flushRef = ref(null)
 
 watch(() => route.query.tab, (value) => {
   tab.value = value === 'register' ? 'register' : 'login'
@@ -111,7 +115,10 @@ const doLogin = async () => {
       role: data.role
     })
     ElMessage.success('登录成功')
-    router.push('/chat')
+    // 转场在水幕完全覆盖页面的那一刻切路由,所以新页面是在水下渲染完成的,
+    // 水褪去时直接露出成品,不会看到中间的白屏/加载态。
+    // 偏好减少动态效果的用户由组件内部直接跳过转场,这里无需再判一次。
+    await flushRef.value?.play(() => router.push('/chat'))
   } finally {
     loading.value = false
   }

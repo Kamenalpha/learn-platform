@@ -170,7 +170,7 @@ onBeforeUnmount(() => { /* listeners cleaned in up() */ })
   justify-content: center;
   gap: 4px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #47b3bd 0%, #2f8f96 100%);
+  background: linear-gradient(180deg, #6ba6cf 0%, #3d7ea6 100%);
   color: #fff;
   font-weight: 600;
   font-size: 13px;
@@ -185,7 +185,7 @@ onBeforeUnmount(() => { /* listeners cleaned in up() */ })
 }
 .fc-ball:hover {
   transform: translateY(-2px);
-  background: linear-gradient(180deg, #55c2cc 0%, #33979f 100%);
+  background: linear-gradient(180deg, #83b8dc 0%, #4a8db6 100%);
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, .7),
     inset 0 1px 0 rgba(255, 255, 255, .5),

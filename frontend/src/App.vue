@@ -1,9 +1,8 @@
 <template>
   <router-view />
-  <!-- 水深过场:整站是一根水柱,页面处在不同深度,深度变化由这段动画衔接 -->
-  <WaterTransition />
 </template>
 
 <script setup>
-import WaterTransition from './components/WaterTransition.vue'
+// 页面转场不再由全局组件承担:登录成功的那一刻走 components/WaterFlush.vue 的
+// 海水冲刷(波浪推进面 + 气泡迸发),其余跳转不做全局遮罩(brief 只要求登录这一处)。
 </script>

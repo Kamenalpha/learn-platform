@@ -1,7 +1,7 @@
 <template>
   <!-- 海底水体:工作台全部页面共用一层连续的水(路由决定水层,见 utils/water.js)。
        不放在 el-container 里,免得固定的场景层参与 flex 布局。 -->
-  <SeaScene tone="seabed" />
+  <WaterBackground />
   <el-container class="shell">
     <el-header class="header">
       <div class="header-left">
@@ -103,7 +103,7 @@ import {
 } from '@element-plus/icons-vue'
 import { useUserStore } from '../store/user'
 import FloatingChat from '../components/FloatingChat.vue'
-import SeaScene from '../components/SeaScene.vue'
+import WaterBackground from '../components/WaterBackground.vue'
 
 const userStore = useUserStore()
 const router = useRouter()
@@ -310,7 +310,7 @@ const onCommand = (command) => {
 }
 .user-info :deep(.el-tag) { border: none; }
 
-/* 内容区浮在海床上:水由 SeaScene 画,这里只管把内容抬到场景之上。
+/* 内容区浮在水体之上:水由 WaterBackground 画,这里只管把内容抬到它上面。
    padding 比原来大一些——留白让水体真的看得见,否则工作面铺满视口,
    "海底"就只剩四周一圈描边了。
    color 交给 --on-water:工作台里的文字几乎都在工作面上(工作面自己声明墨色),

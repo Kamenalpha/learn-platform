@@ -1,19 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { applyWaterTier } from '../utils/water'
 
-// meta.water 标注该路由处在哪一层水里(定义见 utils/water.js):
-//   海面 surface = 公开页与登录页(还没下潜的人看的地方) · 海底 seabed = 工作台 · 深海 abyss = 首页
-// 子路由不必重复标:router 会把 matched 链上的 meta 合并,工作台在父级标一次即可。
 const routes = [
-  { path: '/', name: 'Home', component: () => import('../views/Home.vue'), meta: { water: 'abyss' } },
-  { path: '/explore', name: 'Explore', component: () => import('../views/Explore.vue'), meta: { water: 'surface' } },
-  { path: '/news', name: 'News', component: () => import('../views/News.vue'), meta: { water: 'surface' } },
-  { path: '/login', name: 'Login', component: () => import('../views/Login.vue'), meta: { water: 'surface' } },
+  { path: '/', name: 'Home', component: () => import('../views/Home.vue') },
+  { path: '/explore', name: 'Explore', component: () => import('../views/Explore.vue') },
+  { path: '/news', name: 'News', component: () => import('../views/News.vue') },
+  { path: '/login', name: 'Login', component: () => import('../views/Login.vue') },
   {
     path: '/',
     component: () => import('../layout/MainLayout.vue'),
-    meta: { water: 'seabed' },
     children: [
       { path: 'kb', name: 'Kb', component: () => import('../views/KnowledgeBase.vue'), meta: { title: '我的知识库' } },
       { path: 'assistant', name: 'Assistant', component: () => import('../views/Assistant.vue'), meta: { title: 'AI 助手' } },
@@ -73,13 +68,6 @@ router.beforeEach((to) => {
     }
   }
   return true
-})
-
-// 水层切换同步写在导航落定时:styles.css 的水色 token / 滚动条 / 选区都挂在
-// <html data-water> 上。放进组件的 onMounted 会先用上一层的底色画一帧再跳回来(闪一下),
-// 所以这里必须是路由级的副作用。首次导航也会走到,不必额外初始化。
-router.afterEach((to) => {
-  applyWaterTier(to)
 })
 
 export default router

@@ -1,7 +1,7 @@
 <template>
   <div class="home-page" :class="{ 'intro-play': intro }">
-    <!-- 常驻深海场景:与公开页(海面)、工作台(海底)共用同一套水体层次语言(见 components/SeaScene.vue) -->
-    <SeaScene tone="abyss" />
+    <!-- 全站统一的水体背景(见 components/WaterBackground.vue) -->
+    <WaterBackground />
     <!-- 入场帘幕:对应参考站"门禁淡出揭开粒子场"的那一下,本页改为水幕上提 -->
     <div v-if="intro" class="sea-veil" aria-hidden="true"></div>
     <!-- 入场:一次性的下潜水幕(仅"通过网址直达首页"时出现) -->
@@ -156,7 +156,7 @@ import {
   Document, Reading, Right, User
 } from '@element-plus/icons-vue'
 import { claimHomeIntro } from '../utils/entryIntro'
-import SeaScene from '../components/SeaScene.vue'
+import WaterBackground from '../components/WaterBackground.vue'
 import PublicHeader from '../components/PublicHeader.vue'
 
 const router = useRouter()
@@ -303,7 +303,7 @@ const goExplore = () => router.push('/explore')
      ② sea-caustics 焦散光斑
      ③ sea-rays   斜向光柱
      ④ sea-snow   悬浮微粒(近大远小) + sea-bubble 上浮气泡
-   场景已抽到 components/SeaScene.vue,与公开页(浅海)共用同一套层次语言;
+   水体的层次语言已抽到 components/WaterBackground.vue,全站共用;
    本页只保留入场相关的帘幕与水幕。
    另有 .home-page::after 一层胶片颗粒,压住渐变的"数字感"。
    ============================================================ */

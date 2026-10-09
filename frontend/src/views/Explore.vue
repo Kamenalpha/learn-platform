@@ -1,7 +1,8 @@
 <template>
   <div class="explore-page">
-    <!-- 海面水体:与工作台(海底)、首页(深海)共用同一套层次语言(见 components/SeaScene.vue) -->
-    <SeaScene tone="surface" />
+    <!-- 全站统一的水体背景(见 components/WaterBackground.vue):深海蓝系 + 丁达尔光束 + 气泡粒子,
+         只借水下质感,不含任何海洋生物/海底景观 -->
+    <WaterBackground />
     <PublicHeader class="sink" active="/explore" />
     <main class="sink">
       <section class="explore-hero">
@@ -51,7 +52,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Collection, Document, InfoFilled, Loading, Lock, Monitor, Right, Search } from '@element-plus/icons-vue'
 import { api } from '../api'
-import SeaScene from '../components/SeaScene.vue'
+import WaterBackground from '../components/WaterBackground.vue'
 import PublicHeader from '../components/PublicHeader.vue'
 
 const router = useRouter(); const keyword = ref(''); const filter = ref('全部')
@@ -141,7 +142,7 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
 </script>
 
 <style scoped>
-/* 海面层:底色是浅水,所以"水上的文字"仍是深墨(由 --on-water 一组 token 给出)。
+/* 水上的文字用 --on-water 一组 token(水体是深色,所以它们是浅色)。
    写 --on-water 而不是直接写 --paper,是为了让这一页将来换水层时文字自动跟着走。 */
 .explore-page { min-height: 100%; background: transparent; color: var(--on-water); }
 

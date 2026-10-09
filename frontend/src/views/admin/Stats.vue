@@ -118,12 +118,12 @@ const loadOverview = async () => {
 // 图表配色:跟着页面的海洋主题走,不用 ECharts 默认的蓝色系
 // (默认色与全站的强调色不属同一族,放在这张浅色工作面上就是"两种蓝打架")。
 const CHART = {
-  ink: '#45606b',
-  line: '#c6dbe0',
-  split: '#e8f2f5',
-  accent: '#2f8f96',
-  accentDeep: '#1f6e75',
-  accentWash: 'rgba(47, 143, 150, .16)'
+  ink: '#3f586d',
+  line: '#c3d5e2',
+  split: '#e9f1f7',
+  accent: '#3d7ea6',
+  accentDeep: '#2b6182',
+  accentWash: 'rgba(61, 126, 166, .16)'
 }
 
 const loadTrend = async () => {
@@ -156,7 +156,7 @@ const loadTrend = async () => {
           type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
           colorStops: [
             { offset: 0, color: CHART.accentWash },
-            { offset: 1, color: 'rgba(47, 143, 150, 0)' }
+            { offset: 1, color: 'rgba(61, 126, 166, 0)' }
           ]
         }
       }

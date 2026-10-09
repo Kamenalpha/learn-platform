@@ -59,13 +59,13 @@ const renderGraph = async (refresh = false) => {
           type: 'graph',
           layout: 'force',
           roam: true,
-          label: { show: true, fontSize: 12, color: '#1f3540' },
+          label: { show: true, fontSize: 12, color: '#16283a' },
           edgeSymbol: ['none', 'none'],
           edgeLabel: { show: false },
           force: { repulsion: 260, edgeLength: 90 },
-          lineStyle: { color: '#9ecbd2', width: 1, curveness: 0.1 },
-          itemStyle: { color: '#2f8f96', borderColor: '#ffffff', borderWidth: 1 },
-          emphasis: { focus: 'adjacency', itemStyle: { color: '#1f6e75' } },
+          lineStyle: { color: '#a8c8dd', width: 1, curveness: 0.1 },
+          itemStyle: { color: '#3d7ea6', borderColor: '#ffffff', borderWidth: 1 },
+          emphasis: { focus: 'adjacency', itemStyle: { color: '#2b6182' } },
           data: data.nodes.map((n) => ({
             name: n.name,
             // 节点大小随频次变化
