@@ -95,6 +95,24 @@
   --sidebar-width: 214px;
   --header-height: 58px;
 
+  /* —— 动效语言(token 化,参考 byotone.com 的编排并适配本项目) ——
+     它的签名不是某个特效,而是「两条缓动 + 明确的时长分档」:
+       主导曲线 out-quart 用于绝大多数状态与揭示(占其过渡的 60%+),
+       out-cubic 用于位移类需要更明显收尾的场合,
+       in-out-circ 仅留给大场景切换。
+     时长分档:快 0.2(微反馈) / 常规 0.25(悬停与状态) / 中 0.4(面板) /
+       慢 0.5(较大位移) / 大揭示 0.8(入场与帘幕)。
+     本项目未引入 Lenis 与 WebGL 粒子球,改以 CSS 粒子场(首页 sea-snow/气泡)
+     与 IntersectionObserver 揭示承担同样的角色——见 [[RAG项目-海洋主题重做-20261009]]。 */
+  --ease-out-quart: cubic-bezier(.165, .84, .44, 1);
+  --ease-out-cubic: cubic-bezier(.33, 1, .68, 1);
+  --ease-in-out-circ: cubic-bezier(.785, .135, .15, .86);
+  --dur-fast: .2s;
+  --dur: .25s;
+  --dur-mid: .4s;
+  --dur-slow: .5s;
+  --dur-reveal: .8s;
+
   /* —— 深海(仅首页沉浸式场景使用,不进内页) ——
      首页是"水面之下"的独立场景,与内页的浅海白底刻意形成对比;
      集中在此声明,避免 Home.vue 里散落硬编码色值。
@@ -152,6 +170,49 @@ html, body, #app {
 
 /* 数字等宽(表格/统计) */
 .tabular, .el-table, .el-statistic__number { font-variant-numeric: tabular-nums; }
+
+/* ============================================================
+   动效语言:统一缓动 + 环境微动
+   把参考站的两条主导曲线应用到本项目的交互面与 Element Plus 组件上。
+   只改 transition-timing-function(不改时长/属性),因此不会打乱 EP 自己的动画节奏,
+   但整站的"手感"会统一到同一套曲线上。
+   ============================================================ */
+.el-button,
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper,
+.el-checkbox,
+.el-radio,
+.el-switch,
+.el-menu-item,
+.el-dropdown-menu__item,
+.el-tag,
+.el-tabs__item,
+.el-pagination button,
+.el-card,
+.page-card,
+.source-card,
+.cell,
+.public-course {
+  transition-timing-function: var(--ease-out-quart);
+}
+
+/* —— 环境微动:取自参考站的关键帧词汇,只保留本项目有真实落点的两个 ——
+   (参考站的 orbit 公转 / dash 描边行进 在本项目里没有不勉强的落点,
+    故未移植——机械搬运会变成"每个元素都在动"的噪音。) */
+
+/* 漂浮:极小幅度的三维漂移,让静态元素"在水里"而不是钉在纸上 */
+@keyframes ma-float-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  33%      { transform: translate3d(2px, -4px, 0); }
+  66%      { transform: translate3d(-2px, -2px, 0); }
+}
+
+/* 波形条:等宽条按相位差起伏(用于"正在生成/正在判分"这类等待反馈) */
+@keyframes ma-bars-wave {
+  0%, 100% { transform: scaleY(.32); }
+  50%      { transform: scaleY(1); }
+}
 
 /* 标题(重字重、收字距,中文不负字距) */
 h1, h2, h3 { font-weight: 700; letter-spacing: .01em; }
@@ -346,12 +407,15 @@ h1, h2, h3 { font-weight: 700; letter-spacing: .01em; }
      ⚠️ 无障碍取舍(明确记录):对真正需要"减少动态效果"的用户,首页的常驻氛围
      (气泡/微粒/光柱的无限循环)与入场动画、点击反馈都不再自动关闭。这是需求方
      明确要求的("常开"),理由是演示所用机器的系统设置不可控;若需恢复,删掉本段即可。 */
+  .sea-veil,
   .sea-wash,
   .sea-rays,
   .sea-caustics,
   .sea-snow::before,
   .sea-snow::after,
   .sea-bubble,
+  .orb-a,
+  .orb-b,
   .intro-play .cell,
   .intro-play .path-steps li,
   .intro-play .slide,
@@ -367,5 +431,12 @@ h1, h2, h3 { font-weight: 700; letter-spacing: .01em; }
   }
   .ui-ripple-host.is-pressing {
     animation-duration: .26s !important;
+  }
+  /* 首页的滚动揭示同样属于"首页场景常开"的一部分:
+     它用的是 transition 而非 animation,所以要单独把过渡时长还回去。
+     隐藏态本身仍由 .reveal-armed(JS 挂载)把守,脚本失效时内容不会消失。 */
+  .reveal-armed .reveal.is-revealed {
+    transition-duration: var(--dur-reveal) !important;
+    transition-delay: calc(var(--reveal-i, 0) * 70ms) !important;
   }
 }

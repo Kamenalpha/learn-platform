@@ -8,6 +8,8 @@
       <div class="sea-snow"></div>
       <span v-for="b in bubbles" :key="b.id" class="sea-bubble" :style="b.style"></span>
     </div>
+    <!-- 入场帘幕:对应参考站"门禁淡出揭开粒子场"的那一下,本页改为水幕上提 -->
+    <div v-if="intro" class="sea-veil" aria-hidden="true"></div>
     <!-- 入场:一次性的下潜水幕(仅"通过网址直达首页"时出现) -->
     <div v-if="intro" class="sea-wash" aria-hidden="true"></div>
 
@@ -196,8 +198,71 @@ onBeforeUnmount(() => {
 
 // 深海页面的浏览器表面(滚动条/选区/焦点环)也属于设计,不能留浏览器默认。
 // 滚动条挂在根元素上,后代选择器命中不了,故挂载时给 <html> 打标记、离开时摘掉。
-onMounted(() => document.documentElement.classList.add('theme-deep'))
-onBeforeUnmount(() => document.documentElement.classList.remove('theme-deep'))
+onMounted(() => {
+  document.documentElement.classList.add('theme-deep')
+  armReveals()
+})
+onBeforeUnmount(() => {
+  document.documentElement.classList.remove('theme-deep')
+  if (revealObserver) {
+    revealObserver.disconnect()
+  }
+})
+
+// 滚动揭示(参考站的位移揭示,同一套曲线)。
+// 用 IntersectionObserver 而不是 scroll 监听——后者每帧触发、移动端会掉帧。
+//
+// 两处防护:
+//   ① 入场动画进行中不启用(两套编排会打架,入场已负责首屏);
+//   ② 隐藏态依赖页面上的 .reveal-armed 开关,而该开关只在 JS 真的挂上观察器时才加。
+//      这样即使脚本失效或 IntersectionObserver 不可用,内容也不会被永久藏在 opacity:0
+//      ——这是比"少动一点"更重要的安全属性,所以保留;而"减少动态效果就不揭示"
+//      交给 CSS 层(styles.css 的豁免段),JS 不再重复判断一次。
+let revealObserver = null
+
+function armReveals() {
+  const page = document.querySelector('.home-page')
+  if (!page || intro.value) return
+  if (typeof IntersectionObserver === 'undefined') return
+  const targets = Array.from(
+    page.querySelectorAll('.section-head, .cell, .slide, .path-steps li')
+  )
+  if (!targets.length) return
+
+  // 错落序号先算好(此时还不隐藏,只是准备)
+  const seen = new Map()
+  targets.forEach((el) => {
+    const key = el.parentElement
+    const i = seen.get(key) || 0
+    seen.set(key, i + 1)
+    el.style.setProperty('--reveal-i', String(Math.min(i, 6)))
+  })
+
+  // 关键:一开始**不上隐藏态**。等观察器的第一个回调证明它确实在投递,
+  // 才给"尚未进入视口"的元素加 .reveal 并挂上 .reveal-armed 开关。
+  //
+  // 为什么这样设计:实测本机内置浏览器根本不投递 IO 回调(一个完全在视口内的元素
+  // 1.5s 内零回调),而用户恰好就是在这个环境里看页面。若先隐藏再等 IO 揭示,
+  // 一旦 IO 失效,卡片会永远停在 opacity:0 —— 那是空白区,比没有动效糟糕得多。
+  // 倒过来之后:IO 正常 → 正常的滚动揭示;IO 失效 → 页面就是静态的,内容始终可见。
+  let proved = false
+  revealObserver = new IntersectionObserver((entries) => {
+    if (!proved) {
+      proved = true
+      entries.forEach((entry) => {
+        // 已在视口的保持可见(绝不"先隐后显"),其余的等滚到时再揭示
+        if (!entry.isIntersecting) entry.target.classList.add('reveal')
+      })
+      page.classList.add('reveal-armed')
+    }
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return
+      entry.target.classList.add('is-revealed')
+      revealObserver.unobserve(entry.target)
+    })
+  }, { rootMargin: '0px 0px -12% 0px', threshold: 0.15 })
+  targets.forEach((t) => revealObserver.observe(t))
+}
 
 // 上浮气泡:确定性参数生成(不用 Math.random),保证渲染与热更新下位置稳定。
 // 尺寸跨 5~26px 三档,营造近大远小的层次;时长/延迟走 CSS 自定义属性而非
@@ -466,6 +531,37 @@ const goExplore = () => router.push('/explore')
   50%  { transform: translateY(-54vh) translateX(16px) scale(1); opacity: .72; }
   88%  { opacity: .34; }
   100% { transform: translateY(-112vh) translateX(-12px) scale(1.06); opacity: 0; }
+}
+
+/* 入场帘幕:参考站的"门禁淡出揭开场景"那一下,这里改为水幕上提(不挡交互、不锁滚动)。
+   z-index 在颗粒层之上,揭开后即随 intro 一起移除。 */
+.sea-veil {
+  --motion-dur: .62s;
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--deep-bottom), var(--deep-top));
+  animation: veilLift var(--motion-dur) var(--ease-out-quart) forwards;
+}
+@keyframes veilLift {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(-2.5%); }
+}
+
+/* 滚动揭示:隐藏态只在 .reveal-armed(由 JS 挂上)之内生效,
+   所以脚本失效或减少动态效果时内容不会被藏住。 */
+.reveal-armed .reveal {
+  opacity: 0;
+  transform: translateY(18px);
+}
+.reveal-armed .reveal.is-revealed {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dur-reveal) var(--ease-out-quart),
+    transform var(--dur-reveal) var(--ease-out-cubic);
+  transition-delay: calc(var(--reveal-i, 0) * 70ms);
 }
 
 /* 入场水幕:一次性,随内容下潜而淡出 */
@@ -738,8 +834,9 @@ const goExplore = () => router.push('/explore')
   border: 1px solid var(--deep-line);
 }
 .orb { position: absolute; border-radius: 50%; }
-.orb-a { width: 160px; height: 160px; right: -40px; top: -40px; background: rgba(95, 208, 216, .17); }
-.orb-b { width: 120px; height: 120px; left: -30px; bottom: -30px; background: rgba(150, 236, 240, .11); }
+/* 光斑缓慢漂浮:静态的装饰圆会显得"贴"在卡上,漂起来才像在水里(参考站的 float-drift) */
+.orb-a { width: 160px; height: 160px; right: -40px; top: -40px; background: rgba(95, 208, 216, .17); animation: ma-float-drift 9s var(--ease-in-out-circ) infinite; }
+.orb-b { width: 120px; height: 120px; left: -30px; bottom: -30px; background: rgba(150, 236, 240, .11); animation: ma-float-drift 11s var(--ease-in-out-circ) infinite reverse; }
 
 /* 轮播指示器 / 箭头 融入深海主题 */
 .feature-carousel :deep(.el-carousel__indicators) { padding-bottom: 4px; }

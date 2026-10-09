@@ -28,13 +28,16 @@
         <div v-for="(m, i) in messages" :key="i" class="msg-row" :class="m.role">
           <div class="bubble" :class="m.role">
             <div class="pre-wrap">
-              <template v-if="m.pending && !m.content">正在检索知识库…</template>
+              <template v-if="m.pending && !m.content">
+                正在检索知识库…
+                <span class="ma-wait" aria-hidden="true"><i></i><i></i><i></i></span>
+              </template>
               <template v-else>
                 <template v-for="(seg, k) in splitCitations(m.content, m.references?.length || 0)" :key="k">
                   <span v-if="seg.type === 'text'">{{ seg.value }}</span>
                   <el-tag v-else size="small" class="cite-chip" @click="openCitation(i, seg.n)">{{ seg.n }}</el-tag>
                 </template>
-                <span v-if="m.pending" class="cursor-flash">▍</span>
+                <span v-if="m.pending" class="ma-wait" aria-hidden="true"><i></i><i></i><i></i></span>
               </template>
             </div>
             <template v-if="m.role === 'assistant' && m.references?.length">
@@ -308,21 +311,32 @@ onMounted(() => {
   cursor: pointer;
 }
 
-.cursor-flash {
-  animation: blink 1s step-start infinite;
-  color: var(--accent, #4a7dff);
+/* 等待指示:三根相位错开的波形条(参考站的 sound-wave/bars-wave 词汇)。
+   取代原先一根闪烁光标——同样是"在动",但波形条能表达"正在生成"的连续性,
+   而且不依赖 step-start 的硬闪。关键帧 ma-bars-wave 在 styles.css。 */
+.ma-wait {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 12px;
+  margin-left: 6px;
+  vertical-align: -2px;
 }
+.ma-wait i {
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--accent);
+  transform-origin: bottom;
+  animation: ma-bars-wave 1.05s var(--ease-in-out-circ) infinite;
+}
+.ma-wait i:nth-child(2) { animation-delay: .16s; }
+.ma-wait i:nth-child(3) { animation-delay: .32s; }
 
 .cite-chip {
   cursor: pointer;
   margin: 0 2px;
   vertical-align: baseline;
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
 }
 
 .msg-row {
