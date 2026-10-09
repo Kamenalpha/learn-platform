@@ -301,5 +301,28 @@ h1, h2, h3 { font-weight: 700; letter-spacing: .01em; }
     animation-delay: 0s !important;
     transition-duration: .01ms !important;
   }
-  .ui-ripple { display: none; }
+
+  /* —— 刻意豁免:首页入场动画与全站点击反馈「常开」,不随系统"减少动态效果"关闭 ——
+     豁免范围是刻意限定的:其余动画(Element Plus 过渡、其它页面动效)仍尊重系统设置。
+     豁免必须写在同一媒体查询内并带 !important,否则压不过上面那条 `*` 规则;
+     时长/延迟取自元素上的 --motion-* 自定义属性——内联的 animation-* 样式会被上面的
+     !important 盖掉,自定义属性则不受影响。 */
+  .sea-layer,
+  .sea-bubble,
+  .intro-play .cell,
+  .intro-play .path-steps li,
+  .intro-play .slide,
+  .intro-play > .topbar,
+  .intro-play > main,
+  .intro-play > footer {
+    animation-duration: var(--motion-dur, 1s) !important;
+    animation-delay: var(--motion-delay, 0s) !important;
+  }
+  .ui-ripple {
+    display: block;
+    animation-duration: .62s !important;
+  }
+  .ui-ripple-host.is-pressing {
+    animation-duration: .26s !important;
+  }
 }

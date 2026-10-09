@@ -189,7 +189,9 @@ onBeforeUnmount(() => {
   }
 })
 
-// 装饰气泡:用确定性参数生成(不用 Math.random),保证每次渲染与热更新下位置稳定
+// 装饰气泡:用确定性参数生成(不用 Math.random),保证每次渲染与热更新下位置稳定。
+// 时长/延迟走 CSS 自定义属性而非 animation-* 内联样式:reduced-motion 媒体查询里带 !important
+// 的 animation-duration 会盖掉内联样式,自定义属性则不受影响,豁免规则才还原得回来。
 const bubbles = Array.from({ length: 7 }, (_, i) => {
   const size = 7 + (i * 5) % 13
   return {
@@ -198,8 +200,8 @@ const bubbles = Array.from({ length: 7 }, (_, i) => {
       left: `${6 + i * 13}%`,
       width: `${size}px`,
       height: `${size}px`,
-      animationDelay: `${(i % 4) * 0.22}s`,
-      animationDuration: `${4.4 + (i % 3) * 0.9}s`
+      '--motion-delay': `${(i % 4) * 0.22}s`,
+      '--motion-dur': `${4.4 + (i % 3) * 0.9}s`
     }
   }
 })
@@ -622,10 +624,14 @@ footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
 
 /* ========== 首次直达首页的入场:沉入海底 · 模块气泡上浮 ========== */
 /* .intro-play 仅由 utils/entryIntro.js 判定为"通过网址直达首页"时加上;
-   站内切页回首页不带该类,因此不重播。全部只动 transform / opacity。 */
+   站内切页回首页不带该类,因此不重播。全部只动 transform / opacity。
+
+   时长与延迟统一由 --motion-dur / --motion-delay 承载,以便 styles.css 的
+   reduced-motion 豁免规则把它们还原(见 styles.css 末尾)。 */
 
 /* 海水层:随内容下潜而淡出,像从水面沉入水中 */
 .sea-layer {
+  --motion-dur: 1.6s;
   position: fixed;
   inset: 0;
   z-index: 0;
@@ -635,7 +641,7 @@ footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
     rgba(79, 138, 134, .17) 0%,
     rgba(79, 138, 134, .07) 38%,
     rgba(79, 138, 134, 0) 72%);
-  animation: seaSink 1.6s cubic-bezier(.32, .72, 0, 1) backwards;
+  animation: seaSink var(--motion-dur) cubic-bezier(.32, .72, 0, 1) backwards;
 }
 @keyframes seaSink {
   from { transform: translateY(-7%) scale(1.06); opacity: 1; }
@@ -644,15 +650,16 @@ footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
 
 /* 装饰气泡:自视口下方上浮,带轻微左右摆动 */
 .sea-bubble {
+  --motion-dur: 5s;
+  --motion-delay: 0s;
   position: absolute;
   bottom: -40px;
   border-radius: 50%;
   background: radial-gradient(circle at 34% 30%,
     rgba(255, 255, 255, .92), rgba(173, 203, 198, .5));
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55);
-  animation-name: bubbleDrift;
-  animation-timing-function: cubic-bezier(.45, .05, .55, .95);
-  animation-fill-mode: both;
+  animation: bubbleDrift var(--motion-dur) cubic-bezier(.45, .05, .55, .95)
+             var(--motion-delay) both;
 }
 @keyframes bubbleDrift {
   0%   { transform: translateY(0) translateX(0) scale(.6); opacity: 0; }
@@ -668,9 +675,10 @@ footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
 .intro-play > .topbar,
 .intro-play > main,
 .intro-play > footer {
+  --motion-dur: 1.05s;
   position: relative;
   z-index: 1;
-  animation: sinkIn 1.05s cubic-bezier(.32, .72, 0, 1) backwards;
+  animation: sinkIn var(--motion-dur) cubic-bezier(.32, .72, 0, 1) backwards;
 }
 @keyframes sinkIn {
   from { transform: translateY(-16px); opacity: .72; }
@@ -681,8 +689,11 @@ footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
 .intro-play .cell,
 .intro-play .path-steps li,
 .intro-play .slide {
+  --motion-dur: .78s;
+  --motion-delay: 0s;
   will-change: transform, opacity;
-  animation: bubbleUp .78s cubic-bezier(.16, 1, .3, 1) backwards;
+  animation: bubbleUp var(--motion-dur) cubic-bezier(.16, 1, .3, 1)
+             var(--motion-delay) backwards;
 }
 @keyframes bubbleUp {
   0%   { opacity: 0; transform: translateY(34px) translateX(-5px) scale(.975); }
@@ -691,16 +702,16 @@ footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
 }
 
 /* 错落:按阅读顺序约 50ms 递进,不是一起弹出 */
-.intro-play .slide                      { animation-delay: .16s; }
-.intro-play .cell:nth-child(1)          { animation-delay: .22s; }
-.intro-play .cell:nth-child(2)          { animation-delay: .27s; }
-.intro-play .cell:nth-child(3)          { animation-delay: .32s; }
-.intro-play .cell:nth-child(4)          { animation-delay: .37s; }
-.intro-play .cell:nth-child(5)          { animation-delay: .42s; }
-.intro-play .cell:nth-child(6)          { animation-delay: .47s; }
-.intro-play .path-steps li:nth-child(1) { animation-delay: .40s; }
-.intro-play .path-steps li:nth-child(2) { animation-delay: .46s; }
-.intro-play .path-steps li:nth-child(3) { animation-delay: .52s; }
+.intro-play .slide                      { --motion-delay: .16s; }
+.intro-play .cell:nth-child(1)          { --motion-delay: .22s; }
+.intro-play .cell:nth-child(2)          { --motion-delay: .27s; }
+.intro-play .cell:nth-child(3)          { --motion-delay: .32s; }
+.intro-play .cell:nth-child(4)          { --motion-delay: .37s; }
+.intro-play .cell:nth-child(5)          { --motion-delay: .42s; }
+.intro-play .cell:nth-child(6)          { --motion-delay: .47s; }
+.intro-play .path-steps li:nth-child(1) { --motion-delay: .40s; }
+.intro-play .path-steps li:nth-child(2) { --motion-delay: .46s; }
+.intro-play .path-steps li:nth-child(3) { --motion-delay: .52s; }
 
 /* ========== 响应式 ========== */
 @media (max-width: 960px) {
