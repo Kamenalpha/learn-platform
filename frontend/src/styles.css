@@ -419,9 +419,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: .01em; }
   .intro-play .cell,
   .intro-play .path-steps li,
   .intro-play .slide,
-  .intro-play > .topbar,
-  .intro-play > main,
-  .intro-play > footer {
+  .intro-play > .sink {
     animation-duration: var(--motion-dur, 1s) !important;
     animation-delay: var(--motion-delay, 0s) !important;
   }

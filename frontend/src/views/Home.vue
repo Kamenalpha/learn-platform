@@ -1,36 +1,15 @@
 <template>
   <div class="home-page" :class="{ 'intro-play': intro }">
-    <!-- 常驻海底场景:水体纵深 + 焦散光斑 + 光柱 + 悬浮微粒 + 上浮气泡 -->
-    <div class="sea-scene" aria-hidden="true">
-      <div class="sea-depth"></div>
-      <div class="sea-caustics"></div>
-      <div class="sea-rays"></div>
-      <div class="sea-snow"></div>
-      <span v-for="b in bubbles" :key="b.id" class="sea-bubble" :style="b.style"></span>
-    </div>
+    <!-- 常驻海底场景:与公开页共用同一套水体层次语言(见 components/SeaScene.vue) -->
+    <SeaScene tone="deep" />
     <!-- 入场帘幕:对应参考站"门禁淡出揭开粒子场"的那一下,本页改为水幕上提 -->
     <div v-if="intro" class="sea-veil" aria-hidden="true"></div>
     <!-- 入场:一次性的下潜水幕(仅"通过网址直达首页"时出现) -->
     <div v-if="intro" class="sea-wash" aria-hidden="true"></div>
 
-    <header class="topbar">
-      <router-link class="brand" to="/">
-        <span class="brand-mark">智</span>
-        <span class="brand-name">学习平台</span>
-      </router-link>
-      <nav class="nav-links">
-        <a href="#features">平台模块</a>
-        <a href="#path">学习路径</a>
-        <router-link to="/news">知识资讯</router-link>
-        <router-link to="/explore">公开资源</router-link>
-      </nav>
-      <div class="auth-actions">
-        <el-button text @click="goLogin">登录</el-button>
-        <el-button type="primary" @click="goRegister">免费注册</el-button>
-      </div>
-    </header>
+    <PublicHeader class="sink" tone="deep" show-anchors active="/" />
 
-    <main>
+    <main class="sink">
       <!-- 首屏:左文案 + 右真实回答预览(引用溯源签名) -->
       <section class="hero">
         <div class="hero-copy">
@@ -162,7 +141,7 @@
       </section>
     </main>
 
-    <footer>
+    <footer class="sink">
       <p>学习平台 · 让每一份努力都有积累</p>
       <p class="footer-note">公开内容由用户上传公开与每日资讯抓取生成，均标明来源，版权归原作者所有；如若侵权，可联系删除。</p>
     </footer>
@@ -177,6 +156,8 @@ import {
   Document, Reading, Right, User
 } from '@element-plus/icons-vue'
 import { claimHomeIntro } from '../utils/entryIntro'
+import SeaScene from '../components/SeaScene.vue'
+import PublicHeader from '../components/PublicHeader.vue'
 
 const router = useRouter()
 
@@ -264,24 +245,6 @@ function armReveals() {
   targets.forEach((t) => revealObserver.observe(t))
 }
 
-// 上浮气泡:确定性参数生成(不用 Math.random),保证渲染与热更新下位置稳定。
-// 尺寸跨 5~26px 三档,营造近大远小的层次;时长/延迟走 CSS 自定义属性而非
-// animation-* 内联样式(reduced-motion 媒体查询里带 !important 的 animation-duration
-// 会盖掉内联样式,自定义属性不会)。
-const bubbles = Array.from({ length: 14 }, (_, i) => {
-  const size = i % 3 === 0 ? 22 + (i % 5) : i % 3 === 1 ? 11 + (i % 4) : 5 + (i % 3)
-  return {
-    id: i,
-    style: {
-      left: `${3 + i * 6.9}%`,
-      width: `${size}px`,
-      height: `${size}px`,
-      '--motion-delay': `${(i % 7) * 1.9}s`,
-      '--motion-dur': `${13 + (i % 5) * 2.6}s`
-    }
-  }
-})
-
 // 首页自动轮换的平台特点介绍
 const highlights = [
   {
@@ -327,8 +290,6 @@ const steps = [
   { title: '获取有依据的帮助', description: '向 AI 提问，快速定位资料中的关键内容。' },
   { title: '练习、复盘与成长', description: '用计划和测验巩固知识，持续观察学习成果。' }
 ]
-const goLogin = () => router.push({ path: '/login', query: { tab: 'login' } })
-const goRegister = () => router.push({ path: '/login', query: { tab: 'register' } })
 const goExplore = () => router.push('/explore')
 </script>
 
@@ -340,9 +301,11 @@ const goExplore = () => router.push('/explore')
 
    纵深靠四层叠加,不是一条渐变:
      ① sea-depth  水面透光 + 水体渐变 + 四周暗角
-     ② sea-rays   斜向光柱
-     ③ sea-snow   悬浮微粒(近大远小)
-     ④ sea-bubble 上浮气泡
+     ② sea-caustics 焦散光斑
+     ③ sea-rays   斜向光柱
+     ④ sea-snow   悬浮微粒(近大远小) + sea-bubble 上浮气泡
+   场景已抽到 components/SeaScene.vue,与公开页(浅海)共用同一套层次语言;
+   本页只保留入场相关的帘幕与水幕。
    另有 .home-page::after 一层胶片颗粒,压住渐变的"数字感"。
    ============================================================ */
 .home-page {
@@ -353,9 +316,10 @@ const goExplore = () => router.push('/explore')
 }
 
 /* 内容抬到场景层之上(场景是 z-index:0 的定位元素,默认会盖住静态流内内容) */
-.home-page > .topbar,
-.home-page > main,
-.home-page > footer {
+/* 内容抬到场景层之上(场景是 z-index:0 的定位元素,默认会盖住静态流内内容)。
+   用显式 .sink 类而不是列标签名:顶栏现在是 components/PublicHeader.vue 组件,
+   列 `.home-page > .topbar` 会静默失效。 */
+.home-page > .sink {
   position: relative;
   z-index: 1;
 }
@@ -369,168 +333,6 @@ const goExplore = () => router.push('/explore')
   pointer-events: none;
   opacity: .035;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-/* ========== 常驻海底场景 ========== */
-.sea-scene {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  /* 隔离混合上下文:焦散层的 mix-blend-mode 只与场景内的水体混合,不窜到页面之外 */
-  isolation: isolate;
-}
-
-/* ① 水体纵深:三层背景,第一层在最上 */
-.sea-depth {
-  position: absolute;
-  inset: 0;
-  background:
-    /* 四周暗角:压出景深(别压太死,否则整页读起来发闷) */
-    radial-gradient(118% 86% at 50% 40%,
-      rgba(2, 14, 19, 0) 40%,
-      rgba(2, 14, 19, .44) 100%),
-    /* 水面透下来的光:顶部中心最亮 */
-    radial-gradient(126% 60% at 50% -10%,
-      rgba(127, 227, 232, .32) 0%,
-      rgba(127, 227, 232, .08) 42%,
-      rgba(127, 227, 232, 0) 66%),
-    /* 水体本体:上浅下深 */
-    linear-gradient(180deg,
-      var(--deep-top) 0%,
-      var(--deep-mid) 46%,
-      var(--deep-bottom) 100%);
-}
-
-/* ② 焦散光斑(caustics):水下光线的标志性特征。
-   第一版用两组正交条纹渐变叠菱形网,结果规律性太强、铺满全屏,读起来像织物纹理。
-   改为 SVG feTurbulence 生成的有机噪声斑块:feColorMatrix 只保留较亮的那部分
-   (alpha = 0.9*in - 0.62),形成稀疏的亮斑;再 screen 混合提亮,
-   最后用 mask 让它在水深方向衰减——越深越没有光,这才是水下的物理直觉。 */
-.sea-caustics {
-  --motion-dur: 34s;
-  position: absolute;
-  inset: -10%;
-  opacity: .55;
-  mix-blend-mode: screen;
-  will-change: transform;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='620' height='620'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.009' numOctaves='4' seed='11'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 .42 0 0 0 0 .62 0 0 0 0 .66 0 0 0 .9 -.62'/%3E%3C/filter%3E%3Crect width='620' height='620' filter='url(%23c)'/%3E%3C/svg%3E");
-  background-size: 620px 620px;
-  mask-image: linear-gradient(180deg,
-    rgba(0, 0, 0, .95) 0%, rgba(0, 0, 0, .45) 42%, rgba(0, 0, 0, 0) 72%);
-  -webkit-mask-image: linear-gradient(180deg,
-    rgba(0, 0, 0, .95) 0%, rgba(0, 0, 0, .45) 42%, rgba(0, 0, 0, 0) 72%);
-  animation: causticsDrift var(--motion-dur) cubic-bezier(.45, .05, .55, .95) infinite alternate;
-}
-@keyframes causticsDrift {
-  from { transform: translate3d(-1.4%, -1%, 0) scale(1.02) rotate(-.5deg); }
-  to   { transform: translate3d(1.4%, 1.2%, 0) scale(1.07) rotate(.5deg); }
-}
-
-/* ③ 斜向光柱:三道,缓慢摆动。用渐变叠出柔边,不用 filter:blur(全屏模糊代价高) */
-.sea-rays {
-  --motion-dur: 21s;
-  position: absolute;
-  inset: -25% -15% auto -15%;
-  height: 150%;
-  will-change: transform, opacity;
-  background: linear-gradient(99deg,
-    transparent 12%,
-    rgba(150, 236, 240, .17) 17%,
-    rgba(150, 236, 240, .05) 22%,
-    transparent 27%,
-    transparent 38%,
-    rgba(150, 236, 240, .12) 44%,
-    rgba(150, 236, 240, .03) 50%,
-    transparent 55%,
-    transparent 64%,
-    rgba(150, 236, 240, .09) 70%,
-    transparent 76%,
-    transparent 86%,
-    rgba(150, 236, 240, .07) 91%,
-    transparent 95%);
-  animation: raysSway 21s cubic-bezier(.45, .05, .55, .95) infinite alternate;
-}
-@keyframes raysSway {
-  from { transform: translateX(-1.8%) scaleY(1); opacity: .7; }
-  to   { transform: translateX(1.8%) scaleY(1.08); opacity: 1; }
-}
-
-/* ④ 悬浮微粒(marine snow):用 box-shadow 一次生成多点,避免几十个 DOM 节点。
-   近层点大且快,远层点小且慢,构成视差 */
-.sea-snow::before,
-.sea-snow::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  border-radius: 50%;
-  background: transparent;
-}
-.sea-snow::before {
-  --motion-dur: 52s;
-  width: 2px;
-  height: 2px;
-  box-shadow:
-    12vw 18vh 0 0 rgba(220, 244, 248, .50),
-    28vw 62vh 0 0 rgba(220, 244, 248, .34),
-    41vw 34vh 0 0 rgba(220, 244, 248, .44),
-    55vw 78vh 0 0 rgba(220, 244, 248, .30),
-    63vw 22vh 0 0 rgba(220, 244, 248, .42),
-    74vw 56vh 0 0 rgba(220, 244, 248, .33),
-    86vw 88vh 0 0 rgba(220, 244, 248, .40),
-    93vw 41vh 0 0 rgba(220, 244, 248, .28),
-    19vw 91vh 0 0 rgba(220, 244, 248, .36),
-    47vw 12vh 0 0 rgba(220, 244, 248, .32);
-  animation: snowDrift 52s cubic-bezier(.45, .05, .55, .95) infinite;
-}
-.sea-snow::after {
-  --motion-dur: 78s;
-  width: 3px;
-  height: 3px;
-  box-shadow:
-    7vw 47vh 0 0 rgba(220, 244, 248, .30),
-    24vw 14vh 0 0 rgba(220, 244, 248, .26),
-    36vw 72vh 0 0 rgba(220, 244, 248, .34),
-    52vw 26vh 0 0 rgba(220, 244, 248, .22),
-    68vw 64vh 0 0 rgba(220, 244, 248, .30),
-    81vw 33vh 0 0 rgba(220, 244, 248, .24),
-    90vw 81vh 0 0 rgba(220, 244, 248, .28);
-  animation: snowDrift 78s cubic-bezier(.45, .05, .55, .95) infinite;
-}
-@keyframes snowDrift {
-  0%   { transform: translate3d(0, -6vh, 0); opacity: 0; }
-  8%   { opacity: 1; }
-  92%  { opacity: 1; }
-  100% { transform: translate3d(-3vw, 106vh, 0); opacity: 0; }
-}
-
-/* ⑤ 上浮气泡:边缘亮、中心透、顶部一点高光,才像气泡而不是圆点 */
-.sea-bubble {
-  --motion-dur: 15s;
-  --motion-delay: 0s;
-  position: absolute;
-  bottom: -10vh;
-  border-radius: 50%;
-  will-change: transform, opacity;
-  background:
-    radial-gradient(circle at 32% 26%,
-      rgba(255, 255, 255, .95) 0 11%, rgba(255, 255, 255, 0) 33%),
-    radial-gradient(circle at 50% 50%,
-      rgba(190, 240, 246, .05) 44%,
-      rgba(190, 240, 246, .30) 80%,
-      rgba(190, 240, 246, .58) 100%);
-  box-shadow: inset 0 0 6px rgba(255, 255, 255, .26);
-  animation: bubbleDrift var(--motion-dur) cubic-bezier(.45, .05, .55, .95)
-             var(--motion-delay) infinite;
-}
-@keyframes bubbleDrift {
-  0%   { transform: translateY(0) translateX(0) scale(.72); opacity: 0; }
-  10%  { opacity: .85; }
-  50%  { transform: translateY(-54vh) translateX(16px) scale(1); opacity: .72; }
-  88%  { opacity: .34; }
-  100% { transform: translateY(-112vh) translateX(-12px) scale(1.06); opacity: 0; }
 }
 
 /* 入场帘幕:参考站的"门禁淡出揭开场景"那一下,这里改为水幕上提(不挡交互、不锁滚动)。
@@ -581,53 +383,6 @@ const goExplore = () => router.push('/explore')
 @keyframes seaSink {
   from { transform: translateY(-7%) scale(1.06); opacity: 1; }
   to   { transform: none; opacity: 0; }
-}
-
-/* ========== 顶栏 ========== */
-.topbar {
-  height: 64px;
-  max-width: 1200px;
-  margin: auto;
-  padding: 0 28px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--deep-text); text-decoration: none; }
-.brand-mark {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
-  background: var(--seal);
-  color: #fff;
-  font-weight: 700;
-  font-size: 18px;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28);
-}
-.brand-name { font-weight: 700; font-size: 17px; }
-.nav-links { display: flex; gap: 30px; }
-.nav-links a { color: var(--deep-text-2); text-decoration: none; font-size: 14px; transition: color .18s cubic-bezier(.16, 1, .3, 1); }
-.nav-links a:hover { color: var(--deep-glow); }
-.auth-actions { display: flex; gap: 10px; }
-.auth-actions :deep(.el-button.is-text) { color: var(--deep-text-2); }
-.auth-actions :deep(.el-button.is-text:hover) { color: var(--deep-glow); background: var(--deep-surface); }
-
-/* 深海里的主操作按钮:亮青底 + 深墨字。
-   白字压 #2f8f96 只有 3.83:1,未过 WCAG AA 正文 4.5:1;亮底深字是 7.8:1,
-   同时在深色水体上也更跳。 */
-.home-page :deep(.el-button--primary) {
-  background: var(--deep-glow);
-  border-color: transparent;
-  color: var(--deep-ink);
-  font-weight: 600;
-}
-.home-page :deep(.el-button--primary:hover),
-.home-page :deep(.el-button--primary:focus-visible) {
-  background: #86e6eb;
-  border-color: transparent;
-  color: var(--deep-ink);
 }
 
 /* ========== 首屏 ========== */
@@ -1001,9 +756,7 @@ footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
    以便 styles.css 的 reduced-motion 豁免规则把它们还原。 */
 
 /* 内容整体下沉:从略高处落定,伴随轻微的水色变暗 */
-.intro-play > .topbar,
-.intro-play > main,
-.intro-play > footer {
+.intro-play > .sink {
   --motion-dur: 1.05s;
   animation: sinkIn var(--motion-dur) cubic-bezier(.32, .72, 0, 1) backwards;
 }
@@ -1053,13 +806,10 @@ footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
   .slide-visual { min-height: 130px; }
 }
 @media (max-width: 640px) {
-  .topbar { padding: 0 18px; }
-  .nav-links { display: none; }
   .hero { padding: 32px 20px 60px; }
   .bento { grid-template-columns: minmax(0, 1fr); }
   .cell-wide { grid-column: auto; }
   .cell-band { grid-column: auto; flex-direction: column; align-items: flex-start; gap: 12px; }
   .band-note { border-left: none; padding-left: 0; border-top: 1px solid var(--deep-line); padding-top: 12px; }
-  .auth-actions .el-button:first-child { display: none; }
 }
 </style>

@@ -1,23 +1,10 @@
 <template>
   <div class="news-page">
-    <header class="news-header">
-      <router-link to="/" class="news-brand"><span class="brand-mark">智</span>学习平台</router-link>
-      <nav class="header-nav">
-        <router-link to="/explore">公开资源</router-link>
-        <router-link to="/news" class="active">知识资讯</router-link>
-      </nav>
-      <div class="header-actions">
-        <template v-if="userStore.isLoggedIn">
-          <el-button type="primary" @click="router.push('/kb')">进入我的学习空间</el-button>
-        </template>
-        <template v-else>
-          <el-button text @click="router.push({ path: '/login', query: { tab: 'login' } })">登录</el-button>
-          <el-button type="primary" @click="router.push({ path: '/login', query: { tab: 'register' } })">免费注册</el-button>
-        </template>
-      </div>
-    </header>
+    <!-- 浅海水体:与首页共用同一套层次语言(见 components/SeaScene.vue) -->
+    <SeaScene tone="shallow" />
+    <PublicHeader class="sink" tone="light" active="/news" />
 
-    <main>
+    <main class="sink">
       <section class="news-hero">
         <h1>每天 9:00，为你带来各领域的新知识</h1>
         <span>
@@ -77,7 +64,7 @@
       </section>
     </main>
 
-    <footer class="news-footer">
+    <footer class="news-footer sink">
       学习平台 · 知识资讯仅作学习交流，内容版权归原作者所有，已标明来源；如若侵权，可联系删除。
     </footer>
 
@@ -109,6 +96,8 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { InfoFilled, Link, Loading, Right, TopRight } from '@element-plus/icons-vue'
 import { api } from '../api'
+import SeaScene from '../components/SeaScene.vue'
+import PublicHeader from '../components/PublicHeader.vue'
 import { useUserStore } from '../store/user'
 
 const userStore = useUserStore()
@@ -204,44 +193,11 @@ onMounted(() => load(true))
 </script>
 
 <style scoped>
-.news-page { min-height: 100%; background: var(--content-bg); color: var(--paper); display: flex; flex-direction: column; }
+.news-page { min-height: 100%; background: transparent; color: var(--paper); display: flex; flex-direction: column; }
 main { flex: 1; }
 
-.news-header {
-  width: 100%; /* .news-page 为 flex 列布局,需显式占满一行,避免 margin:auto 收缩居中 */
-  height: 64px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  max-width: 1200px;
-  margin: auto;
-  padding: 0 28px;
-}
-.news-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--paper);
-  text-decoration: none;
-  font-size: 17px;
-  font-weight: 700;
-}
-.brand-mark {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
-  background: var(--seal);
-  color: #fff;
-  font-weight: 700;
-  font-size: 16px;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28);
-}
-.header-nav { display: flex; gap: 26px; }
-.header-nav a { color: var(--ink-2); text-decoration: none; font-size: 14px; }
-.header-nav a:hover, .header-nav a.active { color: var(--accent-strong); }
-.header-actions { display: flex; align-items: center; gap: 10px; }
+/* 内容抬到场景层之上(场景是 fixed + z-index:0,默认会盖住静态流内内容) */
+.news-page > .sink { position: relative; z-index: 1; }
 
 .news-hero { max-width: 1200px; margin: auto; padding: 56px 28px 34px; }
 .news-hero h1 { margin: 0; font-size: clamp(28px, 3.2vw, 40px); color: var(--paper); line-height: 1.3; }
@@ -278,13 +234,15 @@ main { flex: 1; }
 }
 
 .news-list { display: flex; flex-direction: column; gap: 12px; }
+/* 与首页深海玻璃同一套语汇:自上而下的内光 + 1px 上边缘高光,
+   只是落到浅底上,并保留长时间阅读所需的不透明度 */
 .news-card {
   padding: 20px 22px;
   border-radius: var(--radius-card);
   border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  transition: border-color .2s ease, transform .2s ease;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .97), rgba(255, 255, 255, .84));
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, .95);
+  transition: border-color var(--dur) var(--ease-out-quart), transform var(--dur) var(--ease-out-quart);
 }
 .news-card:hover { border-color: var(--accent-line); transform: translateY(-2px); }
 .news-card { cursor: pointer; }
@@ -329,8 +287,6 @@ main { flex: 1; }
 }
 
 @media (max-width: 640px) {
-  .news-header { padding: 0 16px; }
-  .header-nav { display: none; }
   .news-hero { padding: 36px 20px 24px; }
   .copyright-banner { padding: 0 20px; }
   .news-body { padding: 8px 20px 48px; }

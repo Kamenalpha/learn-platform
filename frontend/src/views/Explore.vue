@@ -1,14 +1,9 @@
 <template>
   <div class="explore-page">
-    <header class="explore-header">
-      <router-link to="/" class="explore-brand"><span class="brand-mark">智</span>学习平台</router-link>
-      <nav class="header-nav">
-        <router-link to="/news">知识资讯</router-link>
-        <router-link to="/explore" class="active">公开资源</router-link>
-      </nav>
-      <div class="header-actions"><el-button type="primary" @click="login">登录以解锁完整功能</el-button></div>
-    </header>
-    <main>
+    <!-- 浅海水体:与首页共用同一套层次语言(见 components/SeaScene.vue) -->
+    <SeaScene tone="shallow" />
+    <PublicHeader class="sink" tone="light" active="/explore" />
+    <main class="sink">
       <section class="explore-hero">
         <h1>先探索感兴趣的知识</h1>
         <span>任何人不登录都可以在这里阅读公开教材、浏览公开课程——涵盖计算机、数学、语言等各个领域，并从这里开始你的学习。</span>
@@ -56,6 +51,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Collection, Document, InfoFilled, Loading, Lock, Monitor, Right, Search } from '@element-plus/icons-vue'
 import { api } from '../api'
+import SeaScene from '../components/SeaScene.vue'
+import PublicHeader from '../components/PublicHeader.vue'
 
 const router = useRouter(); const keyword = ref(''); const filter = ref('全部')
 const drawer = ref(false); const reader = ref(false); const selected = ref(null); const currentDoc = ref(null)
@@ -144,42 +141,10 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
 </script>
 
 <style scoped>
-.explore-page { min-height: 100%; background: var(--content-bg); color: var(--paper); }
+.explore-page { min-height: 100%; background: transparent; color: var(--paper); }
 
-.explore-header {
-  height: 64px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  max-width: 1200px;
-  margin: auto;
-  padding: 0 28px;
-}
-.explore-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--paper);
-  text-decoration: none;
-  font-size: 17px;
-  font-weight: 700;
-}
-.brand-mark {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
-  background: var(--seal);
-  color: #fff;
-  font-weight: 700;
-  font-size: 16px;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28);
-}
-.header-nav { display: flex; gap: 26px; margin-right: auto; margin-left: 34px; }
-.header-nav a { color: var(--ink-2); text-decoration: none; font-size: 14px; }
-.header-nav a:hover, .header-nav a.active { color: var(--accent-strong); }
-.header-actions { display: flex; align-items: center; gap: 14px; }
+/* 内容抬到场景层之上(场景是 fixed + z-index:0,默认会盖住静态流内内容) */
+.explore-page > .sink { position: relative; z-index: 1; }
 
 .explore-hero {
   max-width: 1200px;
@@ -215,9 +180,10 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
   padding: 22px;
   border-radius: var(--radius-card);
   border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  transition: transform .2s ease, border-color .2s ease;
+  /* 与首页深海玻璃同一套语汇:自上而下的内光 + 1px 上边缘高光 */
+  background: linear-gradient(180deg, rgba(255, 255, 255, .97), rgba(255, 255, 255, .84));
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, .95);
+  transition: transform var(--dur) var(--ease-out-quart), border-color var(--dur) var(--ease-out-quart);
 }
 .public-course:hover { transform: translateY(-3px); border-color: var(--accent-line); }
 .course-top { display: flex; justify-content: space-between; align-items: start; }
@@ -283,8 +249,6 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
 
 @media (max-width: 900px) { .course-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
-  .explore-header { padding: 0 16px; }
-  .header-nav { display: none; }
   .explore-hero { padding: 44px 20px 52px; }
   .explore-hero h1 { font-size: 30px; }
   .library { padding: 8px 20px 30px; }
