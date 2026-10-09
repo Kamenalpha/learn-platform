@@ -1,7 +1,7 @@
 <template>
   <div class="chat-wrap">
     <!-- 左侧会话列表 -->
-    <div class="session-panel">
+    <div class="session-panel water-deck">
       <el-button type="primary" style="width: 100%" @click="newSession">+ 新建对话</el-button>
       <div
         v-for="s in sessions"
@@ -16,7 +16,7 @@
     </div>
 
     <!-- 右侧消息区 -->
-    <div class="chat-main">
+    <div class="chat-main water-deck">
       <div ref="msgListRef" class="msg-list">
         <div v-if="messages.length === 0" class="empty-tip">
           <h3>你好,我是多学科智能学习助手 👋</h3>
@@ -248,10 +248,10 @@ onMounted(() => {
   .chat-main { min-height: 62vh; }
 }
 
+/* 会话列表与消息区都是"工作面":走全站统一的 .water-deck 语汇(styles.css),
+   本页只管尺寸与内部节奏。 */
 .session-panel {
   width: 230px;
-  background: var(--surface-2);
-  border-radius: 8px;
   padding: 12px;
   overflow-y: auto;
   flex-shrink: 0;
@@ -290,8 +290,6 @@ onMounted(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--surface-2);
-  border-radius: 8px;
   overflow: hidden;
 }
 

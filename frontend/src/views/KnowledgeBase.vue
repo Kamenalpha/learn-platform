@@ -436,19 +436,24 @@ onMounted(async () => {
   font-weight: 600;
 }
 
+/* 课程卡/知识树卡:面板内的次级容器(凹槽),而不是"只有一圈描边的空白"。
+   悬停底色从沙金改成强调色——沙金在全站是"警告/待处理"的语义色,拿它当选中色会打架。 */
 .course-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--well);
+  border: 1px solid var(--well-line);
   border-radius: 8px;
   padding: 14px;
   margin-bottom: 12px;
   cursor: pointer;
-  transition: all .2s;
+  transition: border-color var(--dur) var(--ease-out-quart),
+              background var(--dur) var(--ease-out-quart),
+              box-shadow var(--dur) var(--ease-out-quart);
 }
 
 .course-card:hover {
-  border-color: var(--gold);
-  box-shadow: 0 6px 18px rgba(16, 45, 58, 0.14);
+  background: var(--accent-wash);
+  border-color: var(--accent-line);
+  box-shadow: 0 6px 18px rgba(6, 32, 42, 0.12);
 }
 
 .course-name {
@@ -472,8 +477,8 @@ onMounted(async () => {
 }
 
 .tree-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--well);
+  border: 1px solid var(--well-line);
   border-radius: 8px;
   padding: 8px;
   min-height: 220px;

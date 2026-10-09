@@ -52,17 +52,19 @@ const renderGraph = async (refresh = false) => {
     hasData.value = true
     const option = {
       tooltip: {},
+      // 配色跟海洋主题走:连线用浅海青(原来偏暖灰),节点用强调色,
+      // 标签显式指定墨色——ECharts 默认的 #333 和站点墨色差一档,混在一起会脏。
       series: [
         {
           type: 'graph',
           layout: 'force',
           roam: true,
-          label: { show: true, fontSize: 12 },
+          label: { show: true, fontSize: 12, color: '#1f3540' },
           edgeSymbol: ['none', 'none'],
           edgeLabel: { show: false },
           force: { repulsion: 260, edgeLength: 90 },
-          lineStyle: { color: '#c6dbe0', width: 1, curveness: 0.1 },
-          itemStyle: { color: '#2f8f96' },
+          lineStyle: { color: '#9ecbd2', width: 1, curveness: 0.1 },
+          itemStyle: { color: '#2f8f96', borderColor: '#ffffff', borderWidth: 1 },
           emphasis: { focus: 'adjacency', itemStyle: { color: '#1f6e75' } },
           data: data.nodes.map((n) => ({
             name: n.name,
@@ -102,8 +104,13 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 图谱画布落在一个凹槽里(浅水槽底),而不是直接飘在白卡片上——
+   ECharts 的 canvas 本身透明,没有底衬时整块图看起来是"浮"着的。 */
 .graph-box {
   height: calc(100vh - 300px);
   min-height: 420px;
+  background: var(--well);
+  border: 1px solid var(--well-line);
+  border-radius: 8px;
 }
 </style>

@@ -149,8 +149,10 @@ onMounted(load)
   max-width: 720px;
 }
 
+/* 待复习条目:面板内的次级容器(有底色) */
 .rc-item {
-  border: 1px solid var(--line);
+  background: var(--well);
+  border: 1px solid var(--well-line);
   border-radius: 8px;
   padding: 14px;
   margin-bottom: 12px;

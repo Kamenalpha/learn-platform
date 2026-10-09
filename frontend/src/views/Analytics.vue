@@ -109,22 +109,42 @@ onMounted(load)
   font-weight: 600;
 }
 
+/* 统计格 = 工作面上的一格"水位":
+   原先只有一圈细描边(1px 线 + 无底色),八个格子排开就是一版单色平铺。
+   现在给它真实的厚度——浅水槽底 + 上边缘高光 + 底部一道强调余线,
+   数字本身承担视觉重量,格子只负责把它托起来。 */
 .stat-card {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 16px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--well-line);
+  border-radius: 10px;
+  padding: 16px 14px 18px;
   margin-bottom: 12px;
   text-align: center;
+  background:
+    linear-gradient(180deg, var(--surface) 0%, var(--well) 100%);
+  box-shadow: inset 0 1px 0 #fff;
+}
+/* 底部余线:强调色渐隐,只留"这里有个读数"的暗示,不做完整描边 */
+.stat-card::after {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(90deg, transparent, var(--accent-line), transparent);
 }
 
 .stat-value {
   font-size: 22px;
   font-weight: 700;
-  color: var(--gold);
+  color: var(--accent-strong);
 }
 
 .stat-label {
-  color: var(--mist);
+  color: var(--ink-3);
   font-size: 12px;
   margin-top: 4px;
 }

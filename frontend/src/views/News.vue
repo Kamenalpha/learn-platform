@@ -1,7 +1,7 @@
 <template>
   <div class="news-page">
-    <!-- 浅海水体:与首页共用同一套层次语言(见 components/SeaScene.vue) -->
-    <SeaScene tone="shallow" />
+    <!-- 海面水体:与工作台(海底)、首页(深海)共用同一套层次语言(见 components/SeaScene.vue) -->
+    <SeaScene tone="surface" />
     <PublicHeader class="sink" active="/news" />
 
     <main class="sink">
@@ -36,7 +36,7 @@
         </div>
 
         <div class="news-list">
-          <article v-for="item in items" :key="item.newsId || item.title" class="news-card" @click="openDetail(item)">
+          <article v-for="item in items" :key="item.newsId || item.title" class="news-card water-deck" @click="openDetail(item)">
             <div class="news-main">
               <h3>
                 {{ item.title }}
@@ -193,15 +193,16 @@ onMounted(() => load(true))
 </script>
 
 <style scoped>
-.news-page { min-height: 100%; background: transparent; color: var(--paper); display: flex; flex-direction: column; }
+/* 海面层:底色是浅水,"水上的文字"用 --on-water 一组(与工作台的深水共用同一套语义)。 */
+.news-page { min-height: 100%; background: transparent; color: var(--on-water); display: flex; flex-direction: column; }
 main { flex: 1; }
 
 /* 内容抬到场景层之上(场景是 fixed + z-index:0,默认会盖住静态流内内容) */
 .news-page > .sink { position: relative; z-index: 1; }
 
 .news-hero { max-width: 1200px; margin: auto; padding: 56px 28px 34px; }
-.news-hero h1 { margin: 0; font-size: clamp(28px, 3.2vw, 40px); color: var(--paper); line-height: 1.3; }
-.news-hero > span { display: block; margin: 16px 0 0; color: var(--ink-2); font-size: 15px; line-height: 1.85; max-width: 720px; }
+.news-hero h1 { margin: 0; font-size: clamp(28px, 3.2vw, 40px); color: var(--on-water); line-height: 1.3; }
+.news-hero > span { display: block; margin: 16px 0 0; color: var(--on-water-2); font-size: 15px; line-height: 1.85; max-width: 720px; }
 .fetch-btn { margin-left: 10px; }
 
 .copyright-banner {
@@ -228,20 +229,15 @@ main { flex: 1; }
 .news-body { max-width: 1200px; margin: auto; padding: 12px 28px 64px; }
 .filter-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 22px; }
 .filter-row :deep(.el-button:not(.el-button--primary)) {
-  color: var(--ink-2);
-  background: var(--surface);
-  border-color: var(--line-strong);
+  color: var(--on-water-2);
+  background: var(--water-glass-2);
+  border-color: var(--water-line);
 }
 
 .news-list { display: flex; flex-direction: column; gap: 12px; }
-/* 与首页深海玻璃同一套语汇:自上而下的内光 + 1px 上边缘高光,
-   只是落到浅底上,并保留长时间阅读所需的不透明度 */
+/* 卡片走全站统一的工作面语汇(.water-deck,见 styles.css),本页只补布局与悬停。 */
 .news-card {
   padding: 20px 22px;
-  border-radius: var(--radius-card);
-  border: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(255, 255, 255, .97), rgba(255, 255, 255, .84));
-  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, .95);
   transition: border-color var(--dur) var(--ease-out-quart), transform var(--dur) var(--ease-out-quart);
 }
 .news-card:hover { border-color: var(--accent-line); transform: translateY(-2px); }
@@ -255,7 +251,7 @@ main { flex: 1; }
 .source-name { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); }
 .origin-link { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; color: var(--accent-strong); text-decoration: none; }
 .origin-link:hover { text-decoration: underline; }
-.loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 34px 0; color: var(--ink-3); }
+.loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 34px 0; color: var(--on-water-3); }
 .more-row { display: flex; justify-content: center; margin-top: 24px; }
 
 /* 站内阅读弹窗 */
@@ -274,15 +270,18 @@ main { flex: 1; }
 .detail-foot { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-3); }
 .detail-foot a { color: var(--accent-strong); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; width: fit-content; }
 .detail-foot a:hover { text-decoration: underline; }
-.more-row :deep(.el-button) { color: var(--ink-2); background: var(--surface); border-color: var(--line-strong); }
+.more-row :deep(.el-button) { color: var(--on-water-2); background: var(--water-glass-2); border-color: var(--water-line); }
 
+/* 页脚同理:半透明水玻光带,而不是一条纯色带把水体切断 */
 .news-footer {
   text-align: center;
   padding: 24px;
-  color: var(--ink-3);
+  color: var(--on-water-3);
   font-size: 12.5px;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
+  border-top: 1px solid rgba(255, 255, 255, .62);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .72), rgba(255, 255, 255, .55));
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
   line-height: 1.7;
 }
 

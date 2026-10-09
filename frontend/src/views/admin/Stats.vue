@@ -115,14 +115,52 @@ const loadOverview = async () => {
   ]
 }
 
+// 图表配色:跟着页面的海洋主题走,不用 ECharts 默认的蓝色系
+// (默认色与全站的强调色不属同一族,放在这张浅色工作面上就是"两种蓝打架")。
+const CHART = {
+  ink: '#45606b',
+  line: '#c6dbe0',
+  split: '#e8f2f5',
+  accent: '#2f8f96',
+  accentDeep: '#1f6e75',
+  accentWash: 'rgba(47, 143, 150, .16)'
+}
+
 const loadTrend = async () => {
   const data = await api.qaTrend(7)
   trendChart.setOption({
     tooltip: { trigger: 'axis' },
     grid: { left: 40, right: 20, top: 20, bottom: 30 },
-    xAxis: { type: 'category', data: data.map((d) => String(d.date).slice(5)) },
-    yAxis: { type: 'value', minInterval: 1 },
-    series: [{ type: 'line', smooth: true, data: data.map((d) => d.count), areaStyle: { opacity: 0.15 } }]
+    xAxis: {
+      type: 'category',
+      data: data.map((d) => String(d.date).slice(5)),
+      axisLine: { lineStyle: { color: CHART.line } },
+      axisLabel: { color: CHART.ink }
+    },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      axisLine: { show: false },
+      axisLabel: { color: CHART.ink },
+      splitLine: { lineStyle: { color: CHART.split } }
+    },
+    series: [{
+      type: 'line',
+      smooth: true,
+      symbolSize: 6,
+      data: data.map((d) => d.count),
+      itemStyle: { color: CHART.accent },
+      lineStyle: { color: CHART.accent, width: 2 },
+      areaStyle: {
+        color: {
+          type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+          colorStops: [
+            { offset: 0, color: CHART.accentWash },
+            { offset: 1, color: 'rgba(47, 143, 150, 0)' }
+          ]
+        }
+      }
+    }]
   })
 }
 
@@ -131,9 +169,34 @@ const loadBar = async () => {
   barChart.setOption({
     tooltip: { trigger: 'axis' },
     grid: { left: 40, right: 20, top: 20, bottom: 30 },
-    xAxis: { type: 'category', data: data.map((d) => d.name), axisLabel: { interval: 0 } },
-    yAxis: { type: 'value', minInterval: 1 },
-    series: [{ type: 'bar', barMaxWidth: 40, data: data.map((d) => d.value) }]
+    xAxis: {
+      type: 'category',
+      data: data.map((d) => d.name),
+      axisLabel: { interval: 0, color: CHART.ink },
+      axisLine: { lineStyle: { color: CHART.line } }
+    },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      axisLine: { show: false },
+      axisLabel: { color: CHART.ink },
+      splitLine: { lineStyle: { color: CHART.split } }
+    },
+    series: [{
+      type: 'bar',
+      barMaxWidth: 40,
+      data: data.map((d) => d.value),
+      itemStyle: {
+        borderRadius: [4, 4, 0, 0],
+        color: {
+          type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+          colorStops: [
+            { offset: 0, color: CHART.accent },
+            { offset: 1, color: CHART.accentDeep }
+          ]
+        }
+      }
+    }]
   })
 }
 
@@ -195,14 +258,19 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 概览读数:数字用强调色承担视觉重量,卡片本身的"厚度"由全站的 .el-card
+   工作面语汇给出(styles.css),这里只补一行底部余线。 */
 .stat-card {
   text-align: center;
+  position: relative;
+  overflow: hidden;
 }
 
 .stat-num {
   font-size: 26px;
   font-weight: 700;
-  color: var(--paper);
+  color: var(--accent-strong);
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-label {

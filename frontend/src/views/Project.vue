@@ -122,17 +122,23 @@ onMounted(load)
   font-weight: 600;
 }
 
+/* 项目卡:同 StudyPlan 的次级容器语汇(有底色 + 强调色悬停) */
 .proj-card {
-  border: 1px solid var(--line);
+  background: var(--well);
+  border: 1px solid var(--well-line);
   border-radius: 8px;
   padding: 14px;
   margin-bottom: 12px;
   cursor: pointer;
+  transition: border-color var(--dur) var(--ease-out-quart),
+              background var(--dur) var(--ease-out-quart),
+              box-shadow var(--dur) var(--ease-out-quart);
 }
 
 .proj-card:hover {
-  border-color: var(--gold);
-  box-shadow: 0 2px 12px rgba(28, 37, 52, .07);
+  background: var(--accent-wash);
+  border-color: var(--accent-line);
+  box-shadow: 0 6px 18px rgba(6, 32, 42, 0.12);
 }
 
 .proj-title {

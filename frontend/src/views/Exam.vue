@@ -366,8 +366,10 @@ onBeforeUnmount(stopTimer)
   margin-bottom: 12px;
 }
 
+/* 题目与结果条目:面板内的次级容器(有底色),不是只描一圈线的空白块 */
 .q-list .q-item {
-  border: 1px solid var(--line);
+  background: var(--well);
+  border: 1px solid var(--well-line);
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 10px;
@@ -403,7 +405,8 @@ onBeforeUnmount(stopTimer)
 }
 
 .result-item {
-  border: 1px solid var(--line);
+  background: var(--well);
+  border: 1px solid var(--well-line);
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 10px;

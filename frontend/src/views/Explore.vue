@@ -1,7 +1,7 @@
 <template>
   <div class="explore-page">
-    <!-- 浅海水体:与首页共用同一套层次语言(见 components/SeaScene.vue) -->
-    <SeaScene tone="shallow" />
+    <!-- 海面水体:与工作台(海底)、首页(深海)共用同一套层次语言(见 components/SeaScene.vue) -->
+    <SeaScene tone="surface" />
     <PublicHeader class="sink" active="/explore" />
     <main class="sink">
       <section class="explore-hero">
@@ -13,7 +13,7 @@
         <div class="library-head"><div><h2>公开教材库</h2><p>已收录 {{ visibleCourses.length }} 门公开课程,均由学习者上传并自主公开</p></div><el-button text type="primary" @click="login">上传自己的资料需登录 <el-icon><Right /></el-icon></el-button></div>
         <div class="filter-row"><el-button v-for="item in filters" :key="item" :type="filter === item ? 'primary' : ''" round @click="filter = item">{{ item }}</el-button></div>
         <div class="course-grid">
-          <article v-for="course in visibleCourses" :key="course.name" class="public-course">
+          <article v-for="course in visibleCourses" :key="course.name" class="public-course water-deck">
             <div class="course-top"><span class="course-icon" :class="course.color"><el-icon><component :is="course.icon" /></el-icon></span><el-tag effect="plain" round>{{ course.subject }}</el-tag></div>
             <h3>{{ course.name }}</h3>
             <p>{{ course.description }}</p>
@@ -141,7 +141,9 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
 </script>
 
 <style scoped>
-.explore-page { min-height: 100%; background: transparent; color: var(--paper); }
+/* 海面层:底色是浅水,所以"水上的文字"仍是深墨(由 --on-water 一组 token 给出)。
+   写 --on-water 而不是直接写 --paper,是为了让这一页将来换水层时文字自动跟着走。 */
+.explore-page { min-height: 100%; background: transparent; color: var(--on-water); }
 
 /* 内容抬到场景层之上(场景是 fixed + z-index:0,默认会盖住静态流内内容) */
 .explore-page > .sink { position: relative; z-index: 1; }
@@ -152,8 +154,8 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
   padding: 64px 28px 72px;
   text-align: left;
 }
-.explore-hero h1 { margin: 0; font-size: clamp(32px, 3.6vw, 44px); color: var(--paper); line-height: 1.3; }
-.explore-hero > span { display: block; margin: 16px 0 30px; color: var(--ink-2); font-size: 15.5px; line-height: 1.8; }
+.explore-hero h1 { margin: 0; font-size: clamp(32px, 3.6vw, 44px); color: var(--on-water); line-height: 1.3; }
+.explore-hero > span { display: block; margin: 16px 0 30px; color: var(--on-water-2); font-size: 15.5px; line-height: 1.8; }
 .explore-hero .el-input { max-width: 560px; }
 
 .library {
@@ -163,26 +165,24 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
 }
 .library-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .library-head h2 { margin: 0; font-size: 24px; }
-.library-head p { color: var(--ink-3); margin: 8px 0 0; font-size: 13.5px; }
+.library-head p { color: var(--on-water-3); margin: 8px 0 0; font-size: 13.5px; }
 
 .filter-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0; }
 .filter-row :deep(.el-button:not(.el-button--primary)) {
-  color: var(--ink-2);
-  background: var(--surface);
-  border-color: var(--line-strong);
+  color: var(--on-water-2);
+  background: var(--water-glass-2);
+  border-color: var(--water-line);
 }
 
 .course-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+/* 载体走全站统一的工作面语汇(.water-deck,定义在 styles.css):
+   自上而下的内光 + 1px 上边缘高光 + 落在面上的光斑 + 微透出后面的水。
+   本页只补布局与悬停,不再本地重写一套背景/描边/阴影。 */
 .public-course {
   display: flex;
   flex-direction: column;
   min-height: 264px;
   padding: 22px;
-  border-radius: var(--radius-card);
-  border: 1px solid var(--line);
-  /* 与首页深海玻璃同一套语汇:自上而下的内光 + 1px 上边缘高光 */
-  background: linear-gradient(180deg, rgba(255, 255, 255, .97), rgba(255, 255, 255, .84));
-  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, .95);
   transition: transform var(--dur) var(--ease-out-quart), border-color var(--dur) var(--ease-out-quart);
 }
 .public-course:hover { transform: translateY(-3px); border-color: var(--accent-line); }
@@ -220,6 +220,8 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
 .copyright-note strong { color: var(--gold, var(--accent-strong)); }
 .copyright-note .el-icon { margin-top: 3px; color: var(--gold, var(--accent-strong)); }
 
+/* 收尾的行动区不再是一整条纯色带(纯色带会把连续的水体横切一刀),
+   改为"水面上的玻璃带":半透明白 + 上边缘的高光线,水仍从下面透上来。 */
 .guest-notice {
   display: flex;
   flex-wrap: wrap;              /* 窄屏允许折行,不再把文字列硬挤成一条 */
@@ -231,8 +233,11 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
      两侧内边距各 108px),只剩 78px 给内容,标题被压到 24px 一字一行。
      用 % 代替 vw:百分比按包含块解析,任何宽度都正确。 */
   padding: 44px max(28px, calc((100% - 1144px) / 2));
-  background: var(--surface);
-  border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .88), rgba(255, 255, 255, .72));
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  border-top: 1px solid rgba(255, 255, 255, .68);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9);
 }
 .guest-notice > div { position: relative; padding-left: 54px; flex: 1 1 320px; min-width: 0; }
 .guest-notice .el-icon { position: absolute; left: 0; top: 3px; color: var(--accent-strong); font-size: 30px; }

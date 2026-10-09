@@ -1,6 +1,10 @@
 <template>
   <div class="login-page">
-    <!-- 左:品牌面板 -->
+    <!-- 登录页正好骑在水线上:左侧品牌面板在水面之下(深海),右侧表单在水面之上(海面)。
+         所以这里挂海面水体,而左面板自己是不透明的深色面——"登录"读作一次下潜。 -->
+    <SeaScene tone="surface" class="scene" />
+
+    <!-- 左:品牌面板(深海色面,与首页同一套水体 token,登录页成为同一世界的一角) -->
     <aside class="brand-panel">
       <router-link class="brand" to="/">
         <span class="brand-mark">智</span>
@@ -20,7 +24,7 @@
 
     <!-- 右:表单 -->
     <main class="form-panel">
-      <div class="form-box">
+      <div class="form-box water-deck">
         <div class="form-switch" role="tablist">
           <button
             v-for="t in [['login', '登录'], ['register', '注册']]"
@@ -78,6 +82,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '../api'
 import { useUserStore } from '../store/user'
+import SeaScene from '../components/SeaScene.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -131,11 +136,17 @@ const doRegister = async () => {
 
 <style scoped>
 .login-page {
+  position: relative;
   height: 100%;
   display: grid;
   grid-template-columns: minmax(380px, 46%) 1fr;
-  background: var(--content-bg);
+  /* 底色交给海面水体(SeaScene 是 fixed,不参与这个 grid) */
+  background: transparent;
 }
+
+/* 两栏必须抬到水体之上:场景层是定位元素,静态流内的内容默认会被它盖住 */
+.brand-panel,
+.form-panel { z-index: 1; }
 
 /* —— 左:品牌面板(深海色面,与首页同一套水体 token,登录页成为同一世界的一角) —— */
 .brand-panel {
@@ -215,13 +226,15 @@ const doRegister = async () => {
   letter-spacing: .08em;
 }
 
-/* —— 右:表单 —— */
+/* —— 右:表单(水面上的工作面) —— */
 .form-panel {
+  position: relative;
+  z-index: 1;
   display: grid;
   place-items: center;
   padding: 40px 24px;
 }
-.form-box { width: min(380px, 100%); }
+.form-box { width: min(398px, 100%); padding: 30px 30px 26px; }
 
 .form-switch {
   display: grid;

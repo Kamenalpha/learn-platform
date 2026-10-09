@@ -15,7 +15,7 @@
     <!-- 智能问答弹窗(可拖动/可缩放) -->
     <div
       v-if="open"
-      class="fc-dialog"
+      class="fc-dialog water-deck"
       :style="{ left: dlg.x + 'px', top: dlg.y + 'px', width: dlg.w + 'px', height: dlg.h + 'px' }"
     >
       <div class="fc-head" @mousedown="startDlgDrag">
@@ -157,6 +157,10 @@ onBeforeUnmount(() => { /* listeners cleaned in up() */ })
   z-index: 3000;
 }
 
+/* 悬浮球出现在任何水深上:深水(海底/深海)与浅水(海面)都要看得见。
+   --accent 是给"浅色工作面"用的强调色,直接放在深青水体上会糊进去
+   (实测 #2f8f96 压在 #12495c 上几乎分不出边界),所以这里自成一枚更亮的青,
+   再加 1px 白圈——白圈是唯一在两种底色上都能勾出轮廓的做法。 */
 .fc-ball {
   position: fixed;
   width: 66px;
@@ -166,11 +170,14 @@ onBeforeUnmount(() => { /* listeners cleaned in up() */ })
   justify-content: center;
   gap: 4px;
   border-radius: 999px;
-  background: var(--accent);
+  background: linear-gradient(180deg, #47b3bd 0%, #2f8f96 100%);
   color: #fff;
   font-weight: 600;
   font-size: 13px;
-  box-shadow: 0 6px 18px rgba(16, 45, 58, 0.35);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .55),
+    inset 0 1px 0 rgba(255, 255, 255, .45),
+    0 8px 22px rgba(4, 24, 32, 0.42);
   cursor: grab;
   user-select: none;
   pointer-events: auto;
@@ -178,22 +185,23 @@ onBeforeUnmount(() => { /* listeners cleaned in up() */ })
 }
 .fc-ball:hover {
   transform: translateY(-2px);
-  background: var(--accent-strong);
-  box-shadow: 0 10px 24px rgba(16, 45, 58, 0.42);
+  background: linear-gradient(180deg, #55c2cc 0%, #33979f 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .7),
+    inset 0 1px 0 rgba(255, 255, 255, .5),
+    0 12px 28px rgba(4, 24, 32, 0.5);
 }
 .fc-ball:active {
   cursor: grabbing;
 }
 
+/* 弹窗本体也是一块工作面:走全站 .water-deck 的配方(styles.css),不再是纯色盒子 */
 .fc-dialog {
   position: fixed;
   display: flex;
   flex-direction: column;
   border-radius: var(--radius-card);
   overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-pop);
   pointer-events: auto;
   min-width: 340px;
   min-height: 400px;
@@ -205,7 +213,8 @@ onBeforeUnmount(() => { /* listeners cleaned in up() */ })
   justify-content: space-between;
   height: 42px;
   padding: 0 12px 0 14px;
-  background: var(--surface);
+  /* 透明:让工作面自己的内光渐变从标题栏一路连贯到正文,而不是上面压一块纯色 */
+  background: transparent;
   border-bottom: 1px solid var(--line);
   cursor: move;
   user-select: none;
@@ -234,12 +243,15 @@ onBeforeUnmount(() => { /* listeners cleaned in up() */ })
   color: var(--paper);
 }
 
+/* 弹窗内部是一个浅色工作面,所以这里不能再用 --content-bg:
+   那是"页面水体的底色",海底层已是深水,拿它当面板底色会把内容按进暗底。
+   改用面板内的次级底色,与 Chat 里的会话面板同族。 */
 .fc-body {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  padding: 12px;
-  background: var(--content-bg);
+  padding: 8px;
+  background: var(--surface);
 }
 .fc-body :deep(.chat-wrap) {
   height: 100% !important;

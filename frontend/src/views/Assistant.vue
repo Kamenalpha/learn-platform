@@ -1,7 +1,7 @@
 <template>
   <div class="assistant-root">
     <!-- 左边:助手列表 + 管理 -->
-    <div class="asst-panel">
+    <div class="asst-panel water-deck">
       <div class="panel-head">
         <span class="panel-title">我的助手</span>
         <el-button type="primary" size="small" :icon="Plus" @click="openManage(null)">新建</el-button>
@@ -17,7 +17,7 @@
     </div>
 
     <!-- 右边:对话 -->
-    <div class="chat-panel">
+    <div class="chat-panel water-deck">
       <div v-if="!current" class="chat-empty">
         <el-empty description="选择或新建一个 AI 助手开始学习吧" />
       </div>
@@ -203,12 +203,10 @@ onMounted(async () => {
   height: calc(100vh - 120px);
 }
 
+/* 两块面板都是工作面:走全站统一的 .water-deck 语汇(styles.css) */
 .asst-panel {
   width: 220px;
-  background: var(--surface-2);
-  border-radius: 8px;
   padding: 12px;
-  border: 1px solid var(--line);
 }
 
 .panel-head {
@@ -232,11 +230,13 @@ onMounted(async () => {
 }
 
 .asst-item:hover {
-  background: var(--surface-2);
+  background: var(--well);
 }
 
+/* 选中态用强调色描边 + 强调底,而不是沙金——沙金在全站是"警告/待处理"的语义色,
+   拿它当选中色会让两处语义打架(工作台里 6 张卡片原来都是金色 hover 边框)。 */
 .asst-item.active {
-  border-color: var(--gold);
+  border-color: var(--accent-line);
   background: var(--accent-wash);
 }
 
@@ -261,9 +261,6 @@ onMounted(async () => {
 
 .chat-panel {
   flex: 1;
-  background: var(--surface-2);
-  border-radius: 8px;
-  border: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   min-width: 0;

@@ -164,17 +164,23 @@ onMounted(load)
   font-weight: 600;
 }
 
+/* 计划卡:面板内的次级容器,给底色而不是只给一圈描边(单色平铺是这次要改掉的) */
 .plan-card {
-  border: 1px solid var(--line);
+  background: var(--well);
+  border: 1px solid var(--well-line);
   border-radius: 8px;
   padding: 14px;
   margin-bottom: 12px;
   cursor: pointer;
+  transition: border-color var(--dur) var(--ease-out-quart),
+              background var(--dur) var(--ease-out-quart),
+              box-shadow var(--dur) var(--ease-out-quart);
 }
 
 .plan-card:hover {
-  border-color: var(--gold);
-  box-shadow: 0 2px 12px rgba(28, 37, 52, .07);
+  background: var(--accent-wash);
+  border-color: var(--accent-line);
+  box-shadow: 0 6px 18px rgba(6, 32, 42, 0.12);
 }
 
 .plan-title {
