@@ -127,8 +127,148 @@ const users = [
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+// —— 分类(学科 → 课程 → 章节 → 知识点):知识库页的四级结构 ——
+const subjects = [
+  { subjectId: 1, subjectName: '数字媒体技术' },
+  { subjectId: 2, subjectName: '计算机基础' },
+  { subjectId: 3, subjectName: '高等数学' }
+]
+
+const chapters = [
+  { chapterId: 11, courseId: 1, parentId: null, chapterName: '第2章 数字图像处理基础' },
+  { chapterId: 12, courseId: 1, parentId: null, chapterName: '第3章 图像增强' },
+  { chapterId: 13, courseId: 1, parentId: 12, chapterName: '3.2 直方图均衡化' },
+  { chapterId: 21, courseId: 2, parentId: null, chapterName: '第5章 渲染管线与着色' },
+  { chapterId: 31, courseId: 3, parentId: null, chapterName: '第6章 视频编码基础' }
+]
+
+const knowledgePoints = [
+  { kpId: 111, chapterId: 11, kpName: '采样与量化' },
+  { kpId: 121, chapterId: 12, kpName: '空间域增强' },
+  { kpId: 122, chapterId: 12, kpName: '频率域增强' },
+  { kpId: 131, chapterId: 13, kpName: '累积分布函数' }
+]
+
+// —— 学习计划(状态:0 进行中 / 1 已完成 / 2 已取消,与 StudyPlan 的映射一致) ——
+const plans = [
+  { planId: 1, title: '数字图像处理期末冲刺', goal: '两周内过完第 2–5 章,并完成两套样卷', startDate: '2026-10-01', endDate: '2026-10-15', status: 0 },
+  { planId: 2, title: '图形学补基础', goal: '补齐渲染管线与几何变换', startDate: '2026-10-05', endDate: '2026-10-30', status: 0 },
+  { planId: 3, title: '英语学术阅读', goal: '每天精读一篇摘要并记 10 个词', startDate: '2026-09-20', endDate: '2026-10-20', status: 1 }
+]
+
+const planTasks = {
+  1: [
+    { taskId: 101, title: '读完第2章并整理笔记', done: 1, planDate: '2026-10-03' },
+    { taskId: 102, title: '手推一遍 CDF 灰度映射', done: 1, planDate: '2026-10-06' },
+    { taskId: 103, title: '做 2024 年样卷(限时)', done: 0, planDate: '2026-10-12' }
+  ],
+  2: [
+    { taskId: 201, title: '复习顶点变换与投影矩阵', done: 0, planDate: '2026-10-10' }
+  ],
+  3: [
+    { taskId: 301, title: '《RAG 综述》摘要精读', done: 1, planDate: '2026-10-04' }
+  ]
+}
+
+// —— 社区(帖子/问答) ——
+const communityPosts = [
+  { post_id: 1, type: 1, title: '直方图均衡化为什么会让噪声变明显?', content: '做图像增强作业时发现,均衡化之后平坦区域的颗粒感变重了。是因为灰度级被拉开吗?有没有既能增强对比度又不太放大噪声的做法?', audit_status: 1, like_count: 12, comment_count: 2, view_count: 86, author_name: '王同学', create_time: '2026-10-08 20:14:00' },
+  { post_id: 2, type: 0, title: '我把「空间域 vs 频率域」整理成了一页对照表', content: '空间域直接对像素灰度操作,频率域先做傅里叶变换再处理。前者直观、后者适合周期性噪声。附上我的对照表,欢迎补充。', audit_status: 1, like_count: 21, comment_count: 1, view_count: 143, author_name: '李同学', create_time: '2026-10-07 15:02:00' },
+  { post_id: 3, type: 1, title: '渲染管线的三个阶段,几何阶段到底做了什么?', content: '课本写"顶点变换、投影、裁剪",但我不太清楚裁剪发生在投影之前还是之后,求指点。', audit_status: 0, like_count: 3, comment_count: 0, view_count: 27, author_name: '张同学', create_time: '2026-10-09 09:41:00' }
+]
+
+const communityDetail = {
+  1: {
+    post: communityPosts[0],
+    answers: [
+      { answer_id: 11, author_name: '李同学', content: '是的。均衡化把原本挤在一起的灰度级拉开,近似均匀分布,原本不明显的小幅灰度波动也被同比放大了,平坦区的噪声因此更显眼。改进方向是自适应直方图均衡化(CLAHE):分块处理并对每块的对比度增幅设上限,再双线性插值消除块间边界。', is_accepted: 1 },
+      { answer_id: 12, author_name: '测试学生', content: '补充一点:均衡化是全局变换,对整幅图用同一个 CDF,所以局部明暗差异大的图容易被过增强。', is_accepted: 0 }
+    ],
+    comments: [
+      { comment_id: 11, author_name: '张同学', content: '原来如此,我一直以为是自己预处理没做好。' }
+    ]
+  },
+  2: {
+    post: communityPosts[1],
+    answers: [],
+    comments: [
+      { comment_id: 21, author_name: '王同学', content: '对照表很清晰,收藏了。' }
+    ]
+  },
+  3: {
+    post: communityPosts[2],
+    answers: [],
+    comments: []
+  }
+}
+
+const assistants = [
+  { assistantId: 1, name: '数字图像处理助教', courseIds: [1], systemPrompt: '你只依据绑定的课程资料回答,答不出就说资料里没有。' },
+  { assistantId: 2, name: '图形学答疑', courseIds: [2], systemPrompt: '讲解渲染管线时多画流程步骤,少下结论。' }
+]
+
+// —— 复习中心(到期错题;答案要走 reveal 才下发,与真实接口一致) ——
+// qtype 用后端的数字编码(0 单选 / 1 多选 / 2 判断 / 3 填空 / 4 简答),
+// status 用调度器派生出的字符串状态(见 ReviewCenter 的 statusText/statusTag)。
+const reviewItems = [
+  { mistakeId: 1, qtype: 0, status: 'due', stem: '直方图均衡化所依据的灰度变换函数是?', options: ['A. 灰度直方图', 'B. 累积分布函数 CDF', 'C. 概率密度函数 PDF', 'D. 傅里叶变换'], wrongCount: 3, stage: 2 },
+  { mistakeId: 2, qtype: 2, status: 'retrying', stem: '渲染管线的裁剪发生在投影变换之前。', options: null, wrongCount: 1, stage: 1 },
+  { mistakeId: 3, qtype: 3, status: 'due', stem: '帧间预测编码只对 ______ 进行编码传输。', options: null, wrongCount: 2, stage: 1 }
+]
+
+const reviewAnswers = {
+  1: { answer: 'B', analysis: '均衡化的变换是 s = (L-1)·CDF(r),灰度级按累积分布函数被重新映射,因此答案依 CDF 而非直方图本身。' },
+  2: { answer: '错误', analysis: '裁剪在投影之后(部分管线在透视除法之前做视锥体裁剪),此时才知道哪些图元落在视口内。' },
+  3: { answer: '预测残差', analysis: '利用相邻帧的时域相关性做运动估计,传输的是残差,从而大幅压低码率。' }
+}
+
+// 登录/注册:演示模式也要能进工作台。
+// 少了这一段,路由守卫会因为拿不到 token 把所有人挡在公开页外——而演示环境的价值
+// 恰恰在于能走完「登录 → 下潜 → 工作台」这条链路(工作台的水色与公开页完全不同)。
+// 口令不校验(演示),但按用户名分角色:student* → 学习者,其余 → 管理员,
+// 因为管理端页面(数据看板/用户管理/知识库管理)在 mock 里都有数据,值得看得到。
+function demoUser(username) {
+  const isStudent = String(username || '').toLowerCase().startsWith('student')
+  return isStudent
+    ? { userId: 2, username: 'student', nickname: '测试学生', role: 0 }
+    : { userId: 1, username: username || 'admin', nickname: '管理员', role: 1 }
+}
+
 async function route(method, url, params, body) {
+  if (url === '/auth/login') {
+    const info = demoUser(body?.username)
+    return { token: 'mock-token-' + info.userId, ...info }
+  }
+  if (url === '/auth/register') return true
+  if (url === '/auth/me') return demoUser('admin')
+  if (url === '/subjects') return subjects
   if (url === '/courses') return courses
+  if (/^\/chapters\/course\/\d+$/.test(url)) {
+    return chapters.filter((c) => c.courseId === Number(url.split('/').pop()))
+  }
+  if (/^\/knowledge-points\/chapter\/\d+$/.test(url)) {
+    return knowledgePoints.filter((k) => k.chapterId === Number(url.split('/').pop()))
+  }
+  if (url === '/plans') return plans
+  if (/^\/plans\/\d+$/.test(url)) {
+    const planId = Number(url.split('/').pop())
+    return { ...plans.find((p) => p.planId === planId), tasks: planTasks[planId] || [] }
+  }
+  if (url === '/community/posts') return communityPosts
+  if (/^\/community\/posts\/\d+$/.test(url)) {
+    return communityDetail[Number(url.split('/').pop())] || null
+  }
+  if (url === '/assistants') return assistants
+  if (url === '/review/due') return { items: reviewItems, dueCount: reviewItems.length }
+  if (/^\/review\/\d+\/reveal$/.test(url)) {
+    return reviewAnswers[Number(url.split('/')[2])] || { answer: '—', analysis: '' }
+  }
+  if (/^\/review\/\d+\/feedback$/.test(url)) {
+    return params.correct
+      ? { mastered: false, nextReviewTime: '2026-10-12 09:00:00' }
+      : { mastered: false, nextReviewTime: '2026-10-09 21:00:00' }
+  }
+  if (url === '/docs') return params.courseId ? docs.filter((d) => d.courseId === Number(params.courseId)) : docs
   if (url === '/docs') return params.courseId ? docs.filter((d) => d.courseId === Number(params.courseId)) : docs
   if (/^\/docs\/\d+$/.test(url)) return { doc: docs[1], chunks }
   if (url === '/chat/sessions') return sessions
