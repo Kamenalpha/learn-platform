@@ -1,5 +1,5 @@
 <template>
-  <!-- 水深过场:只在"水深真的变了"的跳转时出现(例如海底的首页 ↔ 海面的公开页),
+  <!-- 水深过场:只在"水深真的变了"的跳转时出现(例如海底的工作台 ↔ 海面的公开页),
        其余跳转不播,免得每次点导航都糊一层东西。
        方向由水深差决定:去更浅处=上浮,去更深处=下潜。 -->
   <div
@@ -16,27 +16,18 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { WATER, rankOf, tierOfRoute } from '../utils/water'
 
 /**
- * 水深模型:整个项目是一根水柱,页面处在不同深度。
+ * 水深模型:整个项目是一根水柱,页面处在不同深度(三档,定义见 utils/water.js)。
  * 需求原话:「我的海的主题是给整个项目的,你可以从海底到海面,中间加个动画就行」——
  * 所以深度差异是允许的,但**深度的切换必须由一段过场来衔接**,不能硬切。
  *
  * 这里只负责"衔接":跳转时若水深发生变化,播一段纵向的水体扫过
  * (上浮 = 新的浅色水从下方升起;下潜 = 深色水从上方压下)。
+ * 配色从 utils/water.js 的 WATER 表取,不再在这里抄一份——上一版就是抄了一份,
+ * 加第三档时必然漏改其中一处。
  */
-const WATER = {
-  seabed: { rank: 2, top: '#14596a', mid: '#0d3a4b', bottom: '#06222c' },
-  surface: { rank: 0, top: '#e9f3f5', mid: '#dfeef1', bottom: '#d3e6ea' }
-}
-
-/** 路由 → 水深。首页是海底;公开页与登录页接近海面。 */
-function tierOf(path) {
-  const p = String(path || '/')
-  if (p === '/' || p === '') return 'seabed'
-  return 'surface'
-}
-
 const router = useRouter()
 const playing = ref(false)
 const dir = ref('up')
@@ -57,14 +48,15 @@ const bubbles = computed(() =>
   }))
 )
 
-function play(fromPath, toPath) {
-  const from = WATER[tierOf(fromPath)]
-  const to = WATER[tierOf(toPath)]
-  if (from.rank === to.rank) return        // 水深没变,不播
+function play(from, to) {
+  const fromTier = tierOfRoute(from)
+  const toTier = tierOfRoute(to)
+  if (fromTier === toTier || !from?.path || to.path === from.path) return   // 水深没变,不播
 
-  dir.value = to.rank < from.rank ? 'up' : 'down'
+  dir.value = rankOf(toTier) < rankOf(fromTier) ? 'up' : 'down'
+  const water = WATER[toTier]
   veilStyle.value = {
-    background: `linear-gradient(180deg, ${to.top} 0%, ${to.mid} 52%, ${to.bottom} 100%)`
+    background: `linear-gradient(180deg, ${water.top} 0%, ${water.mid} 52%, ${water.bottom} 100%)`
   }
   playing.value = true
   if (timer) window.clearTimeout(timer)
@@ -72,10 +64,7 @@ function play(fromPath, toPath) {
   timer = window.setTimeout(() => { playing.value = false }, 820)
 }
 
-const stop = router.afterEach((to, from) => {
-  if (!from || !from.path || to.path === from.path) return
-  play(from.path, to.path)
-})
+const stop = router.afterEach((to, from) => play(from, to))
 
 onBeforeUnmount(() => {
   if (timer) window.clearTimeout(timer)

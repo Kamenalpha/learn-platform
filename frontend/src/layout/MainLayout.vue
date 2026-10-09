@@ -1,5 +1,8 @@
 <template>
-  <el-container style="height: 100%">
+  <!-- 海底水体:工作台全部页面共用一层连续的水(路由决定水层,见 utils/water.js)。
+       不放在 el-container 里,免得固定的场景层参与 flex 布局。 -->
+  <SeaScene tone="seabed" />
+  <el-container class="shell">
     <el-header class="header">
       <div class="header-left">
         <router-link class="logo" to="/">
@@ -100,6 +103,7 @@ import {
 } from '@element-plus/icons-vue'
 import { useUserStore } from '../store/user'
 import FloatingChat from '../components/FloatingChat.vue'
+import SeaScene from '../components/SeaScene.vue'
 
 const userStore = useUserStore()
 const router = useRouter()
@@ -162,12 +166,28 @@ const onCommand = (command) => {
 </script>
 
 <style scoped>
+.shell {
+  height: 100%;
+}
+
+/* 页头 = 水面光带。
+   与公开页(components/PublicHeader.vue)是**同一块东西**:半透明浅色玻璃 +
+   发丝线 + 上边缘高光,文字始终是墨色。工作台的水在页头之下才转深,
+   所以这一条读作"头顶的水面",而不是外挂的浏览器工具条;
+   两个页头也因此长得一样,不会一眼看出是两套壳。 */
 .header {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg,
+    rgba(255, 255, 255, .92) 0%,
+    rgba(255, 255, 255, .72) 100%);
+  backdrop-filter: blur(14px) saturate(125%);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  border-bottom: 1px solid rgba(255, 255, 255, .5);
+  box-shadow: 0 1px 0 rgba(4, 24, 32, .22), inset 0 1px 0 rgba(255, 255, 255, .92);
   height: var(--header-height);
   padding: 0 20px;
   flex-shrink: 0;
@@ -287,9 +307,17 @@ const onCommand = (command) => {
 }
 .user-info :deep(.el-tag) { border: none; }
 
+/* 内容区浮在海床上:水由 SeaScene 画,这里只管把内容抬到场景之上。
+   padding 比原来大一些——留白让水体真的看得见,否则工作面铺满视口,
+   "海底"就只剩四周一圈描边了。
+   color 交给 --on-water:工作台里的文字几乎都在工作面上(工作面自己声明墨色),
+   只有极少数直接压在水上的元素靠它兜底,免得深色水体上出现深色文字。 */
 .main {
-  padding: 20px;
-  background: var(--content-bg);
+  position: relative;
+  z-index: 1;
+  padding: 30px 30px 46px;
+  background: transparent;
+  color: var(--on-water);
 }
 
 /* 窄屏导航切换:横向菜单约需 1150px(品牌 + 分隔 + 用户区 + 菜单本身),

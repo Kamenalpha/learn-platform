@@ -1,7 +1,7 @@
 <template>
   <div class="home-page" :class="{ 'intro-play': intro }">
-    <!-- 常驻海底场景:与公开页共用同一套水体层次语言(见 components/SeaScene.vue) -->
-    <SeaScene tone="deep" />
+    <!-- 常驻深海场景:与公开页(海面)、工作台(海底)共用同一套水体层次语言(见 components/SeaScene.vue) -->
+    <SeaScene tone="abyss" />
     <!-- 入场帘幕:对应参考站"门禁淡出揭开粒子场"的那一下,本页改为水幕上提 -->
     <div v-if="intro" class="sea-veil" aria-hidden="true"></div>
     <!-- 入场:一次性的下潜水幕(仅"通过网址直达首页"时出现) -->
@@ -177,14 +177,13 @@ onBeforeUnmount(() => {
   }
 })
 
-// 深海页面的浏览器表面(滚动条/选区/焦点环)也属于设计,不能留浏览器默认。
-// 滚动条挂在根元素上,后代选择器命中不了,故挂载时给 <html> 打标记、离开时摘掉。
+// 首页是深海层。标记 <html data-water="abyss"> 这件事**不在这里做**:
+// 水层由路由在 afterEach 里统一写(见 utils/water.js),浏览器表面(滚动条/选区/
+// 焦点环)也按同一组 token 切换,本页因此不再需要自己维护 theme-deep 的挂载与摘除。
 onMounted(() => {
-  document.documentElement.classList.add('theme-deep')
   armReveals()
 })
 onBeforeUnmount(() => {
-  document.documentElement.classList.remove('theme-deep')
   if (revealObserver) {
     revealObserver.disconnect()
   }
@@ -740,14 +739,8 @@ footer {
 footer p { margin: 0; }
 footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
 
-/* 系统要求减少透明度时,毛玻璃退回实色底,保证可读 */
-@media (prefers-reduced-transparency: reduce) {
-  .answer-card {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: rgba(9, 38, 50, .94);
-  }
-}
+/* 系统要求减少透明度时,毛玻璃退回实色底,保证可读——该规则已在 styles.css
+   里统一声明(连同工作面的同类回退),此处不再重复一份。 */
 
 /* ========== 首次直达首页的入场:沉入海底 · 模块气泡上浮 ========== */
 /* .intro-play 仅由 utils/entryIntro.js 判定为"通过网址直达首页"时加上;
