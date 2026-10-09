@@ -1,9 +1,15 @@
 <template>
   <div class="home-page" :class="{ 'intro-play': intro }">
-    <!-- 入场:海水层。仅"通过网址直达首页"时渲染,动画播完即随 intro 一起移除 -->
-    <div v-if="intro" class="sea-layer" aria-hidden="true">
+    <!-- 常驻海底场景:水体纵深 + 焦散光斑 + 光柱 + 悬浮微粒 + 上浮气泡 -->
+    <div class="sea-scene" aria-hidden="true">
+      <div class="sea-depth"></div>
+      <div class="sea-caustics"></div>
+      <div class="sea-rays"></div>
+      <div class="sea-snow"></div>
       <span v-for="b in bubbles" :key="b.id" class="sea-bubble" :style="b.style"></span>
     </div>
+    <!-- 入场:一次性的下潜水幕(仅"通过网址直达首页"时出现) -->
+    <div v-if="intro" class="sea-wash" aria-hidden="true"></div>
 
     <header class="topbar">
       <router-link class="brand" to="/">
@@ -60,7 +66,7 @@
       <!-- 平台特点:自动轮换展示 -->
       <section class="showcase">
         <div class="section-head">
-          <h2>把"学—练—测—交流—做项目"串成一条链路</h2>
+          <h2>把学、练、测、交流、做项目串成一条链路</h2>
           <p>以 RAG 为核心能力，平台围绕学习者真实需求，提供以下关键特性。</p>
         </div>
 
@@ -73,10 +79,9 @@
           trigger="click"
           aria-label="平台特点介绍"
         >
-          <el-carousel-item v-for="(item, i) in highlights" :key="item.title">
+          <el-carousel-item v-for="item in highlights" :key="item.title">
             <article class="slide">
               <div class="slide-main">
-                <span class="slide-index">{{ String(i + 1).padStart(2, '0') }}</span>
                 <div class="slide-icon"><el-icon :size="30"><component :is="item.icon" /></el-icon></div>
                 <h3 class="slide-title">{{ item.title }}</h3>
                 <p class="slide-desc">{{ item.desc }}</p>
@@ -123,7 +128,7 @@
             <h3>出题模拟</h3>
             <p>依据教材自动出题、限时作答，并获取智能评分反馈。</p>
           </article>
-          <article class="cell cell-dark">
+          <article class="cell cell-deep">
             <h3>学习画像</h3>
             <p>汇总学习时长、进度与薄弱点，明确下一步方向。</p>
           </article>
@@ -163,7 +168,7 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Bell, Connection, Collection, EditPen, ChatLineSquare, Files,
@@ -189,19 +194,25 @@ onBeforeUnmount(() => {
   }
 })
 
-// 装饰气泡:用确定性参数生成(不用 Math.random),保证每次渲染与热更新下位置稳定。
-// 时长/延迟走 CSS 自定义属性而非 animation-* 内联样式:reduced-motion 媒体查询里带 !important
-// 的 animation-duration 会盖掉内联样式,自定义属性则不受影响,豁免规则才还原得回来。
-const bubbles = Array.from({ length: 7 }, (_, i) => {
-  const size = 7 + (i * 5) % 13
+// 深海页面的浏览器表面(滚动条/选区/焦点环)也属于设计,不能留浏览器默认。
+// 滚动条挂在根元素上,后代选择器命中不了,故挂载时给 <html> 打标记、离开时摘掉。
+onMounted(() => document.documentElement.classList.add('theme-deep'))
+onBeforeUnmount(() => document.documentElement.classList.remove('theme-deep'))
+
+// 上浮气泡:确定性参数生成(不用 Math.random),保证渲染与热更新下位置稳定。
+// 尺寸跨 5~26px 三档,营造近大远小的层次;时长/延迟走 CSS 自定义属性而非
+// animation-* 内联样式(reduced-motion 媒体查询里带 !important 的 animation-duration
+// 会盖掉内联样式,自定义属性不会)。
+const bubbles = Array.from({ length: 14 }, (_, i) => {
+  const size = i % 3 === 0 ? 22 + (i % 5) : i % 3 === 1 ? 11 + (i % 4) : 5 + (i % 3)
   return {
     id: i,
     style: {
-      left: `${6 + i * 13}%`,
+      left: `${3 + i * 6.9}%`,
       width: `${size}px`,
       height: `${size}px`,
-      '--motion-delay': `${(i % 4) * 0.22}s`,
-      '--motion-dur': `${4.4 + (i % 3) * 0.9}s`
+      '--motion-delay': `${(i % 7) * 1.9}s`,
+      '--motion-dur': `${13 + (i % 5) * 2.6}s`
     }
   }
 })
@@ -257,10 +268,223 @@ const goExplore = () => router.push('/explore')
 </script>
 
 <style scoped>
+/* ============================================================
+   首页 = 沉浸式海底场景
+   与内页(浅海白底)刻意形成对比:首页是"水面之下",内页是"水面之上"。
+   色值集中在 styles.css 的 --deep-* 一组 token,此处不散落硬编码。
+
+   纵深靠四层叠加,不是一条渐变:
+     ① sea-depth  水面透光 + 水体渐变 + 四周暗角
+     ② sea-rays   斜向光柱
+     ③ sea-snow   悬浮微粒(近大远小)
+     ④ sea-bubble 上浮气泡
+   另有 .home-page::after 一层胶片颗粒,压住渐变的"数字感"。
+   ============================================================ */
 .home-page {
+  position: relative;
   min-height: 100%;
-  color: var(--paper);
-  background: var(--content-bg);
+  color: var(--deep-text);
+  background: var(--deep-bottom);
+}
+
+/* 内容抬到场景层之上(场景是 z-index:0 的定位元素,默认会盖住静态流内内容) */
+.home-page > .topbar,
+.home-page > main,
+.home-page > footer {
+  position: relative;
+  z-index: 1;
+}
+
+/* 胶片颗粒:固定在视口、不吃事件;只作用于本页,不进入内页 */
+.home-page::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: .035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ========== 常驻海底场景 ========== */
+.sea-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  /* 隔离混合上下文:焦散层的 mix-blend-mode 只与场景内的水体混合,不窜到页面之外 */
+  isolation: isolate;
+}
+
+/* ① 水体纵深:三层背景,第一层在最上 */
+.sea-depth {
+  position: absolute;
+  inset: 0;
+  background:
+    /* 四周暗角:压出景深(别压太死,否则整页读起来发闷) */
+    radial-gradient(118% 86% at 50% 40%,
+      rgba(2, 14, 19, 0) 40%,
+      rgba(2, 14, 19, .44) 100%),
+    /* 水面透下来的光:顶部中心最亮 */
+    radial-gradient(126% 60% at 50% -10%,
+      rgba(127, 227, 232, .32) 0%,
+      rgba(127, 227, 232, .08) 42%,
+      rgba(127, 227, 232, 0) 66%),
+    /* 水体本体:上浅下深 */
+    linear-gradient(180deg,
+      var(--deep-top) 0%,
+      var(--deep-mid) 46%,
+      var(--deep-bottom) 100%);
+}
+
+/* ② 焦散光斑(caustics):水下光线的标志性特征。
+   第一版用两组正交条纹渐变叠菱形网,结果规律性太强、铺满全屏,读起来像织物纹理。
+   改为 SVG feTurbulence 生成的有机噪声斑块:feColorMatrix 只保留较亮的那部分
+   (alpha = 0.9*in - 0.62),形成稀疏的亮斑;再 screen 混合提亮,
+   最后用 mask 让它在水深方向衰减——越深越没有光,这才是水下的物理直觉。 */
+.sea-caustics {
+  --motion-dur: 34s;
+  position: absolute;
+  inset: -10%;
+  opacity: .55;
+  mix-blend-mode: screen;
+  will-change: transform;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='620' height='620'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.009' numOctaves='4' seed='11'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 .42 0 0 0 0 .62 0 0 0 0 .66 0 0 0 .9 -.62'/%3E%3C/filter%3E%3Crect width='620' height='620' filter='url(%23c)'/%3E%3C/svg%3E");
+  background-size: 620px 620px;
+  mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, .95) 0%, rgba(0, 0, 0, .45) 42%, rgba(0, 0, 0, 0) 72%);
+  -webkit-mask-image: linear-gradient(180deg,
+    rgba(0, 0, 0, .95) 0%, rgba(0, 0, 0, .45) 42%, rgba(0, 0, 0, 0) 72%);
+  animation: causticsDrift var(--motion-dur) cubic-bezier(.45, .05, .55, .95) infinite alternate;
+}
+@keyframes causticsDrift {
+  from { transform: translate3d(-1.4%, -1%, 0) scale(1.02) rotate(-.5deg); }
+  to   { transform: translate3d(1.4%, 1.2%, 0) scale(1.07) rotate(.5deg); }
+}
+
+/* ③ 斜向光柱:三道,缓慢摆动。用渐变叠出柔边,不用 filter:blur(全屏模糊代价高) */
+.sea-rays {
+  --motion-dur: 21s;
+  position: absolute;
+  inset: -25% -15% auto -15%;
+  height: 150%;
+  will-change: transform, opacity;
+  background: linear-gradient(99deg,
+    transparent 12%,
+    rgba(150, 236, 240, .17) 17%,
+    rgba(150, 236, 240, .05) 22%,
+    transparent 27%,
+    transparent 38%,
+    rgba(150, 236, 240, .12) 44%,
+    rgba(150, 236, 240, .03) 50%,
+    transparent 55%,
+    transparent 64%,
+    rgba(150, 236, 240, .09) 70%,
+    transparent 76%,
+    transparent 86%,
+    rgba(150, 236, 240, .07) 91%,
+    transparent 95%);
+  animation: raysSway 21s cubic-bezier(.45, .05, .55, .95) infinite alternate;
+}
+@keyframes raysSway {
+  from { transform: translateX(-1.8%) scaleY(1); opacity: .7; }
+  to   { transform: translateX(1.8%) scaleY(1.08); opacity: 1; }
+}
+
+/* ④ 悬浮微粒(marine snow):用 box-shadow 一次生成多点,避免几十个 DOM 节点。
+   近层点大且快,远层点小且慢,构成视差 */
+.sea-snow::before,
+.sea-snow::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.sea-snow::before {
+  --motion-dur: 52s;
+  width: 2px;
+  height: 2px;
+  box-shadow:
+    12vw 18vh 0 0 rgba(220, 244, 248, .50),
+    28vw 62vh 0 0 rgba(220, 244, 248, .34),
+    41vw 34vh 0 0 rgba(220, 244, 248, .44),
+    55vw 78vh 0 0 rgba(220, 244, 248, .30),
+    63vw 22vh 0 0 rgba(220, 244, 248, .42),
+    74vw 56vh 0 0 rgba(220, 244, 248, .33),
+    86vw 88vh 0 0 rgba(220, 244, 248, .40),
+    93vw 41vh 0 0 rgba(220, 244, 248, .28),
+    19vw 91vh 0 0 rgba(220, 244, 248, .36),
+    47vw 12vh 0 0 rgba(220, 244, 248, .32);
+  animation: snowDrift 52s cubic-bezier(.45, .05, .55, .95) infinite;
+}
+.sea-snow::after {
+  --motion-dur: 78s;
+  width: 3px;
+  height: 3px;
+  box-shadow:
+    7vw 47vh 0 0 rgba(220, 244, 248, .30),
+    24vw 14vh 0 0 rgba(220, 244, 248, .26),
+    36vw 72vh 0 0 rgba(220, 244, 248, .34),
+    52vw 26vh 0 0 rgba(220, 244, 248, .22),
+    68vw 64vh 0 0 rgba(220, 244, 248, .30),
+    81vw 33vh 0 0 rgba(220, 244, 248, .24),
+    90vw 81vh 0 0 rgba(220, 244, 248, .28);
+  animation: snowDrift 78s cubic-bezier(.45, .05, .55, .95) infinite;
+}
+@keyframes snowDrift {
+  0%   { transform: translate3d(0, -6vh, 0); opacity: 0; }
+  8%   { opacity: 1; }
+  92%  { opacity: 1; }
+  100% { transform: translate3d(-3vw, 106vh, 0); opacity: 0; }
+}
+
+/* ⑤ 上浮气泡:边缘亮、中心透、顶部一点高光,才像气泡而不是圆点 */
+.sea-bubble {
+  --motion-dur: 15s;
+  --motion-delay: 0s;
+  position: absolute;
+  bottom: -10vh;
+  border-radius: 50%;
+  will-change: transform, opacity;
+  background:
+    radial-gradient(circle at 32% 26%,
+      rgba(255, 255, 255, .95) 0 11%, rgba(255, 255, 255, 0) 33%),
+    radial-gradient(circle at 50% 50%,
+      rgba(190, 240, 246, .05) 44%,
+      rgba(190, 240, 246, .30) 80%,
+      rgba(190, 240, 246, .58) 100%);
+  box-shadow: inset 0 0 6px rgba(255, 255, 255, .26);
+  animation: bubbleDrift var(--motion-dur) cubic-bezier(.45, .05, .55, .95)
+             var(--motion-delay) infinite;
+}
+@keyframes bubbleDrift {
+  0%   { transform: translateY(0) translateX(0) scale(.72); opacity: 0; }
+  10%  { opacity: .85; }
+  50%  { transform: translateY(-54vh) translateX(16px) scale(1); opacity: .72; }
+  88%  { opacity: .34; }
+  100% { transform: translateY(-112vh) translateX(-12px) scale(1.06); opacity: 0; }
+}
+
+/* 入场水幕:一次性,随内容下潜而淡出 */
+.sea-wash {
+  --motion-dur: 1.6s;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: linear-gradient(180deg,
+    rgba(150, 236, 240, .17) 0%,
+    rgba(150, 236, 240, .06) 40%,
+    rgba(150, 236, 240, 0) 72%);
+  animation: seaSink var(--motion-dur) cubic-bezier(.32, .72, 0, 1) backwards;
+}
+@keyframes seaSink {
+  from { transform: translateY(-7%) scale(1.06); opacity: 1; }
+  to   { transform: none; opacity: 0; }
 }
 
 /* ========== 顶栏 ========== */
@@ -273,7 +497,7 @@ const goExplore = () => router.push('/explore')
   align-items: center;
   justify-content: space-between;
 }
-.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--paper); text-decoration: none; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--deep-text); text-decoration: none; }
 .brand-mark {
   width: 32px;
   height: 32px;
@@ -288,33 +512,52 @@ const goExplore = () => router.push('/explore')
 }
 .brand-name { font-weight: 700; font-size: 17px; }
 .nav-links { display: flex; gap: 30px; }
-.nav-links a { color: var(--ink-2); text-decoration: none; font-size: 14px; transition: color .15s; }
-.nav-links a:hover { color: var(--accent-strong); }
+.nav-links a { color: var(--deep-text-2); text-decoration: none; font-size: 14px; transition: color .18s cubic-bezier(.16, 1, .3, 1); }
+.nav-links a:hover { color: var(--deep-glow); }
 .auth-actions { display: flex; gap: 10px; }
-.auth-actions :deep(.el-button.is-text) { color: var(--ink-2); }
+.auth-actions :deep(.el-button.is-text) { color: var(--deep-text-2); }
+.auth-actions :deep(.el-button.is-text:hover) { color: var(--deep-glow); background: var(--deep-surface); }
+
+/* 深海里的主操作按钮:亮青底 + 深墨字。
+   白字压 #2f8f96 只有 3.83:1,未过 WCAG AA 正文 4.5:1;亮底深字是 7.8:1,
+   同时在深色水体上也更跳。 */
+.home-page :deep(.el-button--primary) {
+  background: var(--deep-glow);
+  border-color: transparent;
+  color: var(--deep-ink);
+  font-weight: 600;
+}
+.home-page :deep(.el-button--primary:hover),
+.home-page :deep(.el-button--primary:focus-visible) {
+  background: #86e6eb;
+  border-color: transparent;
+  color: var(--deep-ink);
+}
 
 /* ========== 首屏 ========== */
 .hero {
   max-width: 1200px;
   margin: auto;
-  padding: 64px 28px 84px;
+  padding: 48px 28px 72px;
   display: grid;
-  grid-template-columns: minmax(360px, 1fr) minmax(380px, 0.9fr);
+  grid-template-columns: minmax(360px, 1fr) minmax(400px, 0.95fr);
   align-items: center;
-  gap: 72px;
+  gap: 64px;
 }
 .hero-copy h1 {
   font-size: clamp(34px, 3.8vw, 50px);
-  line-height: 1.32;
+  line-height: 1.28;
   margin: 0;
-  color: var(--paper);
+  color: var(--deep-text);
+  text-wrap: balance;
+  text-shadow: 0 2px 26px rgba(0, 0, 0, .35);
   animation: rise .6s cubic-bezier(.16, 1, .3, 1) both;
 }
 .hero-description {
-  color: var(--ink-2);
+  color: var(--deep-text-2);
   line-height: 1.85;
   font-size: 16px;
-  margin: 22px 0 32px;
+  margin: 22px 0 30px;
   max-width: 460px;
   animation: rise .6s cubic-bezier(.16, 1, .3, 1) .08s both;
 }
@@ -329,7 +572,7 @@ const goExplore = () => router.push('/explore')
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin: -6px 0 30px;
+  margin: -4px 0 28px;
   animation: rise .6s cubic-bezier(.16, 1, .3, 1) .12s both;
 }
 .hero-badges .badge {
@@ -337,39 +580,45 @@ const goExplore = () => router.push('/explore')
   align-items: center;
   gap: 6px;
   font-size: 12.5px;
-  color: var(--ink-2);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
+  color: var(--deep-text-2);
+  background: var(--deep-surface);
+  border: 1px solid var(--deep-line);
   border-radius: 999px;
   padding: 6px 13px;
 }
-.hero-badges .el-icon { color: var(--accent-strong); }
+.hero-badges .el-icon { color: var(--deep-glow); }
 .ghost-btn {
-  color: var(--paper);
-  background: var(--surface);
-  border-color: var(--line-strong);
+  color: var(--deep-text);
+  background: var(--deep-surface);
+  border-color: var(--deep-line);
 }
 .ghost-btn:hover {
-  color: var(--accent-strong);
-  border-color: var(--accent-line);
-  background: var(--accent-wash);
+  color: var(--deep-glow);
+  border-color: rgba(95, 208, 216, .55);
+  background: var(--deep-surface-strong);
 }
 
-/* —— 签名:真实回答卡片 —— */
+/* —— 签名:真实回答卡片(水下玻璃) ——
+   全页唯一"决定性动作"就在这里:玻璃不止 backdrop-blur,还要有自上而下的内光渐变
+   和 1px 上边缘高光,才有边缘折射的实体感。其余卡片刻意做安静,让这一块立住。 */
 .hero-visual { animation: rise .7s cubic-bezier(.16, 1, .3, 1) .12s both; }
 .answer-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .05) 48%, rgba(255, 255, 255, .025)),
+    rgba(9, 38, 50, .52);
+  border: 1px solid rgba(255, 255, 255, .18);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-pop);
-  padding: 22px 22px 18px;
+  box-shadow: 0 26px 60px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .26);
+  backdrop-filter: blur(16px) saturate(135%);
+  padding: 26px 26px 22px;
 }
 .answer-q {
   display: inline-block;
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--accent-strong);
-  background: var(--accent-wash);
+  color: var(--deep-glow);
+  background: rgba(95, 208, 216, .14);
   border-radius: 999px;
   padding: 6px 14px;
 }
@@ -377,7 +626,7 @@ const goExplore = () => router.push('/explore')
   margin-top: 16px;
   font-size: 15px;
   line-height: 1.85;
-  color: var(--paper);
+  color: var(--deep-text);
 }
 .answer-cites { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .cite-chip {
@@ -385,9 +634,9 @@ const goExplore = () => router.push('/explore')
   align-items: center;
   gap: 5px;
   font-size: 12px;
-  color: var(--accent-strong);
-  background: var(--accent-wash);
-  border: 1px solid var(--accent-wash-2);
+  color: var(--deep-text-2);
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--deep-line);
   border-radius: 6px;
   padding: 4px 9px;
 }
@@ -397,16 +646,17 @@ const goExplore = () => router.push('/explore')
   gap: 8px;
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px dashed var(--line-strong);
-  color: var(--ink-3);
+  border-top: 1px dashed var(--deep-line);
+  color: var(--deep-text-3);
   font-size: 12.5px;
 }
+/* 语义状态点(表示回答有依据),不是装饰点;不加外发光 */
 .source-dot {
   flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--jade);
+  background: var(--deep-glow);
 }
 
 @keyframes rise {
@@ -420,7 +670,7 @@ const goExplore = () => router.push('/explore')
   margin: 0 auto;
   padding: 12px 28px 72px;
 }
-.feature-carousel { margin-top: 36px; }
+.feature-carousel { margin-top: 34px; }
 .feature-carousel :deep(.el-carousel__container) { height: 320px; }
 .feature-carousel :deep(.el-carousel__item) {
   border-radius: var(--radius-card);
@@ -431,96 +681,100 @@ const goExplore = () => router.push('/explore')
   grid-template-columns: 1.15fr 0.85fr;
   gap: 36px;
   align-items: center;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .035) 48%, rgba(255, 255, 255, .02)),
+    rgba(9, 38, 50, .42);
+  border: 1px solid var(--deep-line);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--deep-shadow), inset 0 1px 0 rgba(255, 255, 255, .18);
   padding: 36px 40px;
   overflow: hidden;
-}
-.slide-index {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: .14em;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
 }
 .slide-icon {
   width: 58px;
   height: 58px;
   display: grid;
   place-items: center;
-  border-radius: 14px;
-  background: var(--accent-wash);
-  color: var(--accent-strong);
-  margin: 14px 0 18px;
+  border-radius: var(--radius-card);
+  background: rgba(95, 208, 216, .14);
+  color: var(--deep-glow);
+  margin: 0 0 18px;
 }
-.slide-title { margin: 0 0 10px; font-size: 22px; color: var(--paper); }
-.slide-desc { margin: 0; color: var(--ink-2); line-height: 1.85; font-size: 14.5px; }
+.slide-title { margin: 0 0 10px; font-size: 22px; color: var(--deep-text); }
+.slide-desc { margin: 0; color: var(--deep-text-2); line-height: 1.85; font-size: 14.5px; text-wrap: pretty; }
 .slide-points { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; padding: 0; margin: 20px 0 0; }
 .slide-points li {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   font-size: 12.5px;
-  color: var(--accent-strong);
-  background: var(--accent-wash);
-  border: 1px solid var(--accent-wash-2);
+  color: var(--deep-text-2);
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--deep-line);
   border-radius: 999px;
   padding: 5px 13px;
 }
-.slide-points .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.slide-points .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--deep-glow); }
 .slide-visual {
   position: relative;
   height: 100%;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, var(--accent-wash), #ffffff);
+  background: linear-gradient(135deg, rgba(95, 208, 216, .15), rgba(255, 255, 255, .02));
   border-radius: var(--radius-card);
   overflow: hidden;
 }
 .visual-card {
   position: relative;
   z-index: 2;
-  width: 120px;
-  height: 120px;
+  width: 118px;
+  height: 118px;
   border-radius: 26px;
   display: grid;
   place-items: center;
-  background: var(--surface);
-  color: var(--accent-strong);
-  box-shadow: var(--shadow-pop);
-  border: 1px solid var(--accent-wash-2);
+  background: rgba(255, 255, 255, .08);
+  color: var(--deep-glow);
+  box-shadow: var(--deep-shadow), inset 0 1px 0 rgba(255, 255, 255, .16);
+  border: 1px solid var(--deep-line);
 }
-.orb { position: absolute; border-radius: 50%; opacity: .5; }
-.orb-a { width: 160px; height: 160px; right: -40px; top: -40px; background: var(--accent-wash-2); }
-.orb-b { width: 120px; height: 120px; left: -30px; bottom: -30px; background: var(--accent-line); opacity: .35; }
+.orb { position: absolute; border-radius: 50%; }
+.orb-a { width: 160px; height: 160px; right: -40px; top: -40px; background: rgba(95, 208, 216, .17); }
+.orb-b { width: 120px; height: 120px; left: -30px; bottom: -30px; background: rgba(150, 236, 240, .11); }
 
-/* 轮播指示器 / 箭头 融入淡雅主题 */
+/* 轮播指示器 / 箭头 融入深海主题 */
 .feature-carousel :deep(.el-carousel__indicators) { padding-bottom: 4px; }
-.feature-carousel :deep(.el-carousel__button) { background: var(--accent-line); opacity: .6; border-radius: 999px; }
-.feature-carousel :deep(.el-carousel__indicator.is-active .el-carousel__button) { background: var(--accent); opacity: 1; }
+.feature-carousel :deep(.el-carousel__button) { background: var(--deep-line); opacity: .9; border-radius: 999px; }
+.feature-carousel :deep(.el-carousel__indicator.is-active .el-carousel__button) { background: var(--deep-glow); opacity: 1; }
 .feature-carousel :deep(.el-carousel__arrow) {
-  background: var(--surface);
-  color: var(--accent-strong);
-  box-shadow: var(--shadow-card);
-  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .10);
+  color: var(--deep-text);
+  box-shadow: none;
+  border: 1px solid var(--deep-line);
 }
-.feature-carousel :deep(.el-carousel__arrow:hover) { background: var(--accent-wash); color: var(--accent-strong); }
+.feature-carousel :deep(.el-carousel__arrow:hover) { background: rgba(255, 255, 255, .18); color: var(--deep-glow); }
 
 /* ========== 平台模块 bento ========== */
+/* 这一层比水体更深,形成"下潜到更深处"的层次感 */
 .features {
-  border-top: 1px solid var(--line);
-  background: var(--surface);
+  border-top: 1px solid rgba(255, 255, 255, .10);
+  background: linear-gradient(180deg,
+    rgba(2, 14, 19, .40) 0%,
+    rgba(2, 14, 19, .14) 34%,
+    rgba(2, 14, 19, .40) 100%);
   padding: 84px 28px;
 }
-.section-head { max-width: 640px; margin: 0 auto 44px; text-align: center; }
+/* 区块标题左对齐而非居中:VARIANCE 8 下居中会让整页节奏过于对称。
+   注意中文排版不能用 ch 做宽度上限:ch 是数字 "0" 的宽度,一个汉字约 2ch,
+   22ch 只有约 11 个汉字宽,会把标题挤成"核心模 / 块"这种单字成行。用 em。 */
+.section-head { max-width: 1040px; margin: 0 auto 40px; text-align: left; }
 .section-head h2 {
-  font-size: clamp(24px, 2.4vw, 30px);
+  font-size: clamp(23px, 2.3vw, 29px);
   margin: 0;
-  color: var(--paper);
+  max-width: 24em;
+  text-wrap: balance;
+  color: var(--deep-text);
 }
-.section-head p { color: var(--ink-2); margin: 14px 0 0; line-height: 1.8; }
+.section-head p { color: var(--deep-text-2); margin: 14px 0 0; line-height: 1.8; max-width: 34em; }
 
 .bento {
   max-width: 1040px;
@@ -530,26 +784,39 @@ const goExplore = () => router.push('/explore')
   gap: 14px;
 }
 .cell {
-  background: var(--content-bg);
-  border: 1px solid var(--line);
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .085), rgba(255, 255, 255, .03) 44%, rgba(255, 255, 255, .018)),
+    rgba(255, 255, 255, .035);
+  border: 1px solid var(--deep-line);
   border-radius: var(--radius-card);
+  box-shadow: var(--deep-shadow), inset 0 1px 0 rgba(255, 255, 255, .13);
   padding: 24px;
-  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+  transition:
+    transform .3s cubic-bezier(.16, 1, .3, 1),
+    border-color .3s cubic-bezier(.16, 1, .3, 1),
+    box-shadow .3s cubic-bezier(.16, 1, .3, 1);
 }
 .cell:hover {
   transform: translateY(-3px);
-  border-color: var(--accent-line);
-  box-shadow: var(--shadow-card);
+  border-color: rgba(95, 208, 216, .42);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .22);
 }
-.cell h3 { margin: 0 0 9px; font-size: 16.5px; color: var(--paper); }
-.cell p { color: var(--ink-2); line-height: 1.75; font-size: 13.5px; margin: 0; }
+.cell h3 { margin: 0 0 9px; font-size: 16.5px; color: var(--deep-text); }
+/* 中文窄栏里 text-wrap: pretty 能避免"节/奏。"这类单字尾行 */
+.cell p { color: var(--deep-text-2); line-height: 1.75; font-size: 13.5px; margin: 0; text-wrap: pretty; }
 .cell-wide { grid-column: span 2; display: flex; flex-direction: column; }
 .mini-cites { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 18px; }
-.cell-tint { background: var(--accent-wash); border-color: var(--accent-wash-2); }
-.cell-tint h3 { color: var(--accent-strong); }
-.cell-dark { background: #28413f; border-color: #28413f; }
-.cell-dark h3 { color: #fff; }
-.cell-dark p { color: #bccdc9; }
+.cell-tint { background: rgba(95, 208, 216, .13); border-color: rgba(95, 208, 216, .32); }
+.cell-tint h3 { color: var(--deep-glow); }
+/* 不用纯黑:纯黑叠色会让纵深塌掉,改用偏青的深海色。
+   也不要压太暗——太暗会在水里读成一个"洞",而不是一块更深的玻璃。 */
+.cell-deep {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015) 50%, rgba(255, 255, 255, .01)),
+    rgba(4, 24, 32, .46);
+  border-color: rgba(255, 255, 255, .11);
+}
 .cell-band {
   grid-column: span 3;
   display: flex;
@@ -557,16 +824,16 @@ const goExplore = () => router.push('/explore')
   justify-content: space-between;
   gap: 24px;
   padding: 20px 24px;
-  background: var(--accent-wash);
-  border-color: var(--accent-wash-2);
+  background: rgba(95, 208, 216, .10);
+  border-color: rgba(95, 208, 216, .26);
 }
-.cell-band h3 { margin: 0 0 4px; color: var(--accent-strong); }
+.cell-band h3 { margin: 0 0 4px; color: var(--deep-glow); }
 .cell-band p { margin: 0; }
 .band-note {
   flex: none;
-  color: var(--ink-3);
+  color: var(--deep-text-2);
   font-size: 13px;
-  border-left: 1px solid var(--accent-wash-2);
+  border-left: 1px solid var(--deep-line);
   padding-left: 24px;
 }
 
@@ -588,7 +855,7 @@ const goExplore = () => router.push('/explore')
 .path-steps li {
   position: relative;
   padding-top: 26px;
-  border-top: 2px solid var(--line-strong);
+  border-top: 2px solid var(--deep-line);
 }
 .path-steps li::before {
   content: '';
@@ -597,87 +864,51 @@ const goExplore = () => router.push('/explore')
   left: 0;
   width: 56px;
   height: 2px;
-  background: var(--accent);
+  background: var(--deep-glow);
 }
 .step-num {
   display: block;
   font-size: 34px;
   font-weight: 800;
-  color: var(--accent-strong);
+  color: var(--deep-glow);
   line-height: 1;
   margin-bottom: 14px;
   font-variant-numeric: tabular-nums;
 }
-.step-body h3 { margin: 0 0 8px; font-size: 16.5px; color: var(--paper); }
-.step-body p { color: var(--ink-2); margin: 0; line-height: 1.75; font-size: 14px; }
+.step-body h3 { margin: 0 0 8px; font-size: 16.5px; color: var(--deep-text); }
+.step-body p { color: var(--deep-text-2); margin: 0; line-height: 1.75; font-size: 14px; }
 
 footer {
   text-align: center;
   padding: 24px;
-  color: var(--ink-3);
+  color: var(--deep-text-3);
   font-size: 13px;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
+  border-top: 1px solid var(--deep-line);
+  background: rgba(2, 14, 19, .45);
 }
 footer p { margin: 0; }
 footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
 
+/* 系统要求减少透明度时,毛玻璃退回实色底,保证可读 */
+@media (prefers-reduced-transparency: reduce) {
+  .answer-card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(9, 38, 50, .94);
+  }
+}
+
 /* ========== 首次直达首页的入场:沉入海底 · 模块气泡上浮 ========== */
 /* .intro-play 仅由 utils/entryIntro.js 判定为"通过网址直达首页"时加上;
    站内切页回首页不带该类,因此不重播。全部只动 transform / opacity。
+   时长与延迟统一由 --motion-dur / --motion-delay 承载,
+   以便 styles.css 的 reduced-motion 豁免规则把它们还原。 */
 
-   时长与延迟统一由 --motion-dur / --motion-delay 承载,以便 styles.css 的
-   reduced-motion 豁免规则把它们还原(见 styles.css 末尾)。 */
-
-/* 海水层:随内容下潜而淡出,像从水面沉入水中 */
-.sea-layer {
-  --motion-dur: 1.6s;
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  background: linear-gradient(180deg,
-    rgba(79, 138, 134, .17) 0%,
-    rgba(79, 138, 134, .07) 38%,
-    rgba(79, 138, 134, 0) 72%);
-  animation: seaSink var(--motion-dur) cubic-bezier(.32, .72, 0, 1) backwards;
-}
-@keyframes seaSink {
-  from { transform: translateY(-7%) scale(1.06); opacity: 1; }
-  to   { transform: none; opacity: 0; }
-}
-
-/* 装饰气泡:自视口下方上浮,带轻微左右摆动 */
-.sea-bubble {
-  --motion-dur: 5s;
-  --motion-delay: 0s;
-  position: absolute;
-  bottom: -40px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 30%,
-    rgba(255, 255, 255, .92), rgba(173, 203, 198, .5));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55);
-  animation: bubbleDrift var(--motion-dur) cubic-bezier(.45, .05, .55, .95)
-             var(--motion-delay) both;
-}
-@keyframes bubbleDrift {
-  0%   { transform: translateY(0) translateX(0) scale(.6); opacity: 0; }
-  12%  { opacity: .85; }
-  50%  { transform: translateY(-46vh) translateX(11px) scale(1); opacity: .8; }
-  85%  { opacity: .45; }
-  100% { transform: translateY(-96vh) translateX(-9px) scale(1.06); opacity: 0; }
-}
-
-/* 内容整体下沉:从略高处落定,伴随轻微的水色变暗。
-   同时显式抬到海水层之上——海水层是 z-index:0 的定位元素,
-   静态流内内容默认会被它盖住。 */
+/* 内容整体下沉:从略高处落定,伴随轻微的水色变暗 */
 .intro-play > .topbar,
 .intro-play > main,
 .intro-play > footer {
   --motion-dur: 1.05s;
-  position: relative;
-  z-index: 1;
   animation: sinkIn var(--motion-dur) cubic-bezier(.32, .72, 0, 1) backwards;
 }
 @keyframes sinkIn {
@@ -715,7 +946,7 @@ footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
 
 /* ========== 响应式 ========== */
 @media (max-width: 960px) {
-  .hero { grid-template-columns: 1fr; gap: 44px; padding-top: 44px; }
+  .hero { grid-template-columns: 1fr; gap: 44px; padding-top: 40px; }
   .bento { grid-template-columns: repeat(2, 1fr); }
   .cell-wide { grid-column: span 2; }
   .path-steps { grid-template-columns: 1fr; gap: 30px; }
@@ -729,6 +960,8 @@ footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
   .hero { padding: 32px 20px 60px; }
   .bento { grid-template-columns: 1fr; }
   .cell-wide { grid-column: span 1; }
+  .cell-band { grid-column: span 1; flex-direction: column; align-items: flex-start; gap: 12px; }
+  .band-note { border-left: none; padding-left: 0; border-top: 1px solid var(--deep-line); padding-top: 12px; }
   .auth-actions .el-button:first-child { display: none; }
 }
 </style>

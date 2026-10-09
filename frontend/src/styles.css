@@ -1,97 +1,132 @@
 /* ============================================================
-   全局设计系统 : 纸页 · 靛青 (Paper & Indigo)
-   一个学术印刷纸的世界:纸白底、墨蓝黑文字、唯一靛青强调色。
+   全局设计系统 : 海洋 (Ocean)
+   一个「水面之下」的世界:海雾白底、深海墨蓝文字、唯一海青强调色。
    圆角规则:控件 8px / 卡片 12px / 标签胶囊。强调色只用于主操作、
    当前选中与状态指示,不作装饰。
+   2026-10-09 由「纸页·靛青」海洋化:整体由暖纸感转为偏冷水色,
+   暖色退到只剩品牌印章一处;首页另有独立的沉浸式海底场景(见 Home.vue)。
    ============================================================ */
 :root {
-  /* —— 纸与墨(淡雅·青黛) —— */
-  --paper: #2c3a3a;        /* 主文字:柔墨青 */
-  --ink: #2c3a3a;          /* 墨色本体 */
-  --ink-2: #51636a;        /* 次级文字 */
-  --ink-3: #7a8b8f;        /* 辅助文字 */
-  --mist: #7a8b8f;         /* 次级文字(沿用旧 token 名) */
-  --ink-4: #aab6b8;        /* 占位/禁用文字 */
+  /* —— 水与光(海洋) —— */
+  --paper: #1f3540;        /* 主文字:深海墨蓝 */
+  --ink: #1f3540;          /* 墨色本体 */
+  --ink-2: #45606b;        /* 次级文字 */
+  --ink-3: #6f8b96;        /* 辅助文字 */
+  --mist: #6f8b96;         /* 次级文字(沿用旧 token 名) */
+  --ink-4: #9fb4bd;        /* 占位/禁用文字 */
 
-  /* —— 纸面(月白/宣纸) —— */
-  --content-bg: #f6f7f4;   /* 页面底:浅月白 */
+  /* —— 水面(海雾白) —— */
+  --content-bg: #eef5f7;   /* 页面底:海雾白 */
   --surface: #ffffff;      /* 卡片/面板 */
-  --surface-2: #eef1ef;    /* 次级面板:侧栏/工具条/表头 */
-  --surface-3: #e4eae7;    /* 更深一级填充 */
-  --line: #e4e9e6;         /* 发丝线 */
-  --line-strong: #d2dcd7;
+  --surface-2: #e7f1f4;    /* 次级面板:侧栏/工具条/表头 */
+  --surface-3: #dcebee;    /* 更深一级填充 */
+  --line: #dbe8ec;         /* 发丝线 */
+  --line-strong: #c6dbe0;
 
-  /* —— 青黛(唯一强调,低饱和松绿) —— */
-  --accent: #4f8a86;
-  --accent-strong: #3c6f6b;
-  --accent-wash: #e9f1ef;  /* 强调底色 */
-  --accent-wash-2: #d6e7e3;
-  --accent-line: #adcbc6;
-  --accent-ripple: rgba(79, 138, 134, .30);  /* 点击涟漪(由 --accent 派生,仅供点击反馈) */
+  /* —— 海青(唯一强调,低饱和蓝绿) —— */
+  --accent: #2f8f96;
+  --accent-strong: #1f6e75;
+  --accent-wash: #e5f2f4;  /* 强调底色 */
+  --accent-wash-2: #cfe7eb;
+  --accent-line: #9ecbd2;
+  --accent-ripple: rgba(47, 143, 150, .30);  /* 点击涟漪(由 --accent 派生,仅供点击反馈) */
 
   /* —— 语义色(柔和状态色) —— */
-  --cinnabar: #bf6f5e;     /* 柔赤陶:错误/危险 */
-  --cinnabar-wash: #f7ece8;
-  --jade: #4d8a6b;         /* 成功 松绿 */
-  --jade-wash: #e8f2ec;
-  --gold: #a8853f;         /* 警告文字(纸面上可读的琥珀) */
-  --gold-wash: #f6efe1;
+  --cinnabar: #c26a58;     /* 珊瑚:错误/危险 */
+  --cinnabar-wash: #f9ece9;
+  --jade: #2f8f6e;         /* 海藻绿:成功 */
+  --jade-wash: #e6f3ee;
+  --gold: #a8853f;         /* 沙金:警告文字(浅底上可读) */
+  --gold-wash: #f7f0e2;
+  --gold-wash-2: #eee0c4;  /* 沙金描边(Explore/News 的公开内容提示条一直引用它,此前未定义、只靠 fallback 生效) */
 
-  /* —— 品牌印章(暖赭石点缀,唯一第二色,仅品牌记号) —— */
+  /* —— 品牌印章(暖赭石:全站唯一暖色,仅品牌记号) —— */
   --seal: #b5836a;
 
-  /* —— 层级 —— */
-  --shadow-card: 0 1px 2px rgba(28, 37, 52, 0.04), 0 4px 16px rgba(28, 37, 52, 0.06);
-  --shadow-pop: 0 4px 12px rgba(28, 37, 52, 0.08), 0 16px 44px rgba(28, 37, 52, 0.14);
+  /* —— 层级(阴影带水色,不用暖灰) —— */
+  --shadow-card: 0 1px 2px rgba(16, 45, 58, 0.05), 0 4px 16px rgba(16, 45, 58, 0.07);
+  --shadow-pop: 0 4px 12px rgba(16, 45, 58, 0.09), 0 16px 44px rgba(16, 45, 58, 0.16);
   --radius-ctl: 8px;
   --radius-card: 12px;
 
-  /* —— Element Plus 主题覆盖(淡雅·青黛) —— */
-  --el-color-primary: #4f8a86;
-  --el-color-primary-light-3: #84adaa;
-  --el-color-primary-light-5: #a7c4c0;
-  --el-color-primary-light-7: #c9dbda;
-  --el-color-primary-light-8: #dce8e7;
-  --el-color-primary-light-9: #edf3f3;
-  --el-color-primary-dark-2: #3f6e6b;
-  --el-color-success: #4d8a6b;
-  --el-color-warning: #b0873f;
-  --el-color-danger: #bf6f5e;
-  --el-color-error: #bf6f5e;
-  --el-color-info: #7a8b8f;
+  /* —— Element Plus 主题覆盖(海洋) —— */
+  --el-color-primary: #2f8f96;
+  --el-color-primary-light-3: #6fb2b8;
+  --el-color-primary-light-5: #97c7cc;
+  --el-color-primary-light-7: #bfdde1;
+  --el-color-primary-light-8: #d4e8eb;
+  --el-color-primary-light-9: #e5f2f4;
+  --el-color-primary-dark-2: #1f6e75;
+  --el-color-success: #2f8f6e;
+  --el-color-warning: #a8853f;
+  --el-color-danger: #c26a58;
+  --el-color-error: #c26a58;
+  --el-color-info: #6f8b96;
 
   --el-bg-color: #ffffff;
-  --el-bg-color-page: #f6f5f0;
+  --el-bg-color-page: #eef5f7;
   --el-bg-color-overlay: #ffffff;
-  --el-text-color-primary: #1c2534;
-  --el-text-color-regular: #46526a;
-  --el-text-color-secondary: #6e7a94;
-  --el-text-color-placeholder: #a6aec2;
-  --el-text-color-disabled: #c2c7d4;
-  --el-border-color: #dcd9cc;
-  --el-border-color-light: #e2e0d5;
-  --el-border-color-lighter: #e8e6dc;
-  --el-border-color-extra-light: #eeecE4;
-  --el-border-color-hover: #b9c5f2;
-  --el-border-color-dark: #cfccbd;
-  --el-border-color-darker: #b5b2a3;
-  --el-fill-color: #f1f0ea;
-  --el-fill-color-light: #f6f5f0;
-  --el-fill-color-lighter: #f9f8f4;
-  --el-fill-color-extra-light: #fcfbf8;
-  --el-fill-color-dark: #e9e8df;
-  --el-fill-color-darker: #e2e0d5;
-  --el-mask-color: rgba(28, 37, 52, 0.45);
-  --el-mask-color-extra-light: rgba(28, 37, 52, 0.18);
-  --el-box-shadow-light: 0 1px 3px rgba(28, 37, 52, 0.08), 0 6px 20px rgba(28, 37, 52, 0.08);
-  --el-box-shadow: 0 4px 12px rgba(28, 37, 52, 0.08), 0 16px 44px rgba(28, 37, 52, 0.14);
+  --el-text-color-primary: #1f3540;
+  --el-text-color-regular: #45606b;
+  --el-text-color-secondary: #6f8b96;
+  --el-text-color-placeholder: #9fb4bd;
+  --el-text-color-disabled: #bcccd3;
+  --el-border-color: #dbe8ec;
+  --el-border-color-light: #e2eef1;
+  --el-border-color-lighter: #e8f2f5;
+  --el-border-color-extra-light: #eff6f8;
+  --el-border-color-hover: #9ecbd2;
+  --el-border-color-dark: #c6dbe0;
+  --el-border-color-darker: #adc8ce;
+  --el-fill-color: #eef4f6;
+  --el-fill-color-light: #f3f8f9;
+  --el-fill-color-lighter: #f8fbfc;
+  --el-fill-color-extra-light: #fbfdfd;
+  --el-fill-color-dark: #e4eef1;
+  --el-fill-color-darker: #dcebee;
+  --el-mask-color: rgba(16, 45, 58, 0.45);
+  --el-mask-color-extra-light: rgba(16, 45, 58, 0.18);
+  --el-box-shadow-light: 0 1px 3px rgba(16, 45, 58, 0.08), 0 6px 20px rgba(16, 45, 58, 0.08);
+  --el-box-shadow: 0 4px 12px rgba(16, 45, 58, 0.09), 0 16px 44px rgba(16, 45, 58, 0.16);
   --el-border-radius-base: 8px;
   --el-font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'MiSans', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
 
   /* —— 页面布局 —— */
   --sidebar-width: 214px;
   --header-height: 58px;
+
+  /* —— 深海(仅首页沉浸式场景使用,不进内页) ——
+     首页是"水面之下"的独立场景,与内页的浅海白底刻意形成对比;
+     集中在此声明,避免 Home.vue 里散落硬编码色值。
+     分层思路:水面最亮 → 中层 → 深处趋近黑(但不用纯黑,纯黑会让纵深塌掉)。 */
+  --deep-surface-light: #7fe3e8;       /* 水面透下来的光 */
+  --deep-top: #14596a;                 /* 接近水面 */
+  --deep-mid: #0d3a4b;                 /* 中层 */
+  --deep-bottom: #06222c;              /* 深处 */
+  --deep-vignette: #020e13;            /* 四周暗角,压出景深 */
+  --deep-surface: rgba(255, 255, 255, 0.06);        /* 水泡/玻璃卡底 */
+  --deep-surface-strong: rgba(255, 255, 255, 0.11);
+  --deep-line: rgba(255, 255, 255, 0.14);           /* 水下发丝线 */
+  --deep-text: #eaf6f7;
+  --deep-text-2: #a9c9cf;
+  --deep-text-3: #87abb3;              /* 已按 WCAG AA 正文 4.5:1 校准(#7ba1a9 只有 4.45:1) */
+  --deep-glow: #5fd0d8;                /* 水下发光青(唯一强调色) */
+  --deep-ink: #062028;                 /* 亮色按钮上的文字(深墨,保证 AA 对比) */
+  --deep-scroll: #3d6f7c;              /* 深海页面的滚动条滑块 */
+  --deep-shadow: 0 18px 40px rgba(0, 0, 0, .34);
 }
+
+/* ============================================================
+   深海页面的"浏览器表面"
+   选区、滚动条、焦点环这些没被画过的地方也属于设计。滚动条挂在根元素上,
+   没法用后代选择器命中,所以首页挂载时给 <html> 打 theme-deep 标记。
+   这是最能说明"页面是被建出来的、不是拼出来的"的信号。
+   ============================================================ */
+html.theme-deep { scrollbar-color: var(--deep-scroll) #0a2a35; }
+html.theme-deep ::-webkit-scrollbar-thumb { background: var(--deep-scroll); border-color: #0a2a35; }
+html.theme-deep ::-webkit-scrollbar-thumb:hover { background: #4f8b99; }
+html.theme-deep ::selection { background: rgba(95, 208, 216, .32); color: var(--deep-text); }
+html.theme-deep :focus-visible { outline-color: var(--deep-glow); }
 
 * { box-sizing: border-box; }
 
@@ -111,8 +146,8 @@ html, body, #app {
 
 /* 滚动条 */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #cdcabd; border-radius: 10px; border: 2px solid var(--content-bg); }
-::-webkit-scrollbar-thumb:hover { background: #b5b2a3; }
+::-webkit-scrollbar-thumb { background: #bdd3d9; border-radius: 10px; border: 2px solid var(--content-bg); }
+::-webkit-scrollbar-thumb:hover { background: #9db9c1; }
 ::-webkit-scrollbar-track { background: transparent; }
 
 /* 数字等宽(表格/统计) */
@@ -302,12 +337,20 @@ h1, h2, h3 { font-weight: 700; letter-spacing: .01em; }
     transition-duration: .01ms !important;
   }
 
-  /* —— 刻意豁免:首页入场动画与全站点击反馈「常开」,不随系统"减少动态效果"关闭 ——
+  /* —— 刻意豁免:首页海底场景 + 点击反馈「常开」,不随系统"减少动态效果"关闭 ——
      豁免范围是刻意限定的:其余动画(Element Plus 过渡、其它页面动效)仍尊重系统设置。
      豁免必须写在同一媒体查询内并带 !important,否则压不过上面那条 `*` 规则;
      时长/延迟取自元素上的 --motion-* 自定义属性——内联的 animation-* 样式会被上面的
-     !important 盖掉,自定义属性则不受影响。 */
-  .sea-layer,
+     !important 盖掉,自定义属性则不受影响。
+
+     ⚠️ 无障碍取舍(明确记录):对真正需要"减少动态效果"的用户,首页的常驻氛围
+     (气泡/微粒/光柱的无限循环)与入场动画、点击反馈都不再自动关闭。这是需求方
+     明确要求的("常开"),理由是演示所用机器的系统设置不可控;若需恢复,删掉本段即可。 */
+  .sea-wash,
+  .sea-rays,
+  .sea-caustics,
+  .sea-snow::before,
+  .sea-snow::after,
   .sea-bubble,
   .intro-play .cell,
   .intro-play .path-steps li,

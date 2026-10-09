@@ -62,13 +62,13 @@ const drawer = ref(false); const reader = ref(false); const selected = ref(null)
 const docsLoading = ref(false)
 
 const iconFor = (subject) => ({ '计算机': Monitor, '计算机类': Monitor, '数学': Collection, '数学类': Collection, '语言': Document, '语言类': Document }[subject] || Collection)
-const colorFor = (i) => ['blue', 'purple', 'orange', 'green'][i % 4]
+const colorFor = (i) => ['blue', 'steel', 'orange', 'green'][i % 4]
 
 // 内置示例:无后端/演示模式时的兜底,展示公开资源栏目形态
 const doc = (title, summary, content) => ({ title, summary, content })
 const fallbackCourses = [
   { name:'数字图像处理', subject:'计算机', color:'blue', icon:Monitor, ownerName:'示例用户', docCount:2, description:'从图像变换到增强、分割与特征提取的基础课程。', docs:[doc('图像增强与直方图均衡化','PDF · 已解析','图像增强用于改善图像视觉效果，常见方法包括空间域增强与频率域增强。直方图均衡化通过灰度累积分布函数拉伸图像的动态范围，从而提升整体对比度。'), doc('数字图像处理基础','课件 · 已解析','本教材介绍数字图像的基本表示、采样与量化，以及常用的灰度变换方法。')] },
-  { name:'计算机图形学', subject:'计算机', color:'purple', icon:Collection, ownerName:'示例用户', docCount:1, description:'了解几何造型、图形绘制管线和真实感渲染。', docs:[doc('渲染管线与着色','Word · 已解析','图形渲染管线通常包括应用程序、几何处理与光栅化三个阶段。') ] },
+  { name:'计算机图形学', subject:'计算机', color:'steel', icon:Collection, ownerName:'示例用户', docCount:1, description:'了解几何造型、图形绘制管线和真实感渲染。', docs:[doc('渲染管线与着色','Word · 已解析','图形渲染管线通常包括应用程序、几何处理与光栅化三个阶段。') ] },
   { name:'高等数学', subject:'数学', color:'orange', icon:Collection, ownerName:'示例用户', docCount:2, description:'函数、极限、微积分与常微分方程的系统学习。', docs:[doc('函数与极限导读','PDF · 已解析','极限用于描述变量无限接近某个值时函数的变化趋势，是微积分的基础概念。'), doc('导数与微分','课件 · 已解析','导数表示函数在某一点的瞬时变化率，可用于研究函数的单调性与极值。')] },
   { name:'大学英语', subject:'语言', color:'green', icon:Document, ownerName:'示例用户', docCount:1, description:'词汇、阅读与写作技巧的公开学习资料。', docs:[doc('学术阅读策略','PDF · 已解析','学术阅读应先快速识别文章主题和结构，再围绕关键论点进行精读与笔记。')] }
 ]
@@ -223,7 +223,8 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
 .course-top { display: flex; justify-content: space-between; align-items: start; }
 .course-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9px; font-size: 19px; }
 .blue { background: var(--accent-wash); color: var(--accent-strong); }
-.purple { background: #f2effb; color: #6a4bc4; }
+/* 原名 purple(紫),海洋化后改用钢青,类名一并改掉免得名实不符 */
+.steel { background: #e6eff4; color: #33667a; }
 .orange { background: var(--gold-wash); color: var(--gold); }
 .green { background: var(--jade-wash); color: var(--jade); }
 .public-course h3 { margin: 18px 0 8px; color: var(--paper); font-size: 16.5px; }

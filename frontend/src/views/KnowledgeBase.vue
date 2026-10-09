@@ -447,8 +447,8 @@ onMounted(async () => {
 }
 
 .course-card:hover {
-  border-color: var(--amber);
-  box-shadow: 0 6px 18px rgba(28, 37, 52, 0.14);
+  border-color: var(--gold);
+  box-shadow: 0 6px 18px rgba(16, 45, 58, 0.14);
 }
 
 .course-name {
@@ -498,7 +498,7 @@ onMounted(async () => {
 
 .chunk-head {
   font-size: 13px;
-  color: var(--amber);
+  color: var(--gold);
   font-weight: 600;
 }
 

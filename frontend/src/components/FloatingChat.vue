@@ -170,7 +170,7 @@ onBeforeUnmount(() => { /* listeners cleaned in up() */ })
   color: #fff;
   font-weight: 600;
   font-size: 13px;
-  box-shadow: 0 6px 18px rgba(36, 64, 173, 0.35);
+  box-shadow: 0 6px 18px rgba(16, 45, 58, 0.35);
   cursor: grab;
   user-select: none;
   pointer-events: auto;
@@ -179,7 +179,7 @@ onBeforeUnmount(() => { /* listeners cleaned in up() */ })
 .fc-ball:hover {
   transform: translateY(-2px);
   background: var(--accent-strong);
-  box-shadow: 0 10px 24px rgba(36, 64, 173, 0.42);
+  box-shadow: 0 10px 24px rgba(16, 45, 58, 0.42);
 }
 .fc-ball:active {
   cursor: grabbing;

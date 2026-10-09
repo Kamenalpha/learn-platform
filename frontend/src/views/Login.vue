@@ -15,7 +15,7 @@
           <li><span class="point-dot"></span>计划、测验与画像，记录成长</li>
         </ul>
       </div>
-      <p class="brand-foot">纸页 · 靛青 — 像阅读一本自己的书</p>
+      <p class="brand-foot">海洋 · 像潜入一本自己的书</p>
     </aside>
 
     <!-- 右:表单 -->
@@ -137,22 +137,24 @@ const doRegister = async () => {
   background: var(--content-bg);
 }
 
-/* —— 左:品牌面板(墨色,整页唯一的沉浸色面) —— */
+/* —— 左:品牌面板(深海色面,与首页同一套水体 token,登录页成为同一世界的一角) —— */
 .brand-panel {
   position: relative;
   display: flex;
   flex-direction: column;
   padding: 40px 48px;
   background:
-    radial-gradient(ellipse 90% 60% at 110% 110%, rgba(47, 79, 208, 0.22) 0%, rgba(47, 79, 208, 0) 60%),
-    #141d30;
-  color: #eef1f7;
+    radial-gradient(ellipse 90% 60% at 110% 110%,
+      rgba(95, 208, 216, .20) 0%, rgba(95, 208, 216, 0) 60%),
+    linear-gradient(158deg,
+      var(--deep-top) 0%, var(--deep-mid) 54%, var(--deep-bottom) 100%);
+  color: var(--deep-text);
 }
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: #fff;
+  color: var(--deep-text);
   text-decoration: none;
   width: fit-content;
 }
@@ -176,11 +178,12 @@ const doRegister = async () => {
   font-size: clamp(30px, 2.8vw, 40px);
   line-height: 1.35;
   letter-spacing: .01em;
-  color: #fff;
+  text-wrap: balance;
+  color: var(--deep-text);
 }
 .brand-body > p {
   margin: 0;
-  color: #aeb9d2;
+  color: var(--deep-text-2);
   line-height: 1.9;
   font-size: 15px;
 }
@@ -195,7 +198,7 @@ const doRegister = async () => {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #ccd4e6;
+  color: var(--deep-text-2);
   font-size: 14px;
 }
 .point-dot {
@@ -203,12 +206,11 @@ const doRegister = async () => {
   width: 8px;
   height: 8px;
   border-radius: 2px;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(47, 79, 208, 0.25);
+  background: var(--deep-glow);
 }
 .brand-foot {
   margin: 0;
-  color: #5f6c8c;
+  color: var(--deep-text-3);
   font-size: 12.5px;
   letter-spacing: .08em;
 }
