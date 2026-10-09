@@ -31,7 +31,7 @@
 
       <section class="news-body">
         <div class="filter-row">
-          <el-button v-for="item in categoryList" :key="item" round
+          <el-button v-for="item in categoryList" :key="item" round :class="{ 'on-water': category !== item }"
             :type="category === item ? 'primary' : ''" @click="switchCategory(item)">{{ item }}</el-button>
         </div>
 
@@ -59,7 +59,7 @@
         </div>
 
         <div v-if="hasMore && !loading" class="more-row">
-          <el-button round @click="loadMore">加载更多</el-button>
+          <el-button round class="on-water" @click="loadMore">加载更多</el-button>
         </div>
       </section>
     </main>
@@ -232,11 +232,7 @@ main { flex: 1; }
 
 .news-body { max-width: 1200px; margin: auto; padding: 12px 28px 64px; }
 .filter-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 22px; }
-.filter-row :deep(.el-button:not(.el-button--primary)) {
-  color: var(--on-water-2);
-  background: var(--water-glass-2);
-  border-color: var(--water-line);
-}
+.filter-row :deep(.el-button.on-water) { color: var(--on-water-2); }
 
 .news-list { display: flex; flex-direction: column; gap: 12px; }
 /* 卡片走全站统一的工作面语汇(.water-deck,见 styles.css),本页只补布局与悬停。 */
@@ -274,7 +270,7 @@ main { flex: 1; }
 .detail-foot { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-3); }
 .detail-foot a { color: var(--accent-strong); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; width: fit-content; }
 .detail-foot a:hover { text-decoration: underline; }
-.more-row :deep(.el-button) { color: var(--on-water-2); background: var(--water-glass-2); border-color: var(--water-line); }
+.more-row :deep(.el-button.on-water) { color: var(--on-water-2); }
 
 /* 页脚同理:水上的玻璃带(取本层 token,不再写死白色——水层变深后写死的白会变成亮条) */
 .news-footer {

@@ -224,22 +224,30 @@ onBeforeUnmount(() => {
   isolation: isolate;
 }
 
-/* ① 深蓝渐变本体:顶部受光最亮,往下逐级加深(低饱和) */
+/* ① 深蓝渐变本体:亮到暗的落差要拉够 —— 低饱和不等于低对比。
+   顶部一大团柔光是全页唯一亮源,给内容一个"被打亮"的焦点(之前只在 -8% 处给了一小块,
+   整页因此是一片没有焦点的灰蓝)。 */
 .wb-gradient {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(120% 62% at 50% -8%, rgba(var(--water-beam), .30) 0%, rgba(var(--water-beam), .07) 42%, rgba(var(--water-beam), 0) 70%),
+    radial-gradient(112% 58% at 50% -12%,
+      rgba(var(--water-beam), .46) 0%, rgba(var(--water-beam), .16) 34%, rgba(var(--water-beam), 0) 66%),
     linear-gradient(180deg,
-      var(--water-600) 0%, var(--water-700) 22%, var(--water-800) 52%,
-      var(--water-900) 80%, var(--water-950) 100%);
+      #1c4a73 0%, #16395c 16%, #0f2c45 38%,
+      #0a1e30 64%, #050f1a 88%, #030a12 100%);
 }
 
 /* ② 丁达尔光束:斜向柔光带。用渐变叠柔边 + 轻微模糊,不用 filter:blur 全屏(代价高)。
-   色散:再叠一层错位 2px、偏冷的副本,读作"水里的光被折开了一点"。 */
+   形态要点(改过一版):
+     · **四条,不等宽不等强**(之前 6 条等距等宽 + blur(9px) → 读成"镜头上的污渍");
+     · 亮芯 ~1.5–3%,落边 ~5%:窄芯才有"柱"的感觉;
+     · blur 降到 6px:再糊就成光斑;
+     · 角度分两层(99° 与 105°),交叉出**扇形扩散**的观感,而不是一排平行条纹。
+   色散:再叠一层错位、偏冷的副本,读作"水里的光被折开了一点"。 */
 .wb-beams {
   position: absolute;
-  inset: -12% -10% auto -10%;
+  inset: -12% -6% auto -6%;
   height: 132%;
   will-change: transform;
 }
@@ -248,37 +256,30 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   background-repeat: no-repeat;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, .78) 34%, rgba(0, 0, 0, .42) 62%, rgba(0, 0, 0, .14) 84%, rgba(0, 0, 0, 0) 100%);
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, .78) 34%, rgba(0, 0, 0, .42) 62%, rgba(0, 0, 0, .14) 84%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, .8) 30%, rgba(0, 0, 0, .44) 58%, rgba(0, 0, 0, .15) 82%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, .8) 30%, rgba(0, 0, 0, .44) 58%, rgba(0, 0, 0, .15) 82%, rgba(0, 0, 0, 0) 100%);
 }
 .wb-beams-core {
-  /* 每束光的宽度控制在 ~2.5%(亮芯)→ 6%(落边):太宽就成了一片"大光晕",读不出"光束"。
-     窄芯 + 柔边才是丁达尔光束的形态;宽度和数量都刻意加密了一档。 */
+  /* 主光柱 + 三条副柱,位置刻意不均:12% / 33% / 61% / 84% */
   background-image: linear-gradient(99deg,
-    transparent 4%, rgba(var(--water-beam), .42) 7%, rgba(var(--water-beam), .13) 9%, transparent 12%,
-    transparent 17%, rgba(var(--water-beam), .3) 20%, rgba(var(--water-beam), .09) 22%, transparent 25%,
-    transparent 31%, rgba(var(--water-beam), .46) 34%, rgba(var(--water-beam), .14) 36.5%, transparent 40%,
-    transparent 46%, rgba(var(--water-beam), .26) 49%, rgba(var(--water-beam), .08) 51%, transparent 54%,
-    transparent 60%, rgba(var(--water-beam), .38) 63%, rgba(var(--water-beam), .11) 65.5%, transparent 69%,
-    transparent 75%, rgba(var(--water-beam), .22) 78%, rgba(var(--water-beam), .07) 80%, transparent 83%,
-    transparent 89%, rgba(var(--water-beam), .3) 92%, rgba(var(--water-beam), .09) 94%, transparent 97%);
-  filter: blur(9px);
+    transparent 12%, rgba(var(--water-beam), .2) 13.4%, rgba(var(--water-beam), .05) 15%, transparent 17%,
+    transparent 33%, rgba(var(--water-beam), .52) 35%, rgba(var(--water-beam), .2) 37%, transparent 40.5%,
+    transparent 61%, rgba(var(--water-beam), .34) 62.6%, rgba(var(--water-beam), .11) 65%, transparent 69%,
+    transparent 84%, rgba(var(--water-beam), .26) 85.4%, rgba(var(--water-beam), .07) 87%, transparent 90%);
+  filter: blur(6px);
   animation: beamSway 26s var(--ease-in-out-circ) infinite alternate;
 }
-/* 色散副本:与水束同形、错位 3px、偏冷,透明度极低
+/* 色散副本:同形、错位、偏冷、换一个角度(交叉出扇形),透明度极低
    (brief:"全局轻微水体色散",不能过度——它只该是一层极淡的边缘分光) */
 .wb-beams-disperse {
-  background-image: linear-gradient(99deg,
-    transparent 4%, rgba(150, 196, 236, .2) 7%, transparent 12%,
-    transparent 17%, rgba(176, 214, 246, .14) 20%, transparent 25%,
-    transparent 31%, rgba(150, 196, 236, .22) 34%, transparent 40%,
-    transparent 46%, rgba(176, 214, 246, .12) 49%, transparent 54%,
-    transparent 60%, rgba(150, 196, 236, .18) 63%, transparent 69%,
-    transparent 75%, rgba(176, 214, 246, .1) 78%, transparent 83%,
-    transparent 89%, rgba(150, 196, 236, .14) 92%, transparent 97%);
-  filter: blur(12px);
-  transform: translate3d(3px, -2px, 0) scale(1.01);
-  opacity: .8;
+  background-image: linear-gradient(105deg,
+    transparent 14%, rgba(150, 196, 236, .16) 16%, transparent 20%,
+    transparent 36%, rgba(176, 214, 246, .26) 38%, transparent 43%,
+    transparent 64%, rgba(150, 196, 236, .18) 66%, transparent 71%,
+    transparent 86%, rgba(176, 214, 246, .12) 88%, transparent 93%);
+  filter: blur(11px);
+  transform: translate3d(4px, -2px, 0) scale(1.015);
+  opacity: .85;
   animation: beamSway 26s var(--ease-in-out-circ) infinite alternate-reverse;
 }
 @keyframes beamSway {
@@ -309,11 +310,15 @@ onBeforeUnmount(() => {
   will-change: transform;
 }
 
-/* ⑤ 四周暗角:压出水体纵深(软漫反射,不是硬边) */
+/* ⑤ 四周暗角:压出水体纵深(软漫反射,不是硬边)。
+   两侧也要压 —— 只压上下的话,页面读起来像一块平整的板。 */
 .wb-vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(128% 92% at 50% 46%,
-    rgba(3, 10, 18, 0) 46%, rgba(3, 10, 18, .34) 82%, rgba(3, 10, 18, .55) 100%);
+  background:
+    radial-gradient(124% 86% at 50% 44%,
+      rgba(2, 8, 14, 0) 38%, rgba(2, 8, 14, .34) 74%, rgba(2, 8, 14, .6) 100%),
+    linear-gradient(90deg, rgba(2, 8, 14, .34) 0%, rgba(2, 8, 14, 0) 16%,
+      rgba(2, 8, 14, 0) 84%, rgba(2, 8, 14, .34) 100%);
 }
 </style>

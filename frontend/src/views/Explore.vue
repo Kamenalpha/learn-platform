@@ -12,7 +12,7 @@
       </section>
       <section class="library">
         <div class="library-head"><div><h2>公开教材库</h2><p>已收录 {{ visibleCourses.length }} 门公开课程,均由学习者上传并自主公开</p></div><el-button text type="primary" @click="login">上传自己的资料需登录 <el-icon><Right /></el-icon></el-button></div>
-        <div class="filter-row"><el-button v-for="item in filters" :key="item" :type="filter === item ? 'primary' : ''" round @click="filter = item">{{ item }}</el-button></div>
+        <div class="filter-row"><el-button v-for="item in filters" :key="item" :class="{ 'on-water': filter !== item }" :type="filter === item ? 'primary' : ''" round @click="filter = item">{{ item }}</el-button></div>
         <div class="course-grid">
           <article v-for="course in visibleCourses" :key="course.name" class="public-course water-deck">
             <div class="course-top"><span class="course-icon" :class="course.color"><el-icon><component :is="course.icon" /></el-icon></span><el-tag effect="plain" round>{{ course.subject }}</el-tag></div>
@@ -169,11 +169,7 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
 .library-head p { color: var(--on-water-3); margin: 8px 0 0; font-size: 13.5px; }
 
 .filter-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0; }
-.filter-row :deep(.el-button:not(.el-button--primary)) {
-  color: var(--on-water-2);
-  background: var(--water-glass-2);
-  border-color: var(--water-line);
-}
+.filter-row :deep(.el-button.on-water) { color: var(--on-water-2); }
 
 .course-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 /* 载体走全站统一的工作面语汇(.water-deck,定义在 styles.css):

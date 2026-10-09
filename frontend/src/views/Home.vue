@@ -22,7 +22,7 @@
           </div>
           <div class="hero-actions">
             <el-button type="primary" size="large" @click="goExplore">开始探索<el-icon><Right /></el-icon></el-button>
-            <el-button size="large" class="ghost-btn" @click="goLogin">已有账号，去登录</el-button>
+            <el-button size="large" class="ghost-btn on-water" @click="goLogin">已有账号，去登录</el-button>
           </div>
         </div>
 
@@ -437,16 +437,9 @@ const goExplore = () => router.push('/explore')
   padding: 6px 13px;
 }
 .hero-badges .el-icon { color: var(--deep-glow); }
-.ghost-btn {
-  color: var(--deep-text);
-  background: var(--deep-surface);
-  border-color: var(--deep-line);
-}
-.ghost-btn:hover {
-  color: var(--deep-glow);
-  border-color: rgba(95, 208, 216, .55);
-  background: var(--deep-surface-strong);
-}
+/* 材质交给全局的 .on-water(深色玻璃):本页只声明文字色,
+   否则本地规则会与全局规则同权重、谁生效取决于打包顺序。 */
+.ghost-btn { color: var(--on-water); }
 
 /* —— 签名:真实回答卡片(水下玻璃) ——
    全页唯一"决定性动作"就在这里:玻璃不止 backdrop-blur,还要有自上而下的内光渐变
