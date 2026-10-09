@@ -101,6 +101,13 @@ export const api = {
   masterMistake: (id) => request.post(`/exam/mistakes/${id}/master`),
   generateVariants: (id) => request.post(`/exam/mistakes/${id}/variants`, {}, { timeout: 300000 }),
 
+  // 复习中心(错题的间隔重复复习;与"内容审核"无关)
+  reviewDue: () => request.get('/review/due'),
+  reviewReveal: (mistakeId) => request.get(`/review/${mistakeId}/reveal`),
+  // correct 走查询参数:true 想起来 / false 没想起来
+  reviewFeedback: (mistakeId, correct) =>
+    request.post(`/review/${mistakeId}/feedback`, null, { params: { correct } }),
+
   // 项目辅导
   listProjects: () => request.get('/projects'),
   projectDetail: (id) => request.get(`/projects/${id}`),

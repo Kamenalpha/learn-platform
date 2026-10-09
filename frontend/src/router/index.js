@@ -16,6 +16,7 @@ const routes = [
       { path: 'community', name: 'Community', component: () => import('../views/Community.vue'), meta: { title: '社区' } },
       { path: 'analytics', name: 'Analytics', component: () => import('../views/Analytics.vue'), meta: { title: '学习画像' } },
       { path: 'exam', name: 'Exam', component: () => import('../views/Exam.vue'), meta: { title: '出题模拟' } },
+      { path: 'review', name: 'ReviewCenter', component: () => import('../views/ReviewCenter.vue'), meta: { title: '复习中心' } },
       { path: 'project', name: 'Project', component: () => import('../views/Project.vue'), meta: { title: '项目辅导' } },
       { path: 'chat', name: 'Chat', component: () => import('../views/Chat.vue'), meta: { title: '智能问答' } },
       { path: 'graph', name: 'Graph', component: () => import('../views/KnowledgeGraph.vue'), meta: { title: '知识图谱' } },
