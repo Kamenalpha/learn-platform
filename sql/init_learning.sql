@@ -370,17 +370,37 @@ CREATE TABLE IF NOT EXISTS exam_answer (
   KEY idx_exam_id (exam_id)
 ) ENGINE = InnoDB COMMENT = '逐题作答表';
 
--- 26. 错题本表
+-- 26. 错题本表(兼复习队列:间隔重复调度状态落在此表)
 CREATE TABLE IF NOT EXISTS mistake (
-  mistake_id      BIGINT   NOT NULL AUTO_INCREMENT COMMENT '错题ID',
-  user_id         BIGINT   NOT NULL COMMENT '用户ID',
-  question_id     BIGINT   NOT NULL COMMENT '题目ID',
-  wrong_count     INT      NOT NULL DEFAULT 1 COMMENT '答错次数',
-  last_wrong_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '最近答错时间',
-  mastered        TINYINT  NOT NULL DEFAULT 0 COMMENT '是否已掌握:0否 1是',
+  mistake_id       BIGINT   NOT NULL AUTO_INCREMENT COMMENT '错题ID',
+  user_id          BIGINT   NOT NULL COMMENT '用户ID',
+  question_id      BIGINT   NOT NULL COMMENT '题目ID',
+  wrong_count      INT      NOT NULL DEFAULT 1 COMMENT '答错次数',
+  last_wrong_time  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '最近答错时间',
+  mastered         TINYINT  NOT NULL DEFAULT 0 COMMENT '是否已掌握:0否 1是(由调度器裁决,亦可手动标记)',
+  review_stage     INT      NOT NULL DEFAULT 0 COMMENT '间隔重复:当前档位(间隔表下标)',
+  streak           INT      NOT NULL DEFAULT 0 COMMENT '间隔重复:连续答对次数(>=2 跳档)',
+  next_review_time DATETIME NULL DEFAULT NULL COMMENT '下次复习到期时间(空=未排期)',
+  last_review_time DATETIME NULL DEFAULT NULL COMMENT '最近一次复习时间',
   PRIMARY KEY (mistake_id),
-  UNIQUE KEY uk_user_question (user_id, question_id)
+  UNIQUE KEY uk_user_question (user_id, question_id),
+  KEY idx_user_review (user_id, next_review_time)
 ) ENGINE = InnoDB COMMENT = '错题本表';
+
+-- 26.1 复习作答日志表(复习自评与考试判分的统一作答历史)
+-- 用途:① 掌握度评分(近期加权正确率)的唯一历史来源;② 复习完成率/二次答对率统计(论文对照实验);
+--      ③ 审计"为什么判这道题已掌握"。每次复习自评与每次交卷判分各写一行。
+CREATE TABLE IF NOT EXISTS review_log (
+  review_log_id BIGINT   NOT NULL AUTO_INCREMENT COMMENT '日志ID',
+  mistake_id    BIGINT   NOT NULL COMMENT '错题ID',
+  user_id       BIGINT   NOT NULL COMMENT '用户ID',
+  source        TINYINT  NOT NULL COMMENT '来源:0 复习自评 1 考试判分',
+  correct       TINYINT  NOT NULL COMMENT '本次是否答对:0否 1是',
+  create_time   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录时间',
+  PRIMARY KEY (review_log_id),
+  KEY idx_mistake_time (mistake_id, create_time),
+  KEY idx_user_time (user_id, create_time)
+) ENGINE = InnoDB COMMENT = '复习作答日志表';
 
 -- 27. AI 学情观察表(AI 批改评语沉淀,画像页"AI 诊断"数据源;问答误解来源二期预留)
 CREATE TABLE IF NOT EXISTS ai_diagnosis (
