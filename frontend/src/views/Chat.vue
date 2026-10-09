@@ -229,6 +229,22 @@ onMounted(() => {
   height: calc(100vh - 104px);
 }
 
+/* 窄屏:会话面板是固定 230px,不改成纵向堆叠的话消息区只剩几十像素
+   (320px 实测 .chat-main 被压到 12px、问候语宽度为 0、折成 17 行)。 */
+@media (max-width: 900px) {
+  .chat-wrap {
+    flex-direction: column;
+    height: auto;
+    min-height: calc(100vh - 104px);
+    gap: 10px;
+  }
+  .session-panel {
+    width: 100%;
+    max-height: 30vh;
+  }
+  .chat-main { min-height: 62vh; }
+}
+
 .session-panel {
   width: 230px;
   background: var(--surface-2);
@@ -266,6 +282,9 @@ onMounted(() => {
 
 .chat-main {
   flex: 1;
+  /* flex 项默认 min-width:auto,不加 0 时内容会参与最小宽度计算,
+     窄屏下与固定宽度的会话面板抢占空间,消息区会被压到几十像素 */
+  min-width: 0;
   display: flex;
   flex-direction: column;
   background: var(--surface-2);

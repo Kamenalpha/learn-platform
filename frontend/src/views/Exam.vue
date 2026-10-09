@@ -448,4 +448,22 @@ onBeforeUnmount(stopTimer)
 .ri-analysis {
   color: var(--mist);
 }
+
+/* 窄屏:行内表单里的下拉/数字框带内联固定宽度(180px 等),一行放不下时会溢出卡片边框
+   (320px 实测表单比卡片宽 25px)。改为纵向排列 + 控件占满宽度;
+   内联 style 只能用 !important 压过。 */
+@media (max-width: 560px) {
+  .gen-form :deep(.el-form-item) {
+    display: block;
+    margin-right: 0;
+  }
+  .gen-form :deep(.el-form-item__content) {
+    width: 100%;
+  }
+  .gen-form :deep(.el-select),
+  .gen-form :deep(.el-input-number),
+  .gen-form :deep(.el-input) {
+    width: 100% !important;
+  }
+}
 </style>

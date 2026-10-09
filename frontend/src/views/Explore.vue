@@ -196,18 +196,18 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
   margin: auto;
   padding: 20px 28px 40px;
 }
-.library-head { display: flex; justify-content: space-between; align-items: flex-end; }
+.library-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .library-head h2 { margin: 0; font-size: 24px; }
 .library-head p { color: var(--ink-3); margin: 8px 0 0; font-size: 13.5px; }
 
-.filter-row { display: flex; gap: 10px; margin: 26px 0; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0; }
 .filter-row :deep(.el-button:not(.el-button--primary)) {
   color: var(--ink-2);
   background: var(--surface);
   border-color: var(--line-strong);
 }
 
-.course-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.course-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .public-course {
   display: flex;
   flex-direction: column;
@@ -256,14 +256,19 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
 
 .guest-notice {
   display: flex;
+  flex-wrap: wrap;              /* 窄屏允许折行,不再把文字列硬挤成一条 */
   align-items: center;
   justify-content: space-between;
   gap: 25px;
-  padding: 44px max(28px, calc((100vw - 1144px) / 2));
+  /* 原先用 padding: 44px max(28px, calc((100vw - 1144px) / 2)) 做居中。
+     100vw 在窄视口/部分嵌入环境下不可靠(实测 320px 视口下仍按 1360 计算,
+     两侧内边距各 108px),只剩 78px 给内容,标题被压到 24px 一字一行。
+     用 % 代替 vw:百分比按包含块解析,任何宽度都正确。 */
+  padding: 44px max(28px, calc((100% - 1144px) / 2));
   background: var(--surface);
   border-top: 1px solid var(--line);
 }
-.guest-notice > div { position: relative; padding-left: 54px; }
+.guest-notice > div { position: relative; padding-left: 54px; flex: 1 1 320px; min-width: 0; }
 .guest-notice .el-icon { position: absolute; left: 0; top: 3px; color: var(--accent-strong); font-size: 30px; }
 .guest-notice h2 { margin: 0; color: var(--paper); font-size: 21px; }
 .guest-notice p { margin: 9px 0 0; color: var(--ink-2); line-height: 1.75; }
@@ -276,7 +281,7 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
 .reading-source { color: var(--ink-3); font-size: 12.5px; margin: 0 0 10px; }
 .reading-content { white-space: pre-wrap; line-height: 1.9; color: var(--paper); }
 
-@media (max-width: 900px) { .course-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 900px) { .course-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
   .explore-header { padding: 0 16px; }
   .header-nav { display: none; }
@@ -284,8 +289,9 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
   .explore-hero h1 { font-size: 30px; }
   .library { padding: 8px 20px 30px; }
   .copyright-note { padding: 0 20px 28px; }
-  .course-grid { grid-template-columns: 1fr; }
+  .course-grid { grid-template-columns: minmax(0, 1fr); }
   .guest-notice { display: block; padding: 36px 20px; }
+  .guest-notice > div { padding-left: 44px; }
   .guest-notice .el-button { margin-top: 20px; }
   .library-head { align-items: start; gap: 15px; }
   .library-head .el-button { display: none; }

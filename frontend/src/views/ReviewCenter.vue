@@ -122,10 +122,18 @@ onMounted(load)
 <style scoped>
 .rc-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 14px;
+}
+
+/* 窄屏下右侧的"今日到期"标签会和说明文字抢空间,把说明挤到一百来像素、折成九行。
+   flex: 1 1 260px 让文字块优先占宽,min-width: 0 才允许它正常参与收缩。 */
+.rc-header > div {
+  flex: 1 1 260px;
+  min-width: 0;
 }
 
 .rc-title {

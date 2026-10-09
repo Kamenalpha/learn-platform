@@ -45,6 +45,27 @@
             </el-sub-menu>
           </el-menu>
         </nav>
+
+        <!-- 窄屏导航:横向菜单在窄屏会被压成一条横向滚动条(320px 实测容器只剩 81px、
+             内容 702px),改为单个下拉承载同样的目的地 -->
+        <el-dropdown class="nav-compact" trigger="click" @command="go">
+          <el-button text class="nav-compact-btn">
+            <el-icon><Fold /></el-icon>
+            <span>导航</span>
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item
+                v-for="item in flatNav"
+                :key="item.path"
+                :command="item.path"
+                :divided="item.divided"
+              >
+                <el-icon><component :is="item.icon" /></el-icon>{{ item.label }}
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </div>
       <div class="header-right">
         <el-dropdown @command="onCommand">
@@ -73,11 +94,59 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import {
+  Collection, Share, ChatDotRound, Calendar, EditPen, Timer, Briefcase,
+  Reading, ChatLineRound, DataLine, Clock, DataAnalysis, Stamp, Cpu, Search, User
+} from '@element-plus/icons-vue'
 import { useUserStore } from '../store/user'
 import FloatingChat from '../components/FloatingChat.vue'
 
 const userStore = useUserStore()
 const router = useRouter()
+
+// 窄屏下拉导航的数据源:与上方横向菜单保持一致的目的地。
+// 写成数据而不是再抄一遍菜单模板,避免两处日后不同步。
+const flatNav = computed(() => {
+  const groups = [
+    [
+      { path: '/kb', label: '我的知识库', icon: Collection },
+      { path: '/graph', label: '知识图谱', icon: Share },
+      { path: '/assistant', label: 'AI 助手', icon: ChatDotRound }
+    ],
+    [
+      { path: '/plan', label: '学习计划', icon: Calendar },
+      { path: '/exam', label: '出题模拟', icon: EditPen },
+      { path: '/review', label: '复习中心', icon: Timer },
+      { path: '/project', label: '项目辅导', icon: Briefcase }
+    ],
+    [
+      { path: '/news', label: '知识资讯', icon: Reading },
+      { path: '/community', label: '社区', icon: ChatLineRound }
+    ],
+    [
+      { path: '/analytics', label: '学习画像', icon: DataLine },
+      { path: '/history', label: '学习历史', icon: Clock }
+    ]
+  ]
+  if (userStore.isAdmin) {
+    groups.push([
+      { path: '/admin/stats', label: '数据看板', icon: DataAnalysis },
+      { path: '/admin/review', label: '内容审核', icon: Stamp },
+      { path: '/admin/kb', label: '知识库管理', icon: Cpu },
+      { path: '/admin/kb-debug', label: '检索测试', icon: Search },
+      { path: '/admin/users', label: '用户管理', icon: User }
+    ])
+  }
+  const out = []
+  groups.forEach((group, gi) => {
+    group.forEach((item, ii) => {
+      out.push({ ...item, divided: gi > 0 && ii === 0 })
+    })
+  })
+  return out
+})
+
+const go = (path) => router.push(path)
 
 // 问答归属社区,进入 /chat 时高亮「社区」
 const menuActive = computed(() =>
@@ -155,6 +224,8 @@ const onCommand = (command) => {
 .top-nav {
   display: flex;
   align-items: center;
+  /* 兜底:仅在 ≥1161px 才显示横向菜单,该宽度下内容(约 1150px)能放下。
+     万一仍差几像素,允许横向滚动一点点,而不是把菜单压扁。 */
   overflow-x: auto;
   overflow-y: hidden;
 }
@@ -219,6 +290,17 @@ const onCommand = (command) => {
 .main {
   padding: 20px;
   background: var(--content-bg);
+}
+
+/* 窄屏导航切换:横向菜单约需 1150px(品牌 + 分隔 + 用户区 + 菜单本身),
+   不足该宽度时改用下拉,避免被压成一条横向滚动条。 */
+.nav-compact { display: none; }
+.nav-compact-btn { color: var(--ink-2); font-size: 14px; }
+.nav-compact-btn .el-icon { margin-right: 4px; }
+
+@media (max-width: 1160px) {
+  .top-nav { display: none; }
+  .nav-compact { display: block; }
 }
 
 @media (max-width: 900px) {
