@@ -8,8 +8,6 @@
          深海 abyss   — 无光深渊:焦散余晖 + 斜向残光 + 微粒与气泡          -->
   <div class="sea-scene" :class="'is-' + tone" aria-hidden="true">
     <div class="sea-depth"></div>
-    <!-- 海面:浪面(从水下仰视水面看到的那几条波纹) -->
-    <div v-if="tone === 'surface'" class="sea-crest"></div>
     <!-- 海底:自上而下的光柱(海面的光穿过水柱打在海床上) -->
     <div v-if="tone === 'seabed'" class="sea-shafts"></div>
     <div class="sea-caustics"></div>
@@ -94,7 +92,6 @@ const bubbles = computed(() =>
   inset: 0;
 }
 
-.sea-crest,
 .sea-shafts,
 .sea-caustics,
 .sea-rays,
@@ -132,80 +129,6 @@ const bubbles = computed(() =>
 @keyframes causticsDrift {
   from { transform: translate3d(-1.4%, -1%, 0) scale(1.02) rotate(-.5deg); }
   to   { transform: translate3d(1.4%, 1.2%, 0) scale(1.07) rotate(.5deg); }
-}
-
-/* ③ 浪面:仰视水面看到的那几条波纹带。
-   形状:每一条波都是一枚**又宽又扁的透镜**(椭圆的两轴差一个数量级)。
-   第一版用"半径接近元素高度的大圆弧",结果几条糊在一起读成云雾块,而不是波纹——
-   波纹的本质是一条**长而浅的曲线**,不是一块光斑。
-   明暗:必须同时有波脊(比水亮的白)与波谷(比水暗的青)。只画白高光、且水色本身也偏白时
-   起伏是看不见的——这是这一层第一版"完全不像海"的直接原因。
-   两个伪元素分成远近两层:近层波长大、慢;远层波长小、快,给出水面的纵深。 */
-.sea-crest {
-  --motion-dur: 38s;
-  position: absolute;
-  /* 从页头下沿起算:第一版从视口顶(inset 0)起算,而页头是 64px 高且压在上面,
-     于是最亮的那几条浪脊整条藏在页头背后,只露出半截——看起来"几乎没有浪"。
-     这个偏移要跟着 PublicHeader 的高度走(改页头高度时同步改这里)。 */
-  inset: 62px 0 auto 0;
-  height: 46%;
-  overflow: hidden;
-  /* 越过这一段就淡出,免得波纹在页面中段被硬切一刀 */
-  mask-image: linear-gradient(180deg, #000 0%, #000 52%, transparent 100%);
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 52%, transparent 100%);
-}
-.sea-crest::before,
-.sea-crest::after {
-  content: '';
-  position: absolute;
-  left: -12%;
-  right: -12%;
-  background-repeat: repeat-x;
-  animation: crestDrift var(--motion-dur) cubic-bezier(.45, .05, .55, .95) infinite alternate;
-}
-/* 近处:波长 760px。第①②两层是**水线**——一条细而亮的波脊(短半径小=线细)
-   紧接一道柔和的亮面(浪的体),两者贴合才有"一条水面横在头顶"的实感;
-   ③④⑤是其余起伏。
-   形状仍是"又宽又扁的透镜":短半径 15–30px、长半径约半个 tile——
-   半径接近元素高度的大圆弧会糊成云雾块,波纹是一条长而浅的曲线。
-   注意:水色改成深水之后,波谷**不能再画成"更暗的青"**(暗压暗同样看不见),
-   浪的体量改由"比水亮的柔光"承担。 */
-.sea-crest::before {
-  top: 0;
-  height: 210px;
-  background-image:
-    /* 浪脊上的泡沫:白点必须落在水线那一带上(y≈20–52),"浪上有白沫"是比任何渐变
-       都更容易一眼认出是水的记号。两层不同 tile 宽度,免得点距整齐得像网格。 */
-    radial-gradient(circle 2.4px at 26px 40px, rgba(255, 255, 255, .95) 0 60%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(circle 1.8px at 96px 24px, rgba(255, 255, 255, .85) 0 60%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(ellipse 72% 15px at 50% 20px, rgba(255, 255, 255, .98), rgba(255, 255, 255, 0) 70%),
-    radial-gradient(ellipse 66% 20px at 44% 54px, rgba(190, 238, 246, .26), rgba(190, 238, 246, 0) 74%),
-    radial-gradient(ellipse 34% 22px at 14% 96px, rgba(255, 255, 255, .72), rgba(255, 255, 255, 0) 74%),
-    radial-gradient(ellipse 40% 26px at 70% 112px, rgba(255, 255, 255, .66), rgba(255, 255, 255, 0) 76%),
-    radial-gradient(ellipse 30% 20px at 92% 84px, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 74%),
-    radial-gradient(ellipse 38% 22px at 28% 148px, rgba(190, 238, 246, .16), rgba(190, 238, 246, 0) 78%),
-    radial-gradient(ellipse 44% 24px at 82% 152px, rgba(190, 238, 246, .14), rgba(190, 238, 246, 0) 78%);
-  background-size: 148px 100%, 148px 100%, 760px 100%, 760px 100%, 760px 100%, 760px 100%,
-                   760px 100%, 760px 100%, 760px 100%;
-}
-/* 远处:波长 440px、更细更密,漂得慢一点(视差) */
-.sea-crest::after {
-  top: 96px;
-  height: 170px;
-  background-image:
-    radial-gradient(ellipse 40% 12px at 18% 28px, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 78%),
-    radial-gradient(ellipse 34% 11px at 56% 52px, rgba(255, 255, 255, .54), rgba(255, 255, 255, 0) 78%),
-    radial-gradient(ellipse 42% 12px at 84% 16px, rgba(255, 255, 255, .58), rgba(255, 255, 255, 0) 78%),
-    radial-gradient(ellipse 38% 12px at 30% 88px, rgba(190, 238, 246, .14), rgba(190, 238, 246, 0) 78%),
-    radial-gradient(ellipse 32% 11px at 68% 74px, rgba(190, 238, 246, .12), rgba(190, 238, 246, 0) 78%);
-  background-size: 440px 100%;
-  opacity: .85;
-  animation-duration: calc(var(--motion-dur) * .72);
-  animation-direction: alternate-reverse;
-}
-@keyframes crestDrift {
-  from { transform: translate3d(-3%, 0, 0); }
-  to   { transform: translate3d(3%, 0, 0); }
 }
 
 /* ④ 光柱(海底):海面的阳光穿过水柱打下来。近垂直(93°)而不是斜的——
@@ -346,11 +269,19 @@ const bubbles = computed(() =>
 }
 
 /* ============================================================
-   海面(公开资源 / 知识资讯 / 登录页)
-   浅水礁湖:抬头就是水面,日光从上方射入,越靠上越亮、越往下越有颜色。
-   ⚠️ 这一层第一版做错了:水色近乎纯白,而浪面/光柱/泡沫全画成白色——**白压白等于没画**,
-   页面看起来仍是一张白纸(被反馈"完全不像海")。修法是把顺序倒过来:**先让水有色,
-   光才有对比**。下面每一样"亮"的东西(泡沫/光柱/焦散)都只有在有色的水上才读得出来。
+   海面(公开资源 / 知识资讯 / 登录页)= 透光带:水面之下、阳光还能透下来的那一层。
+   它首先是**海底世界的一部分**(深水、亮色文字、被照亮的浅色工作面),不是"浅色底 + 白卡片"。
+   与另两层的差别在"光从哪来、脚下有没有地":这里日光从头顶打下来;海底有海床;深海无光。
+
+   ⚠️ 这一层的前科都记在这里,别再往这些方向改:
+     ① 曾把水色定成近乎纯白、而光柱/泡沫全画成白色 —— **白压白等于没画**(被反馈"像白纸");
+        顺序必须是**先让水有色,光才有对比**。
+     ② 曾只有渐变与柔光 —— **一眼可辨靠的是物体(光柱/气泡/光网),不是渐变**;先有色,再有物。
+     ③ ★ **曾经试图"画出浪花"**,连改两版都不成立:先是一枚枚大圆弧糊成云雾块,
+        后是"等距白点 + 两道横向亮痕"。被明确否掉:「这块丑,你这做的根本不像浪花,不如不要」。
+        结论:**浪花不能用 CSS 重复渐变硬画**——它的形态(不规则起伏 + 破碎泡沫)靠 background
+        的规则重复表达不出来,画出来只会像噪点或光斑。要么上真实素材,要么不画:
+        这一层现在只用**光的来向与强度**表达"离水面很近",不再假装有浪。
    ============================================================ */
 .is-surface .sea-depth {
   background:
