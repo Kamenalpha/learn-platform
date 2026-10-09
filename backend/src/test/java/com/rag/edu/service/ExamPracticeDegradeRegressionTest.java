@@ -1,11 +1,9 @@
 package com.rag.edu.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rag.edu.dto.QuestionDtos.GradeItem;
 import com.rag.edu.dto.QuestionDtos.GradeReq;
 import com.rag.edu.entity.AiDiagnosis;
 import com.rag.edu.entity.ExamRecord;
-import com.rag.edu.entity.Mistake;
 import com.rag.edu.entity.Paper;
 import com.rag.edu.entity.PaperQuestion;
 import com.rag.edu.entity.Question;
@@ -22,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
@@ -36,7 +34,6 @@ class ExamPracticeDegradeRegressionTest {
 
     private static final String FAIL_COMMENT = "AI评分失败,待人工复核";
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
     private final QuestionMapper questionMapper = mock(QuestionMapper.class);
     private final PaperMapper paperMapper = mock(PaperMapper.class);
     private final PaperQuestionMapper paperQuestionMapper = mock(PaperQuestionMapper.class);
@@ -46,11 +43,13 @@ class ExamPracticeDegradeRegressionTest {
     private final KnowledgePointMapper knowledgePointMapper = mock(KnowledgePointMapper.class);
     private final AiDiagnosisMapper aiDiagnosisMapper = mock(AiDiagnosisMapper.class);
     private final ChatModel chatModel = mock(ChatModel.class);
-    private final ExamPracticeService service = new ExamPracticeService(chatModel, objectMapper,
+    /** 判分回流已收口到复习调度,错题本的写入不再由本服务直接完成,故断言改为验证委派。 */
+    private final ReviewService reviewService = mock(ReviewService.class);
+    private final ExamPracticeService service = new ExamPracticeService(chatModel,
             mock(ExamSourceMapper.class), questionMapper, paperMapper, paperQuestionMapper,
             examRecordMapper, examAnswerMapper, mistakeMapper,
             knowledgePointMapper, aiDiagnosisMapper, mock(StudyLogService.class),
-            mock(CourseAccessService.class), mock(QuotaService.class));
+            mock(CourseAccessService.class), mock(QuotaService.class), reviewService);
 
     @Test
     void allSubjectiveQuestionsAiFailureYieldsZeroScoreAndAllPendingReview() {
@@ -82,8 +81,8 @@ class ExamPracticeDegradeRegressionTest {
         // 前端 aiFailedCount = 过滤 aiFailed 的数量 → 3,顶部黄色提示会显示
         long aiFailedCount = items.stream().filter(i -> Boolean.TRUE.equals(i.get("aiFailed"))).count();
         assertEquals(3, aiFailedCount);
-        // 「失败≠答错」:整卷失败也不产生任何错题 / AI 诊断
-        verify(mistakeMapper, never()).insert(any(Mistake.class));
+        // 「失败≠答错」:整卷失败也不产生任何错题 / AI 诊断,更不回流复习调度
+        verify(reviewService, never()).onGraded(any(), any(), anyBoolean(), any());
         verify(aiDiagnosisMapper, never()).insert(any(AiDiagnosis.class));
     }
 
@@ -107,7 +106,7 @@ class ExamPracticeDegradeRegressionTest {
         assertEquals(3.0, (double) item.get("score"), 1e-9);
         assertEquals(Boolean.FALSE, item.get("aiFailed"));
         assertEquals(Boolean.FALSE, item.get("correct"));
-        verify(mistakeMapper, times(1)).insert(any(Mistake.class));
+        verify(reviewService).onGraded(eq(1L), eq(401L), eq(false), any());
     }
 
     private static ChatResponse chatResponse(String content) {
