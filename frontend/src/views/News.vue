@@ -210,21 +210,25 @@ main { flex: 1; }
   margin: 0 auto 8px;
   padding: 0 28px;
 }
+/* 版权提示:保留暖金记号(语义是"注意"),但底色改为深水玻璃——深水页面上
+   贴一个奶白盒子会像外来物。 */
 .copyright-banner > p {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   margin: 0;
   padding: 13px 16px;
-  border: 1px solid var(--gold-wash-2, var(--line-strong));
-  background: var(--gold-wash, var(--surface));
+  border: 1px solid rgba(224, 189, 110, .36);
+  background: var(--water-glass);
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
   border-radius: 10px;
-  color: var(--ink-2);
+  color: var(--on-water-2);
   font-size: 13px;
   line-height: 1.75;
 }
-.copyright-banner strong { color: var(--gold, var(--accent-strong)); }
-.copyright-banner .el-icon { margin-top: 3px; color: var(--gold, var(--accent-strong)); }
+.copyright-banner strong { color: #e0bd6e; }
+.copyright-banner .el-icon { margin-top: 3px; color: #e0bd6e; }
 
 .news-body { max-width: 1200px; margin: auto; padding: 12px 28px 64px; }
 .filter-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 22px; }
@@ -272,14 +276,14 @@ main { flex: 1; }
 .detail-foot a:hover { text-decoration: underline; }
 .more-row :deep(.el-button) { color: var(--on-water-2); background: var(--water-glass-2); border-color: var(--water-line); }
 
-/* 页脚同理:半透明水玻光带,而不是一条纯色带把水体切断 */
+/* 页脚同理:水上的玻璃带(取本层 token,不再写死白色——水层变深后写死的白会变成亮条) */
 .news-footer {
   text-align: center;
   padding: 24px;
   color: var(--on-water-3);
   font-size: 12.5px;
-  border-top: 1px solid rgba(255, 255, 255, .62);
-  background: linear-gradient(180deg, rgba(255, 255, 255, .72), rgba(255, 255, 255, .55));
+  border-top: 1px solid var(--water-line);
+  background: linear-gradient(180deg, var(--water-glass-2), var(--water-glass));
   backdrop-filter: blur(12px) saturate(120%);
   -webkit-backdrop-filter: blur(12px) saturate(120%);
   line-height: 1.7;

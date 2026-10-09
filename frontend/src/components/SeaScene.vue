@@ -164,9 +164,12 @@ const bubbles = computed(() =>
   animation: crestDrift var(--motion-dur) cubic-bezier(.45, .05, .55, .95) infinite alternate;
 }
 /* 近处:波长 760px。第①②两层是**水线**——一条细而亮的波脊(短半径小=线细)
-   紧接一道暗面,两者贴合才有"一条水面横在头顶"的实感;③④⑤是其余起伏。
+   紧接一道柔和的亮面(浪的体),两者贴合才有"一条水面横在头顶"的实感;
+   ③④⑤是其余起伏。
    形状仍是"又宽又扁的透镜":短半径 15–30px、长半径约半个 tile——
-   半径接近元素高度的大圆弧会糊成云雾块,波纹是一条长而浅的曲线。 */
+   半径接近元素高度的大圆弧会糊成云雾块,波纹是一条长而浅的曲线。
+   注意:水色改成深水之后,波谷**不能再画成"更暗的青"**(暗压暗同样看不见),
+   浪的体量改由"比水亮的柔光"承担。 */
 .sea-crest::before {
   top: 0;
   height: 210px;
@@ -175,13 +178,13 @@ const bubbles = computed(() =>
        都更容易一眼认出是水的记号。两层不同 tile 宽度,免得点距整齐得像网格。 */
     radial-gradient(circle 2.4px at 26px 40px, rgba(255, 255, 255, .95) 0 60%, rgba(255, 255, 255, 0) 100%),
     radial-gradient(circle 1.8px at 96px 24px, rgba(255, 255, 255, .85) 0 60%, rgba(255, 255, 255, 0) 100%),
-    radial-gradient(ellipse 72% 15px at 50% 20px, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0) 70%),
-    radial-gradient(ellipse 66% 18px at 44% 52px, rgba(24, 96, 120, .3), rgba(24, 96, 120, 0) 74%),
-    radial-gradient(ellipse 34% 22px at 14% 96px, rgba(255, 255, 255, .92), rgba(255, 255, 255, 0) 74%),
-    radial-gradient(ellipse 40% 26px at 70% 112px, rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 76%),
-    radial-gradient(ellipse 30% 20px at 92% 84px, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 74%),
-    radial-gradient(ellipse 38% 20px at 28% 148px, rgba(24, 96, 120, .24), rgba(24, 96, 120, 0) 78%),
-    radial-gradient(ellipse 44% 22px at 82% 152px, rgba(24, 96, 120, .22), rgba(24, 96, 120, 0) 78%);
+    radial-gradient(ellipse 72% 15px at 50% 20px, rgba(255, 255, 255, .98), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(ellipse 66% 20px at 44% 54px, rgba(190, 238, 246, .26), rgba(190, 238, 246, 0) 74%),
+    radial-gradient(ellipse 34% 22px at 14% 96px, rgba(255, 255, 255, .72), rgba(255, 255, 255, 0) 74%),
+    radial-gradient(ellipse 40% 26px at 70% 112px, rgba(255, 255, 255, .66), rgba(255, 255, 255, 0) 76%),
+    radial-gradient(ellipse 30% 20px at 92% 84px, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 74%),
+    radial-gradient(ellipse 38% 22px at 28% 148px, rgba(190, 238, 246, .16), rgba(190, 238, 246, 0) 78%),
+    radial-gradient(ellipse 44% 24px at 82% 152px, rgba(190, 238, 246, .14), rgba(190, 238, 246, 0) 78%);
   background-size: 148px 100%, 148px 100%, 760px 100%, 760px 100%, 760px 100%, 760px 100%,
                    760px 100%, 760px 100%, 760px 100%;
 }
@@ -190,13 +193,13 @@ const bubbles = computed(() =>
   top: 96px;
   height: 170px;
   background-image:
-    radial-gradient(ellipse 40% 12px at 18% 28px, rgba(255, 255, 255, .82), rgba(255, 255, 255, 0) 78%),
-    radial-gradient(ellipse 34% 11px at 56% 52px, rgba(255, 255, 255, .76), rgba(255, 255, 255, 0) 78%),
-    radial-gradient(ellipse 42% 12px at 84% 16px, rgba(255, 255, 255, .8), rgba(255, 255, 255, 0) 78%),
-    radial-gradient(ellipse 38% 11px at 30% 88px, rgba(24, 96, 120, .2), rgba(24, 96, 120, 0) 78%),
-    radial-gradient(ellipse 32% 10px at 68% 74px, rgba(24, 96, 120, .18), rgba(24, 96, 120, 0) 78%);
+    radial-gradient(ellipse 40% 12px at 18% 28px, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 78%),
+    radial-gradient(ellipse 34% 11px at 56% 52px, rgba(255, 255, 255, .54), rgba(255, 255, 255, 0) 78%),
+    radial-gradient(ellipse 42% 12px at 84% 16px, rgba(255, 255, 255, .58), rgba(255, 255, 255, 0) 78%),
+    radial-gradient(ellipse 38% 12px at 30% 88px, rgba(190, 238, 246, .14), rgba(190, 238, 246, 0) 78%),
+    radial-gradient(ellipse 32% 11px at 68% 74px, rgba(190, 238, 246, .12), rgba(190, 238, 246, 0) 78%);
   background-size: 440px 100%;
-  opacity: .9;
+  opacity: .85;
   animation-duration: calc(var(--motion-dur) * .72);
   animation-direction: alternate-reverse;
 }
@@ -351,49 +354,48 @@ const bubbles = computed(() =>
    ============================================================ */
 .is-surface .sea-depth {
   background:
-    /* 日光:水面正上方一大团亮。海面的光来自"上面"(太阳在头顶),不是来自四周 */
-    radial-gradient(86% 44% at 50% -6%,
-      rgba(255, 255, 255, 1) 0%, rgba(236, 250, 252, .88) 28%, rgba(236, 250, 252, 0) 66%),
+    /* 日光:水面正上方一大团亮(海面的光来自"上面",不是来自四周)。
+       刻意只占顶部 ~12%:再往下必须迅速转深,否则水上的亮色文字过不了 AA。 */
+    radial-gradient(74% 34% at 50% -6%,
+      rgba(255, 255, 255, .95) 0%, rgba(170, 236, 244, .55) 30%, rgba(170, 236, 244, 0) 70%),
     /* 四周压深:让整页读作"一柱水",而不是一块平色铺满画布 */
-    radial-gradient(132% 94% at 50% 52%,
-      rgba(18, 84, 104, 0) 54%, rgba(18, 84, 104, .17) 100%),
-    /* 水体:浅层礁湖的青色,一路加深。
-       注意最深处只到 #92cddb——再深,水上的次级文字就压不过 AA 了。
-       色标刻意排得很密:只放 3 个色标时(0/26%/60%),色阶变化率在色标处突变,
-       整条渐变会出现两条肉眼可见的横向"台阶",读起来像 UI 面板而不是水。 */
+    radial-gradient(132% 94% at 50% 54%,
+      rgba(3, 20, 28, 0) 44%, rgba(3, 20, 28, .52) 100%),
+    /* 水体:透光带的青,顶部一条亮、随后迅速转深(深水才会让亮色文字立得住) */
     linear-gradient(180deg,
-      #ecf9fb 0%, #ddf2f6 14%, #c6e6ec 34%, #b2dde6 56%, #a2d5e0 78%, #93cddb 100%);
+      #4aa3b6 0%, #2b8298 5%, #175d72 11%, #114b5e 22%,
+      #0e4052 40%, #0c3847 62%, #0b3342 100%);
 }
 /* 焦散(水面的光网):这一层在海面不是点缀而是主体——它是"水下感"的主要来源。
    铺满全页(只在最底部淡出),因此侧边留白、卡片缝隙,甚至半透明卡片的后面都能看到
    光网在动;只压在顶部一条的话,页面中段仍然是一张平色纸。 */
 .is-surface .sea-caustics {
-  opacity: .65;
+  opacity: .62;
   /* 同上:密集色标 + 小步长。海面想要的形状是"上下强、中间弱而不消失",
      这条曲线在 26% 处有峰——峰本身就是拐点,所以峰也要摊平(峰前后各留两档缓升缓降)。 */
   mask-image: linear-gradient(180deg,
-    rgba(0, 0, 0, .62) 0%, rgba(0, 0, 0, .78) 14%, rgba(0, 0, 0, .82) 26%,
-    rgba(0, 0, 0, .78) 40%, rgba(0, 0, 0, .68) 54%, rgba(0, 0, 0, .55) 68%,
-    rgba(0, 0, 0, .38) 80%, rgba(0, 0, 0, .2) 90%, rgba(0, 0, 0, 0) 100%);
+    rgba(0, 0, 0, .58) 0%, rgba(0, 0, 0, .74) 14%, rgba(0, 0, 0, .78) 26%,
+    rgba(0, 0, 0, .74) 40%, rgba(0, 0, 0, .64) 54%, rgba(0, 0, 0, .52) 68%,
+    rgba(0, 0, 0, .36) 80%, rgba(0, 0, 0, .18) 90%, rgba(0, 0, 0, 0) 100%);
   -webkit-mask-image: linear-gradient(180deg,
-    rgba(0, 0, 0, .62) 0%, rgba(0, 0, 0, .78) 14%, rgba(0, 0, 0, .82) 26%,
-    rgba(0, 0, 0, .78) 40%, rgba(0, 0, 0, .68) 54%, rgba(0, 0, 0, .55) 68%,
-    rgba(0, 0, 0, .38) 80%, rgba(0, 0, 0, .2) 90%, rgba(0, 0, 0, 0) 100%);
+    rgba(0, 0, 0, .58) 0%, rgba(0, 0, 0, .74) 14%, rgba(0, 0, 0, .78) 26%,
+    rgba(0, 0, 0, .74) 40%, rgba(0, 0, 0, .64) 54%, rgba(0, 0, 0, .52) 68%,
+    rgba(0, 0, 0, .36) 80%, rgba(0, 0, 0, .18) 90%, rgba(0, 0, 0, 0) 100%);
 }
 /* 日光光柱:海面的光柱比海底粗、比深海亮(浅水衰减少)。
    加遮罩让它在页面中段散掉,免得整页被白光洗平、把文字压没。 */
 .is-surface .sea-rays {
   background: linear-gradient(99deg,
-    transparent 8%, rgba(255, 255, 255, .55) 13%, rgba(255, 255, 255, .14) 18%, transparent 24%,
-    transparent 33%, rgba(255, 255, 255, .42) 39%, rgba(255, 255, 255, .1) 45%, transparent 51%,
-    transparent 58%, rgba(255, 255, 255, .5) 64%, rgba(255, 255, 255, .12) 69%, transparent 75%,
-    transparent 82%, rgba(255, 255, 255, .34) 87%, transparent 93%);
+    transparent 8%, rgba(255, 255, 255, .5) 13%, rgba(255, 255, 255, .13) 18%, transparent 24%,
+    transparent 33%, rgba(255, 255, 255, .38) 39%, rgba(255, 255, 255, .1) 45%, transparent 51%,
+    transparent 58%, rgba(255, 255, 255, .46) 64%, rgba(255, 255, 255, .12) 69%, transparent 75%,
+    transparent 82%, rgba(255, 255, 255, .3) 87%, transparent 93%);
   mask-image: linear-gradient(180deg,
-    rgba(0, 0, 0, .9) 0%, rgba(0, 0, 0, .7) 34%, rgba(0, 0, 0, .38) 58%,
-    rgba(0, 0, 0, .14) 76%, rgba(0, 0, 0, 0) 92%);
+    rgba(0, 0, 0, .9) 0%, rgba(0, 0, 0, .68) 34%, rgba(0, 0, 0, .34) 58%,
+    rgba(0, 0, 0, .12) 76%, rgba(0, 0, 0, 0) 92%);
   -webkit-mask-image: linear-gradient(180deg,
-    rgba(0, 0, 0, .9) 0%, rgba(0, 0, 0, .7) 34%, rgba(0, 0, 0, .38) 58%,
-    rgba(0, 0, 0, .14) 76%, rgba(0, 0, 0, 0) 92%);
+    rgba(0, 0, 0, .9) 0%, rgba(0, 0, 0, .68) 34%, rgba(0, 0, 0, .34) 58%,
+    rgba(0, 0, 0, .12) 76%, rgba(0, 0, 0, 0) 92%);
 }
 /* 微粒在浅层读作"悬浮泡沫",所以聚在上半部、偏白偏亮 */
 .is-surface .sea-snow {
@@ -402,21 +404,21 @@ const bubbles = computed(() =>
 }
 .is-surface .sea-snow::before {
   box-shadow:
-    9vw 16vh 0 0 rgba(255, 255, 255, 1), 31vw 54vh 0 0 rgba(255, 255, 255, .9),
-    44vw 24vh 0 0 rgba(255, 255, 255, .95), 58vw 68vh 0 0 rgba(255, 255, 255, .85),
-    70vw 38vh 0 0 rgba(255, 255, 255, .92), 88vw 60vh 0 0 rgba(255, 255, 255, .82),
-    16vw 76vh 0 0 rgba(255, 255, 255, .8), 52vw 8vh 0 0 rgba(255, 255, 255, .88);
+    9vw 16vh 0 0 rgba(255, 255, 255, .8), 31vw 54vh 0 0 rgba(255, 255, 255, .62),
+    44vw 24vh 0 0 rgba(255, 255, 255, .72), 58vw 68vh 0 0 rgba(255, 255, 255, .55),
+    70vw 38vh 0 0 rgba(255, 255, 255, .68), 88vw 60vh 0 0 rgba(255, 255, 255, .5),
+    16vw 76vh 0 0 rgba(255, 255, 255, .48), 52vw 8vh 0 0 rgba(255, 255, 255, .7);
 }
 .is-surface .sea-snow::after {
   box-shadow:
-    17vw 42vh 0 0 rgba(255, 255, 255, .85), 39vw 12vh 0 0 rgba(255, 255, 255, .78),
-    61vw 50vh 0 0 rgba(255, 255, 255, .82), 82vw 26vh 0 0 rgba(255, 255, 255, .7),
-    25vw 88vh 0 0 rgba(255, 255, 255, .72), 74vw 74vh 0 0 rgba(255, 255, 255, .66);
+    17vw 42vh 0 0 rgba(220, 244, 248, .55), 39vw 12vh 0 0 rgba(220, 244, 248, .5),
+    61vw 50vh 0 0 rgba(220, 244, 248, .52), 82vw 26vh 0 0 rgba(220, 244, 248, .46),
+    25vw 88vh 0 0 rgba(220, 244, 248, .44), 74vw 74vh 0 0 rgba(220, 244, 248, .4);
 }
 .is-surface .sea-bubble {
   background: radial-gradient(circle at 34% 30%,
-    rgba(255, 255, 255, 1), rgba(196, 231, 236, .4) 68%, rgba(196, 231, 236, .2));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .85);
+    rgba(255, 255, 255, .95), rgba(190, 240, 246, .3) 68%, rgba(190, 240, 246, .34));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7);
 }
 
 /* ============================================================

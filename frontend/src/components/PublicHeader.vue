@@ -6,35 +6,17 @@
         <span class="brand-name">学习平台</span>
       </router-link>
 
+      <!-- 五个导航项必须**始终看得见**。中途曾为绕开"窄屏断行"把它们折叠成「导航」下拉,
+           被明确否掉:「谁让你把顶部的菜单融合成导航的」——把菜单藏进下拉比断行更糟,
+           因为导航是页面的门面,认得出比排得整齐重要。所以这里的做法是**压缩而不是隐藏**:
+           收紧间距与字号、逐步让开路(先品牌名、再"登录"文本钮),让五项在任何常见宽度下都立得住。 -->
       <nav class="pub-nav">
-        <!-- 全站同一套导航:首页 / 平台模块 / 学习路径 / 知识资讯 / 公开资源。
-             那两个锚点做成「回首页并定位到该章节」的真实目的地,而不是只在首页出现——
-             否则首页四项、其它页两项,一眼就看出是两套页头。
-             这里保持一致的是**结构与导航项**;页头的材质随所处水层变(见 style 里的说明)。 -->
         <router-link to="/" :class="{ active: active === '/' }">首页</router-link>
         <router-link :to="{ path: '/', hash: '#features' }">平台模块</router-link>
         <router-link :to="{ path: '/', hash: '#path' }">学习路径</router-link>
         <router-link to="/news" :class="{ active: active === '/news' }">知识资讯</router-link>
         <router-link to="/explore" :class="{ active: active === '/explore' }">公开资源</router-link>
       </nav>
-
-      <!-- 窄屏承载同样的目的地:五个导航项在 ~1000px 以下会被挤成两行(实测每项断成
-           两字一行),比折叠更难看得多。与 MainLayout 的窄屏导航同一种做法。 -->
-      <el-dropdown class="pub-nav-compact" trigger="click" @command="go">
-        <el-button text class="pub-nav-compact-btn">
-          <el-icon><Fold /></el-icon>
-          <span>导航</span>
-        </el-button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item command="/">首页</el-dropdown-item>
-            <el-dropdown-item :command="{ path: '/', hash: '#features' }">平台模块</el-dropdown-item>
-            <el-dropdown-item :command="{ path: '/', hash: '#path' }">学习路径</el-dropdown-item>
-            <el-dropdown-item command="/news">知识资讯</el-dropdown-item>
-            <el-dropdown-item command="/explore">公开资源</el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
 
       <div class="pub-actions">
         <template v-if="userStore.isLoggedIn">
@@ -51,7 +33,6 @@
 
 <script setup>
 import { useRouter } from 'vue-router'
-import { Fold } from '@element-plus/icons-vue'
 import { useUserStore } from '../store/user'
 
 /**
@@ -130,13 +111,19 @@ const go = (target) => router.push(target)
 }
 .brand-name { font-weight: 700; font-size: 17px; color: var(--on-water); }
 
-.pub-nav { display: flex; align-items: center; gap: 30px; }
+.pub-nav {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  /* 允许收缩到内容宽,但**不许换行**(见下);收缩的优先级排在品牌名与文本按钮之后 */
+  min-width: 0;
+}
 .pub-nav a {
   font-size: 14px;
   color: var(--on-water-2);
   text-decoration: none;
-  /* 不加 nowrap 时,导航项会被 flex 压窄后逐字断行——实测约 980px 宽度下
-     每项断成"首/页""平台模/块"两行(比折叠成下拉难看得多) */
+  /* 不加 nowrap 时,导航项会被 flex 压窄后逐字断行——实测约 660px 宽度下
+     每项断成"首/页""平台模/块"两行。压缩间距/字号是对的,断行是错的。 */
   white-space: nowrap;
   transition: color var(--dur) var(--ease-out-quart);
 }
@@ -147,21 +134,33 @@ const go = (target) => router.push(target)
 .pub-login { color: var(--on-water-2); }
 .pub-login:hover { color: var(--on-water-accent); background: var(--water-glass-2); }
 
-.pub-nav-compact { display: none; }
-.pub-nav-compact-btn { color: var(--on-water-2); font-size: 14px; }
-.pub-nav-compact-btn .el-icon { margin-right: 4px; }
-
-/* 横向导航约需 1000px(品牌 + 五项 + 动作),不足时折叠为下拉而不是压窄换行 */
-@media (max-width: 1040px) {
-  .pub-nav { display: none; }
-  .pub-nav-compact { display: block; }
+/* —— 逐步让路,而不是藏起导航 ——
+   宽度不够时按这个顺序放弃:品牌名 → "登录"文本钮(注册入口仍留着,登录页有页签互切)
+   → 头部内边距。导航五项到 560px 仍在,再窄(真手机)才不得不让步。 */
+@media (max-width: 1100px) {
+  .pub-header-inner { gap: 14px; }
+  .pub-nav { gap: 20px; }
+  .pub-nav a { font-size: 13.5px; }
 }
-
-@media (max-width: 900px) {
-  .pub-header-inner { padding: 0 18px; }
+@media (max-width: 980px) {
   .brand-name { display: none; }
+  .pub-nav { gap: 16px; }
 }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .pub-login { display: none; }
+  .pub-nav { gap: 13px; }
+  .pub-nav a { font-size: 13px; }
+}
+@media (max-width: 560px) {
+  .pub-header-inner { padding: 0 14px; }
+  .pub-nav { gap: 10px; }
+  .pub-nav a { font-size: 12.5px; }
+}
+@media (max-width: 420px) {
+  /* 400px 上下:五项 + 注册钮已到极限,把"平台模块/学习路径"两个锚点收进首页,
+     但**首页/知识资讯/公开资源三项仍留在页头**——导航还是导航,不是下拉。 */
+  .pub-nav a:nth-child(2),
+  .pub-nav a:nth-child(3) { display: none; }
+  .pub-nav { gap: 12px; }
 }
 </style>

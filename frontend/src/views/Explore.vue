@@ -204,24 +204,30 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
   margin: 0 auto;
   padding: 0 28px 34px;
 }
+/* 版权提示:语义上是"警告/注意",所以保留暖金记号;但**底色不再用奶白**——
+   深水页面上贴一个奶白盒子会像外来物。改为"深水玻璃 + 金边 + 亮金字",
+   语义不变,且与整页同属一片水。 */
 .copyright-note .note-box {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   margin: 0;
   padding: 13px 16px;
-  border: 1px solid var(--gold-wash-2, var(--line-strong));
-  background: var(--gold-wash, var(--surface));
+  border: 1px solid rgba(224, 189, 110, .36);
+  background: var(--water-glass);
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
   border-radius: 10px;
-  color: var(--ink-2);
+  color: var(--on-water-2);
   font-size: 13px;
   line-height: 1.75;
 }
-.copyright-note strong { color: var(--gold, var(--accent-strong)); }
-.copyright-note .el-icon { margin-top: 3px; color: var(--gold, var(--accent-strong)); }
+.copyright-note strong { color: #e0bd6e; }
+.copyright-note .el-icon { margin-top: 3px; color: #e0bd6e; }
 
 /* 收尾的行动区不再是一整条纯色带(纯色带会把连续的水体横切一刀),
-   改为"水面上的玻璃带":半透明白 + 上边缘的高光线,水仍从下面透上来。 */
+   改为"水上的玻璃带":半透明 + 上边缘的高光线,水仍从下面透上来。
+   用 --water-glass* 而不是写死的白:水层变深之后,写死的白会变成一条刺眼的亮带。 */
 .guest-notice {
   display: flex;
   flex-wrap: wrap;              /* 窄屏允许折行,不再把文字列硬挤成一条 */
@@ -233,16 +239,16 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
      两侧内边距各 108px),只剩 78px 给内容,标题被压到 24px 一字一行。
      用 % 代替 vw:百分比按包含块解析,任何宽度都正确。 */
   padding: 44px max(28px, calc((100% - 1144px) / 2));
-  background: linear-gradient(180deg, rgba(255, 255, 255, .88), rgba(255, 255, 255, .72));
+  background: linear-gradient(180deg, var(--water-glass-2), var(--water-glass));
   backdrop-filter: blur(14px) saturate(120%);
   -webkit-backdrop-filter: blur(14px) saturate(120%);
-  border-top: 1px solid rgba(255, 255, 255, .68);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9);
+  border-top: 1px solid var(--water-line);
+  box-shadow: inset 0 1px 0 var(--water-hi);
 }
 .guest-notice > div { position: relative; padding-left: 54px; flex: 1 1 320px; min-width: 0; }
-.guest-notice .el-icon { position: absolute; left: 0; top: 3px; color: var(--accent-strong); font-size: 30px; }
-.guest-notice h2 { margin: 0; color: var(--paper); font-size: 21px; }
-.guest-notice p { margin: 9px 0 0; color: var(--ink-2); line-height: 1.75; }
+.guest-notice .el-icon { position: absolute; left: 0; top: 3px; color: var(--on-water-accent); font-size: 30px; }
+.guest-notice h2 { margin: 0; color: var(--on-water); font-size: 21px; }
+.guest-notice p { margin: 9px 0 0; color: var(--on-water-2); line-height: 1.75; }
 
 .drawer-intro { color: var(--ink-2); line-height: 1.7; margin-top: 0; }
 .drawer-loading { display: flex; justify-content: center; padding: 30px 0; color: var(--ink-3); }
