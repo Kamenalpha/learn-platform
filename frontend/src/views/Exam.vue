@@ -392,7 +392,7 @@ onBeforeUnmount(stopTimer)
 .result-score {
   font-size: 20px;
   font-weight: 700;
-  color: var(--amber);
+  color: var(--gold);
   margin-bottom: 12px;
 }
 

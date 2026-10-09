@@ -120,7 +120,7 @@ onMounted(load)
 .stat-value {
   font-size: 22px;
   font-weight: 700;
-  color: var(--amber);
+  color: var(--gold);
 }
 
 .stat-label {

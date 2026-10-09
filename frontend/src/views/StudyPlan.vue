@@ -173,7 +173,7 @@ onMounted(load)
 }
 
 .plan-card:hover {
-  border-color: var(--amber);
+  border-color: var(--gold);
   box-shadow: 0 2px 12px rgba(28, 37, 52, .07);
 }
 

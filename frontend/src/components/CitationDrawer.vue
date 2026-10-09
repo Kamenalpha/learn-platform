@@ -89,7 +89,7 @@ const openOriginal = (s) => {
 }
 
 .cite-item.active {
-  border-color: var(--amber);
+  border-color: var(--gold);
   background: var(--accent-wash);
 }
 
@@ -100,7 +100,7 @@ const openOriginal = (s) => {
 }
 
 .cite-no {
-  color: var(--amber);
+  color: var(--gold);
   font-weight: 600;
   font-size: 13px;
   flex-shrink: 0;

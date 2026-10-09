@@ -222,7 +222,7 @@ onMounted(load)
 }
 
 .author {
-  color: var(--amber);
+  color: var(--gold);
   font-weight: 600;
 }
 

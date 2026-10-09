@@ -236,7 +236,7 @@ onMounted(async () => {
 }
 
 .asst-item.active {
-  border-color: var(--amber);
+  border-color: var(--gold);
   background: var(--accent-wash);
 }
 
