@@ -25,6 +25,7 @@
               <template #title>学习工具</template>
               <el-menu-item index="/plan"><el-icon><Calendar /></el-icon>学习计划</el-menu-item>
               <el-menu-item index="/exam"><el-icon><EditPen /></el-icon>出题模拟</el-menu-item>
+              <el-menu-item index="/review"><el-icon><Timer /></el-icon>复习中心</el-menu-item>
               <el-menu-item index="/project"><el-icon><Briefcase /></el-icon>项目辅导</el-menu-item>
             </el-sub-menu>
             <el-menu-item index="/news"><el-icon><Reading /></el-icon>知识资讯</el-menu-item>

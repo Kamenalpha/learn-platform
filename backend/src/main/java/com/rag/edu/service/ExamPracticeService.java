@@ -1,10 +1,9 @@
 package com.rag.edu.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rag.edu.common.BizException;
 import com.rag.edu.common.ErrorText;
+import com.rag.edu.common.OptionsCodec;
 import com.rag.edu.dto.QuestionDtos.AiGradeResult;
 import com.rag.edu.dto.QuestionDtos.GeneratedQuestion;
 import com.rag.edu.dto.QuestionDtos.GenerateReq;
@@ -13,6 +12,7 @@ import com.rag.edu.dto.QuestionDtos.GradeItem;
 import com.rag.edu.dto.QuestionDtos.QuestionVO;
 import com.rag.edu.entity.*;
 import com.rag.edu.mapper.*;
+import com.rag.edu.service.review.ReviewScheduler;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
@@ -45,7 +45,6 @@ public class ExamPracticeService {
     private static final String AI_FAIL_COMMENT = AI_FAIL_PREFIX + ",待人工复核";
 
     private final ChatClient chatClient;
-    private final ObjectMapper objectMapper;
     private final ExamSourceMapper sourceMapper;
     private final QuestionMapper questionMapper;
     private final PaperMapper paperMapper;
@@ -58,16 +57,16 @@ public class ExamPracticeService {
     private final StudyLogService studyLogService;
     private final CourseAccessService courseAccessService;
     private final QuotaService quotaService;
+    private final ReviewService reviewService;
 
-    public ExamPracticeService(ChatModel chatModel, ObjectMapper objectMapper, ExamSourceMapper sourceMapper,
+    public ExamPracticeService(ChatModel chatModel, ExamSourceMapper sourceMapper,
                                QuestionMapper questionMapper, PaperMapper paperMapper,
                                PaperQuestionMapper paperQuestionMapper, ExamRecordMapper examRecordMapper,
                                ExamAnswerMapper examAnswerMapper, MistakeMapper mistakeMapper,
                                KnowledgePointMapper knowledgePointMapper, AiDiagnosisMapper aiDiagnosisMapper,
                                StudyLogService studyLogService, CourseAccessService courseAccessService,
-                               QuotaService quotaService) {
+                               QuotaService quotaService, ReviewService reviewService) {
         this.chatClient = ChatClient.builder(chatModel).build();
-        this.objectMapper = objectMapper;
         this.sourceMapper = sourceMapper;
         this.questionMapper = questionMapper;
         this.paperMapper = paperMapper;
@@ -80,6 +79,7 @@ public class ExamPracticeService {
         this.studyLogService = studyLogService;
         this.courseAccessService = courseAccessService;
         this.quotaService = quotaService;
+        this.reviewService = reviewService;
     }
 
     @Transactional
@@ -277,9 +277,9 @@ public class ExamPracticeService {
                 ea.setIsCorrect(correct ? 1 : 0);
                 if (correct) {
                     got += score;
-                } else {
-                    upsertMistake(userId, q.getQuestionId());
                 }
+                // 判分回流统一收口:答错入队、答对推进或毕业,统一由复习调度裁决
+                reviewService.onGraded(userId, q.getQuestionId(), correct, endedAt);
                 // 逐题作答报告:透出题号/题干/选项/作答/参考答案/解析,供结果页渲染(判分逻辑不变)
                 itemResults.add(map(
                         "order", order,
@@ -303,11 +303,11 @@ public class ExamPracticeService {
                 ea.setAiScore(sub);
                 ea.setAiComment(String.valueOf(grade.get("comment")));
                 got += score * sub / 100.0;
-                // AI 评分失败(aiGrade 降级:score=0、comment 见 AI_FAIL_COMMENT)不得当作"答错"写入错题本;
-                // 判据与 recordAiDiagnosis 完全一致。真实低分(如交白卷、AI 正常判低分)仍照常入库。
+                // AI 评分失败(aiGrade 降级:score=0、comment 见 AI_FAIL_COMMENT)是"无结论",不是答错:
+                // 既不写入错题本,也不推进或重置复习调度状态。真实低分(交白卷、AI 正常判低分)仍照常回流。
                 boolean aiFailed = ea.getAiComment() != null && ea.getAiComment().startsWith(AI_FAIL_PREFIX);
-                if (sub < 60 && !aiFailed) {
-                    upsertMistake(userId, q.getQuestionId());
+                if (!aiFailed) {
+                    reviewService.onGraded(userId, q.getQuestionId(), sub >= 60, endedAt);
                 }
                 // 主观题额外透出 AI 评语与 AI 得分(来自 ea,降级语义不变:失败仍为 AI_FAIL_COMMENT/0)
                 itemResults.add(map(
@@ -402,24 +402,6 @@ public class ExamPracticeService {
         }
     }
 
-    private void upsertMistake(Long userId, Long questionId) {
-        Mistake m = mistakeMapper.selectOne(new LambdaQueryWrapper<Mistake>()
-                .eq(Mistake::getUserId, userId).eq(Mistake::getQuestionId, questionId).last("LIMIT 1"));
-        if (m != null) {
-            m.setWrongCount((m.getWrongCount() == null ? 0 : m.getWrongCount()) + 1);
-            m.setLastWrongTime(LocalDateTime.now());
-            mistakeMapper.updateById(m);
-        } else {
-            m = new Mistake();
-            m.setUserId(userId);
-            m.setQuestionId(questionId);
-            m.setWrongCount(1);
-            m.setLastWrongTime(LocalDateTime.now());
-            m.setMastered(0);
-            mistakeMapper.insert(m);
-        }
-    }
-
     public List<Map<String, Object>> listExams(Long userId) {
         List<ExamRecord> list = examRecordMapper.selectList(new LambdaQueryWrapper<ExamRecord>()
                 .eq(ExamRecord::getUserId, userId).orderByDesc(ExamRecord::getCreateTime));
@@ -441,6 +423,7 @@ public class ExamPracticeService {
     }
 
     public List<Map<String, Object>> mistakes(Long userId) {
+        LocalDateTime now = LocalDateTime.now();
         List<Mistake> list = mistakeMapper.selectList(new LambdaQueryWrapper<Mistake>()
                 .eq(Mistake::getUserId, userId).eq(Mistake::getMastered, 0).orderByDesc(Mistake::getLastWrongTime));
         List<Map<String, Object>> result = new ArrayList<>();
@@ -448,16 +431,20 @@ public class ExamPracticeService {
             Question q = questionMapper.selectById(m.getQuestionId());
             result.add(map("mistakeId", m.getMistakeId(), "questionId", m.getQuestionId(),
                     "stem", q == null ? "" : q.getStem(), "answer", q == null ? "" : q.getAnswer(),
-                    "analysis", q == null ? "" : q.getAnalysis(), "wrongCount", m.getWrongCount()));
+                    "analysis", q == null ? "" : q.getAnalysis(), "wrongCount", m.getWrongCount(),
+                    // 复习调度状态(派生值):due 待复习 / retrying 巩固中 / scheduled 已排期
+                    "status", ReviewScheduler.status(Objects.equals(m.getMastered(), 1),
+                            m.getStreak() == null ? 0 : m.getStreak(), m.getNextReviewTime(), now),
+                    "stage", m.getReviewStage() == null ? 0 : m.getReviewStage(),
+                    "nextReviewTime", m.getNextReviewTime()));
         }
         return result;
     }
 
+    /** 手动标记已掌握。带 user_id 条件的原子更新:越权与不存在的 id 同一条路径返回 404。 */
     public void masterMistake(Long userId, Long mistakeId) {
-        Mistake m = mistakeMapper.selectById(mistakeId);
-        if (m != null && m.getUserId().equals(userId)) {
-            m.setMastered(1);
-            mistakeMapper.updateById(m);
+        if (mistakeId == null || mistakeMapper.markMastered(mistakeId, userId) == 0) {
+            throw new BizException(404, "错题不存在");
         }
     }
 
@@ -613,31 +600,11 @@ public class ExamPracticeService {
 
     /** 选项数组序列化为 JSON 字符串落库(选择题);非选择题为 null */
     String serializeOptions(List<String> options) {
-        if (options == null || options.isEmpty()) {
-            return null;
-        }
-        try {
-            return objectMapper.writeValueAsString(options);
-        } catch (Exception e) {
-            return null;
-        }
+        return OptionsCodec.serialize(options);
     }
 
     private List<String> parseOptions(String json) {
-        if (json == null || json.isBlank()) {
-            return List.of();
-        }
-        try {
-            JsonNode node = objectMapper.readTree(json);
-            if (!node.isArray()) {
-                return List.of();
-            }
-            List<String> options = new ArrayList<>();
-            node.forEach(option -> options.add(option.asText()));
-            return options;
-        } catch (Exception e) {
-            return List.of();
-        }
+        return OptionsCodec.parse(json);
     }
 
     private String joinTypes(List<Integer> types) {

@@ -27,8 +27,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -45,11 +44,13 @@ class ExamPracticeServiceTest {
     private final KnowledgePointMapper knowledgePointMapper = mock(KnowledgePointMapper.class);
     private final AiDiagnosisMapper aiDiagnosisMapper = mock(AiDiagnosisMapper.class);
     private final ChatModel chatModel = mock(ChatModel.class);
-    private final ExamPracticeService service = new ExamPracticeService(chatModel, objectMapper,
+    /** 判分回流已收口到复习调度:错题本写入/推进不再由本服务直接完成,断言改为验证委派。 */
+    private final ReviewService reviewService = mock(ReviewService.class);
+    private final ExamPracticeService service = new ExamPracticeService(chatModel,
             mock(ExamSourceMapper.class), questionMapper, paperMapper, paperQuestionMapper,
             examRecordMapper, examAnswerMapper, mistakeMapper,
             knowledgePointMapper, aiDiagnosisMapper, mock(StudyLogService.class),
-            mock(CourseAccessService.class), mock(QuotaService.class));
+            mock(CourseAccessService.class), mock(QuotaService.class), reviewService);
 
     @Test
     void optionsAreStoredAsJsonArrayAndNullForNonChoice() {
@@ -283,7 +284,9 @@ class ExamPracticeServiceTest {
         assertEquals(1, eaCaptor.getAllValues().get(0).getIsCorrect());
         assertNull(eaCaptor.getAllValues().get(0).getAiComment());
         assertEquals("AI评分失败,待人工复核", eaCaptor.getAllValues().get(1).getAiComment());
-        verify(mistakeMapper, never()).insert(any(Mistake.class)); // AI 评分失败 ≠ 答错:不入错题本
+        // 判分回流:客观题答对走推进(不写错题本),主观题 AI 失败则完全不回流
+        verify(reviewService).onGraded(eq(1L), eq(101L), eq(true), any());
+        verify(reviewService, never()).onGraded(any(), eq(102L), anyBoolean(), any());
         verify(aiDiagnosisMapper, never()).insert(any(com.rag.edu.entity.AiDiagnosis.class));
     }
 
@@ -312,7 +315,7 @@ class ExamPracticeServiceTest {
         assertEquals("结构清晰,论证充分", item.get("aiComment"));
         assertEquals(80.0, (double) item.get("aiScore"), 1e-9);
         assertEquals(8.0, (double) result.get("score"), 1e-9);
-        verify(mistakeMapper, never()).insert(any(Mistake.class));  // 及格不入错题本
+        verify(reviewService).onGraded(eq(1L), eq(401L), eq(true), any());  // 及格 → 推进而非入错题本
         verify(aiDiagnosisMapper, times(1)).insert(any(com.rag.edu.entity.AiDiagnosis.class));
     }
 
@@ -412,8 +415,8 @@ class ExamPracticeServiceTest {
 
         service.grade(1L, new GradeReq(5L, List.of(new GradeItem(601L, "作答"))));
 
-        // 失败降级(score=0、comment="AI评分失败,待人工复核")不得当作"答错"写入错题本
-        verify(mistakeMapper, never()).insert(any(Mistake.class));
+        // 失败降级(score=0、comment="AI评分失败,待人工复核")是"无结论",不得回流复习调度
+        verify(reviewService, never()).onGraded(any(), any(), anyBoolean(), any());
         // 但作答仍照常落库
         verify(examAnswerMapper, times(1)).insert(any(ExamAnswer.class));
     }
@@ -432,8 +435,8 @@ class ExamPracticeServiceTest {
 
         service.grade(1L, new GradeReq(5L, List.of(new GradeItem(602L, "作答"))));
 
-        // AI 正常判低分(30 < 60)属真实答错,仍入错题本(防守卫被写成"主观题一律不入库")
-        verify(mistakeMapper, times(1)).insert(any(Mistake.class));
+        // AI 正常判低分(30 < 60)属真实答错,仍回流复习调度(防守卫被写成"主观题一律不回流")
+        verify(reviewService).onGraded(eq(1L), eq(602L), eq(false), any());
         verify(aiDiagnosisMapper, times(1)).insert(any(com.rag.edu.entity.AiDiagnosis.class));
     }
 
@@ -449,8 +452,8 @@ class ExamPracticeServiceTest {
 
         service.grade(1L, new GradeReq(5L, List.of(new GradeItem(603L, "B"))));
 
-        // 客观题答错仍照常入库(守卫不得误伤客观题路径)
-        verify(mistakeMapper, times(1)).insert(any(Mistake.class));
+        // 客观题答错仍照常回流(守卫不得误伤客观题路径)
+        verify(reviewService).onGraded(eq(1L), eq(603L), eq(false), any());
     }
 
     /** 构造一个返回固定文本内容的 ChatResponse,供主观题 AI 评分路径使用 */

@@ -110,10 +110,20 @@
 
     <!-- 错题本 -->
     <div v-if="tab === 'mistake'">
+      <el-alert type="info" :closable="false" show-icon style="margin-bottom:12px"
+                title="错题已按间隔重复自动排期。去「复习中心」按到期时间复习,比反复重做整卷更高效。" />
       <el-table :data="mistakeList" v-loading="loadingMistakes">
-        <el-table-column prop="stem" label="题干" min-width="260" />
-        <el-table-column prop="answer" label="正确答案" width="140" />
-        <el-table-column prop="wrongCount" label="错次" width="80" />
+        <el-table-column prop="stem" label="题干" min-width="240" />
+        <el-table-column prop="answer" label="正确答案" width="120" />
+        <el-table-column prop="wrongCount" label="错次" width="70" />
+        <el-table-column label="复习状态" width="110">
+          <template #default="{ row }">
+            <el-tag size="small" :type="reviewStatusTag(row.status)">{{ reviewStatusText(row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="下次复习" width="150">
+          <template #default="{ row }">{{ formatTime(row.nextReviewTime) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="190">
           <template #default="{ row }">
             <el-button size="small" type="warning" plain :loading="variantLoadingId === row.mistakeId" @click="genVariants(row)">变式训练</el-button>
@@ -204,6 +214,11 @@ const allGradedFailed = computed(() => {
 const typeName = (t) => ({ 0: '单选', 1: '多选', 2: '判断', 3: '填空', 4: '简答' }[t] || '题')
 const displayAnswer = (v) => (v == null || String(v).trim() === '') ? '未作答' : String(v)
 const examStatus = (status) => ({ 0: '进行中', 1: '已交卷', 2: '已截止' }[status] || '未知')
+// 复习调度状态(后端派生值):due 待复习 / retrying 巩固中 / scheduled 已排期
+const reviewStatusText = (s) => ({
+  due: '待复习', retrying: '巩固中', scheduled: '已排期', graduated: '已掌握'
+}[s] || '待复习')
+const reviewStatusTag = (s) => ({ due: 'warning', retrying: 'danger', scheduled: 'success', graduated: 'info' }[s] || 'warning')
 const formatTime = (time) => time ? String(time).replace('T', ' ').slice(0, 19) : '—'
 const optionKey = (option) => String(option || '').match(/^\s*([A-Za-z])(?:[.、:：)）]|\s)/)?.[1]?.toUpperCase() || String(option)
 const remainingText = computed(() => remainingSec.value == null ? ''
