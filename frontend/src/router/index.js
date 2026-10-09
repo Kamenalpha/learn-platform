@@ -33,7 +33,15 @@ const routes = [
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
+  routes,
+  // 顶栏的「平台模块 / 学习路径」是"回首页并定位到该章节"的锚点(全站同一套导航,
+  // 不再分页),没有 scrollBehavior 时 SPA 跳转不会滚到锚点,那两项就等于死的;
+  // 顺带把普通跳转后的滚动位置复位到顶部(原先不会复位,是另一个小毛病)。
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.hash) return { el: to.hash, behavior: 'smooth' }
+    return { top: 0 }
+  }
 })
 
 // 游客(未登录)也可访问的页面:浏览公开内容即可学习,个性化功能需登录

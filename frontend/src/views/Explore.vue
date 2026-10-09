@@ -2,7 +2,7 @@
   <div class="explore-page">
     <!-- 浅海水体:与首页共用同一套层次语言(见 components/SeaScene.vue) -->
     <SeaScene tone="shallow" />
-    <PublicHeader class="sink" tone="light" active="/explore" />
+    <PublicHeader class="sink" active="/explore" />
     <main class="sink">
       <section class="explore-hero">
         <h1>先探索感兴趣的知识</h1>

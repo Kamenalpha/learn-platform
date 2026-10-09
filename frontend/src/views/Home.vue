@@ -7,7 +7,7 @@
     <!-- 入场:一次性的下潜水幕(仅"通过网址直达首页"时出现) -->
     <div v-if="intro" class="sea-wash" aria-hidden="true"></div>
 
-    <PublicHeader class="sink" tone="deep" show-anchors active="/" />
+    <PublicHeader class="sink" active="/" />
 
     <main class="sink">
       <!-- 首屏:左文案 + 右真实回答预览(引用溯源签名) -->
