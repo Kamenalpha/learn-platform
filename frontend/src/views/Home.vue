@@ -540,7 +540,7 @@ const goExplore = () => router.push('/explore')
   margin: auto;
   padding: 48px 28px 72px;
   display: grid;
-  grid-template-columns: minmax(360px, 1fr) minmax(400px, 0.95fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
   align-items: center;
   gap: 64px;
 }
@@ -678,7 +678,7 @@ const goExplore = () => router.push('/explore')
 .slide {
   height: 100%;
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   gap: 36px;
   align-items: center;
   background:
@@ -754,13 +754,10 @@ const goExplore = () => router.push('/explore')
 .feature-carousel :deep(.el-carousel__arrow:hover) { background: rgba(255, 255, 255, .18); color: var(--deep-glow); }
 
 /* ========== 平台模块 bento ========== */
-/* 这一层比水体更深,形成"下潜到更深处"的层次感 */
+/* 刻意不再给这一段单独铺一层更暗的水色底 + 顶边线:
+   那等于在连续水体里横切一刀,让页面读起来像"三个各自成景的海"。
+   现在全页共用同一个固定水体(sea-scene),分段只靠间距与标题。 */
 .features {
-  border-top: 1px solid rgba(255, 255, 255, .10);
-  background: linear-gradient(180deg,
-    rgba(2, 14, 19, .40) 0%,
-    rgba(2, 14, 19, .14) 34%,
-    rgba(2, 14, 19, .40) 100%);
   padding: 84px 28px;
 }
 /* 区块标题左对齐而非居中:VARIANCE 8 下居中会让整页节奏过于对称。
@@ -780,7 +777,9 @@ const goExplore = () => router.push('/explore')
   max-width: 1040px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* minmax(0, 1fr) 而不是 1fr:1fr 等于 minmax(auto, 1fr),列宽无法压到内容最小宽度以下,
+     一旦某列出现长不可断内容就会把网格撑破。minmax(0, 1fr) 才能真正等分且不溢出。 */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
 .cell {
@@ -805,8 +804,7 @@ const goExplore = () => router.push('/explore')
 .cell h3 { margin: 0 0 9px; font-size: 16.5px; color: var(--deep-text); }
 /* 中文窄栏里 text-wrap: pretty 能避免"节/奏。"这类单字尾行 */
 .cell p { color: var(--deep-text-2); line-height: 1.75; font-size: 13.5px; margin: 0; text-wrap: pretty; }
-.cell-wide { grid-column: span 2; display: flex; flex-direction: column; }
-.mini-cites { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 18px; }
+.cell-wide { grid-column: span 2; display: flex; flex-direction: column; }.mini-cites { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 18px; }
 .cell-tint { background: rgba(95, 208, 216, .13); border-color: rgba(95, 208, 216, .32); }
 .cell-tint h3 { color: var(--deep-glow); }
 /* 不用纯黑:纯黑叠色会让纵深塌掉,改用偏青的深海色。
@@ -818,7 +816,9 @@ const goExplore = () => router.push('/explore')
   border-color: rgba(255, 255, 255, .11);
 }
 .cell-band {
-  grid-column: span 3;
+  /* 1 / -1 而不是 span 3:span 3 在列数少于 3 的断点下会**隐式新建一列**,
+     把原有列挤到只剩一百来像素(中文就会变成一字一行)。1 / -1 永远占满当前列数。 */
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -848,7 +848,7 @@ const goExplore = () => router.push('/explore')
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 40px;
   counter-reset: step;
 }
@@ -884,7 +884,6 @@ footer {
   color: var(--deep-text-3);
   font-size: 13px;
   border-top: 1px solid var(--deep-line);
-  background: rgba(2, 14, 19, .45);
 }
 footer p { margin: 0; }
 footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
@@ -945,22 +944,24 @@ footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
 .intro-play .path-steps li:nth-child(3) { --motion-delay: .52s; }
 
 /* ========== 响应式 ========== */
+/* 断点只有两档,但每条规则都必须保证"不产生隐式列、不被内容撑破",
+   所以全用 minmax(0, 1fr),跨列一律用 1 / -1 或显式回退。 */
 @media (max-width: 960px) {
-  .hero { grid-template-columns: 1fr; gap: 44px; padding-top: 40px; }
-  .bento { grid-template-columns: repeat(2, 1fr); }
-  .cell-wide { grid-column: span 2; }
-  .path-steps { grid-template-columns: 1fr; gap: 30px; }
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 44px; padding-top: 40px; }
+  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cell-wide { grid-column: 1 / -1; }
+  .path-steps { grid-template-columns: minmax(0, 1fr); gap: 30px; }
   .feature-carousel :deep(.el-carousel__container) { height: 440px !important; }
-  .slide { grid-template-columns: 1fr; padding: 28px 24px; gap: 22px; }
+  .slide { grid-template-columns: minmax(0, 1fr); padding: 28px 24px; gap: 22px; }
   .slide-visual { min-height: 130px; }
 }
 @media (max-width: 640px) {
   .topbar { padding: 0 18px; }
   .nav-links { display: none; }
   .hero { padding: 32px 20px 60px; }
-  .bento { grid-template-columns: 1fr; }
-  .cell-wide { grid-column: span 1; }
-  .cell-band { grid-column: span 1; flex-direction: column; align-items: flex-start; gap: 12px; }
+  .bento { grid-template-columns: minmax(0, 1fr); }
+  .cell-wide { grid-column: auto; }
+  .cell-band { grid-column: auto; flex-direction: column; align-items: flex-start; gap: 12px; }
   .band-note { border-left: none; padding-left: 0; border-top: 1px solid var(--deep-line); padding-top: 12px; }
   .auth-actions .el-button:first-child { display: none; }
 }
