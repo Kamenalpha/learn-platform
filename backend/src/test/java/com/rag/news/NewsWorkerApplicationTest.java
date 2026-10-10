@@ -1,7 +1,7 @@
 package com.rag.news;
 
-import com.rag.edu.mapper.KnowledgeNewsMapper;
-import com.rag.edu.service.NewsService;
+import com.rag.edu.news.mapper.KnowledgeNewsMapper;
+import com.rag.edu.news.service.NewsService;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ChatModel;

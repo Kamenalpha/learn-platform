@@ -1,7 +1,7 @@
 # RAG 检索参考实现评估报告(LangChain / LlamaIndex)
 
 - 生成时间:2026-09-17 16:49:51  topK=5  rerank=off
-- 问题集与 scripts/bench_rag.py 一致(8 题);期望文档按 docs/RAG首轮实测报告-20260911.md 标注
+- 问题集与 experiments/evaluation/bench_rag.py 一致(8 题);期望文档按 docs/评估/RAG首轮实测报告-20260911.md 标注
 - Java 生产基线(2026-09-12 复测):中文在库 5/5、英文在库 2/2、越界 references 0
 
 ## 命中率汇总

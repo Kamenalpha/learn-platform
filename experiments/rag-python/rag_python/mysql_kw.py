@@ -1,6 +1,6 @@
 """MySQL ngram 关键词路:与后端 DocChunkMapper.keywordSearch 完全同构的 SQL。
 
-依赖 doc_chunk.content 的 ngram 全文索引(见仓库 sql/upgrade_fulltext_index.sql)。
+依赖 doc_chunk.content 的 ngram 全文索引(见仓库 backend/sql/upgrade_fulltext_index.sql)。
 索引缺失时 MATCH 报错,由调用方捕获降级为仅向量检索(与后端双降级兜底一致)。
 """
 

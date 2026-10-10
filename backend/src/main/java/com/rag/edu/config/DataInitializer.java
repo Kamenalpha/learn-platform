@@ -1,7 +1,7 @@
 package com.rag.edu.config;
 
-import com.rag.edu.entity.SysUser;
-import com.rag.edu.mapper.SysUserMapper;
+import com.rag.edu.system.entity.SysUser;
+import com.rag.edu.system.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;

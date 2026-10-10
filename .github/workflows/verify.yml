@@ -12,7 +12,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - run: mvn -B -f backend/pom.xml test package
+      - run: python3 scripts/release/check_layout.py
+      - run: mvn -B -f backend/pom.xml clean test package
   frontend:
     runs-on: ubuntu-latest
     defaults:

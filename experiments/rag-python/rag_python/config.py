@@ -30,7 +30,7 @@ CHROMA_HOST = os.getenv("CHROMA_HOST", "localhost")
 CHROMA_PORT = int(os.getenv("CHROMA_PORT", "8000"))
 CHROMA_COLLECTION = os.getenv("CHROMA_COLLECTION", "learn_platform_knowledge")
 # 持久化回退路径:后端配置 CHROMA_PERSIST_DIR 前,项目本地 Chroma 数据目录
-CHROMA_PERSIST_DIR = os.getenv("CHROMA_PERSIST_DIR", str(REPO_ROOT / "data" / "chroma"))
+CHROMA_PERSIST_DIR = os.getenv("CHROMA_PERSIST_DIR", str(REPO_ROOT / "deploy/local/.runtime/data/chroma"))
 
 # ---- 嵌入(SiliconFlow OpenAI 兼容) ----
 EMBED_BASE_URL = os.getenv("EMBED_BASE_URL", "https://api.siliconflow.cn").rstrip("/")

@@ -1,8 +1,8 @@
 # rag-python — 用 LangChain / LlamaIndex 重写的检索模块参考实现
 
-把后端 Spring AI 版 [`RetrievalService`](../../backend/src/main/java/com/rag/edu/service/rag/RetrievalService.java)
+把后端 Spring AI 版 [`RetrievalService`](../../backend/src/main/java/com/rag/edu/knowledge/service/rag/RetrievalService.java)
 的检索流水线用 **LangChain** 与 **LlamaIndex** 各实现一遍，作为主流框架经验对照，
-同时可对同一份数据做 8 题基线回归（与 `scripts/bench_rag.py` 同题）。
+同时可对同一份数据做 8 题基线回归（与 `experiments/evaluation/bench_rag.py` 同题）。
 
 > 定位：**参考实现/实验模块**，不替换生产链路。生产问答仍走 Java 后端（权限收口、
 > 会话、配额、SSE 都在那侧）。本模块只负责"已授权课程范围内"的检索，与 Java 侧
@@ -51,12 +51,12 @@ rag-python/
 - Python 3.12;依赖见 `requirements.txt`(`pip install -r requirements.txt`)。
 - **数据源**：MySQL(`learn_platform` 库,`doc_chunk`/`resource`/`course`)与
   Chroma 集合 `learn_platform_knowledge`(余弦距离,512 维 bge-small-zh-v1.5)。
-  - 连不上 Chroma 时自动回退本地持久化目录 `data/chroma`;
+  - 连不上 Chroma 时自动回退本地持久化目录 `deploy/local/.runtime/data/chroma`;
   - 集合缺失/需重建时执行 `python -m rag_python.ingest`(从 MySQL 全量重建,
     与后端 IngestService 同元数据契约)。
 - **密钥**：读仓库根 `.env`(已 gitignore)。`EMBED_API_KEY` 支持 SiliconFlow Key,
   也支持本地 ONNX 嵌入服务(`EMBED_BASE_URL=http://localhost:9100`,
-  `scripts/embed_server.py`);`RERANK_API_KEY` 为空/占位符时重排安静关闭
+  `backend/embedding/embed_server.py`);`RERANK_API_KEY` 为空/占位符时重排安静关闭
   (与后端 `rerankActive` 语义一致)。
 - **基础设施**：`scripts/dev/start-infra.ps1` 一键起 MySQL + Chroma + Redis。
 
@@ -128,7 +128,7 @@ topK=5,阈值 0.4。
    LangChain 用 `preprocess_func=jieba.lcut`;LlamaIndex 用 `tokenizer=jieba.lcut`。
 7. **BM25 融合模式不暴露分阶段分数**（框架只给顺序，`EnsembleRetriever` 连融合分都不回传），
    调试面板相应列为空——需要分阶段分数做归因时用 mysql 模式。
-8. **chromadb 数据迁移**：`data/chroma` 由旧版 chromadb 创建，升级 1.5.9 后
+8. **chromadb 数据迁移**：`deploy/local/.runtime/data/chroma` 由旧版 chromadb 创建，升级 1.5.9 后
    集合不可见（旧集合挂在已废弃的 database 下），且旧 hnsw 索引 1.5.9 加载挂起。
    → 备份后 `python -m rag_python.ingest` 重建（同模型 bge-small-zh-v1.5，
    分数与旧基线吻合：英文问 0.63–0.71）。

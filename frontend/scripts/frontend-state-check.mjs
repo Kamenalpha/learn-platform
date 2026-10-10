@@ -53,7 +53,7 @@ const frames = (...events) => new Response(events.map(([type, data]) => 'data:' 
 async function streamApi(response) {
   let asks = 0, expired = 0
   const context = vm.createContext({ fetch: async () => response(), TextDecoder, console })
-  const { api } = await source('src/api/index.js', context, {
+  const { chatApi: api } = await source('src/api/chat.js', context, {
     '../utils/request': { default: { post: async () => { asks++; return { answer: '同步回答', references: [], recordId: 7, elapsedMs: 10 } } }, expireSession: () => expired++ },
     '../store/user': { useUserStore: () => ({ token: 'token' }) }
   })
@@ -288,6 +288,25 @@ test('JS锚点/引用滚动遵循关闭动效，考试历史查看及失败重�
 })
 
 test('所有SFC可编译，实际main注册全部Element组件/Loading，图标保留本地import', async () => {
+  const apiContext = vm.createContext({})
+  const apiImports = {}, apiOwners = new Map()
+  for (const file of await fs.readdir(new URL('../src/api', import.meta.url))) {
+    if (!file.endsWith('.js') || file === 'index.js') continue
+    const namespace = await source('src/api/' + file, apiContext, {
+      '../utils/request': { default: {}, expireSession() {} },
+      '../store/user': { useUserStore: () => ({ token: 'token' }) }
+    })
+    apiImports['./' + file] = Object.fromEntries(Object.entries(namespace))
+    for (const group of Object.values(namespace)) {
+      for (const [name, operation] of Object.entries(group)) {
+        assert.equal(typeof operation, 'function', file + ': invalid API method ' + name)
+        assert(!apiOwners.has(name), name + ': duplicated in ' + file + ' and ' + apiOwners.get(name))
+        apiOwners.set(name, file)
+      }
+    }
+  }
+  const { api } = await source('src/api/index.js', apiContext, apiImports)
+  assert.deepEqual(Object.keys(api).sort(), Array.from(apiOwners.keys()).sort(), 'API entry must export every business method')
   const main = await read('src/main.js')
   const elementPlus = await import('element-plus')
   const app = Vue.createApp({})
@@ -309,6 +328,9 @@ test('所有SFC可编译，实际main注册全部Element组件/Loading，图标�
       if (entry.isDirectory()) await walk(file)
       else if (file.endsWith('.vue')) {
         const text = await fs.readFile(file, 'utf8'); const { descriptor, errors } = parse(text)
+        for (const match of text.matchAll(/\bapi\.([A-Za-z][A-Za-z0-9_]*)/g)) {
+          assert.equal(typeof api[match[1]], 'function', file + ': missing API method ' + match[1])
+        }
         assert.equal(errors.length, 0, file)
         const script = compileScript(descriptor, { id: file })
         const template = compileTemplate({ source: descriptor.template.content, filename: file, id: file, compilerOptions: { bindingMetadata: script.bindings } })

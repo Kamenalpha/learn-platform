@@ -1,7 +1,7 @@
 package com.rag.edu.common;
 
-import com.rag.edu.entity.SysUser;
-import com.rag.edu.mapper.SysUserMapper;
+import com.rag.edu.system.entity.SysUser;
+import com.rag.edu.system.mapper.SysUserMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;

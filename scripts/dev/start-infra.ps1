@@ -3,8 +3,8 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\dev\start-infra.ps1
 # 说明:
 #   - MySQL 服务需管理员权限启动(本机服务名 mysql8046)。
-#   - Chroma 用项目目录虚拟环境 .venv 启动(端口 8000,数据 data/chroma)。
-#   - Redis 用项目便携版 tools/redis(端口 6379,配置 tools/redis/redis.conf)。
+#   - Chroma 用项目目录虚拟环境 .venv 启动(端口 8000,数据 deploy/local/.runtime/data/chroma)。
+#   - Redis 在 deploy/local/.runtime/tools/redis(端口 6379)。
 #   - LLM/Embed API Key 需另行提供:设置环境变量 LLM_API_KEY / EMBED_API_KEY。
 $ErrorActionPreference = 'Stop'
 $taskRepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
@@ -31,23 +31,23 @@ if (-not $portOpen) {
     Write-Host '[ok] 启动 Chroma(venv,端口 8000) ...'
     $env:TEMP = (Join-Path $taskRepoRoot '.venv\_tmp')
     $env:TMP = $env:TEMP
-    New-Item -ItemType Directory -Force -Path (Join-Path $taskRepoRoot 'data\chroma') | Out-Null
-    Start-Process -FilePath $py -ArgumentList 'run','--host','127.0.0.1','--port','8000','--path',(Join-Path $taskRepoRoot 'data\chroma') -WindowStyle Hidden
+    New-Item -ItemType Directory -Force -Path (Join-Path $taskRepoRoot 'deploy\local\.runtime\data\chroma') | Out-Null
+    Start-Process -FilePath $py -ArgumentList 'run','--host','127.0.0.1','--port','8000','--path',(Join-Path $taskRepoRoot 'deploy\local\.runtime\data\chroma') -WindowStyle Hidden
     Start-Sleep -Seconds 6
 } else {
     Write-Host '[ok] Chroma 已在运行(端口 8000)。'
 }
 
 # 3) Redis(项目便携版,配置文件方式启动,避免命令行参数转义问题)
-$redisExe = (Join-Path $taskRepoRoot 'tools\redis\redis-server.exe')
-$redisConf = (Join-Path $taskRepoRoot 'tools\redis\redis.conf')
+$redisExe = (Join-Path $taskRepoRoot 'deploy\local\.runtime\tools\redis\redis-server.exe')
+$redisConf = (Join-Path $taskRepoRoot 'deploy\local\.runtime\tools\redis\redis.conf')
 if (-not (Test-Path $redisExe)) {
-    Write-Host '[warn] 未找到便携版 Redis(tools\redis\redis-server.exe),Redis 相关功能将降级。' -ForegroundColor Yellow
+    Write-Host '[warn] 未找到 deploy/local/.runtime/tools/redis/redis-server.exe,Redis 相关功能将降级。' -ForegroundColor Yellow
 } elseif (Test-NetConnection -ComputerName 127.0.0.1 -Port 6379 -InformationLevel Quiet -WarningAction SilentlyContinue) {
     Write-Host '[ok] Redis 已在运行(端口 6379)。'
 } else {
     Write-Host '[ok] 启动 Redis(便携版,端口 6379) ...'
-    Start-Process -FilePath $redisExe -ArgumentList $redisConf -WorkingDirectory (Join-Path $taskRepoRoot 'tools\redis') -WindowStyle Hidden
+    Start-Process -FilePath $redisExe -ArgumentList $redisConf -WorkingDirectory (Join-Path $taskRepoRoot 'deploy\local\.runtime\tools\redis') -WindowStyle Hidden
     Start-Sleep -Seconds 2
 }
 

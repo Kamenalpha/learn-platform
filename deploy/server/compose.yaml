@@ -19,7 +19,7 @@ services:
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--innodb-buffer-pool-size=128M", "--max-connections=40", "--performance-schema=OFF"]
     volumes:
       - ${RAG_DATA_DIR:-/srv/rag}/mysql:/var/lib/mysql
-      - ../../sql:/docker-entrypoint-initdb.d:ro
+      - ../../backend/sql:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysqladmin ping -h127.0.0.1 -uroot --silent']
       interval: 10s

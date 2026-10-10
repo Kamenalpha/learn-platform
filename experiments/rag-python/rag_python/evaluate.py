@@ -1,7 +1,7 @@
-"""8 题基线评估:与 scripts/bench_rag.py 同一组问题,对比双框架 × 双关键词路的命中率。
+"""8 题基线评估:与 experiments/evaluation/bench_rag.py 同一组问题,对比双框架 × 双关键词路的命中率。
 
 输出 experiments/rag-python/reports/eval-report.md + eval-report.json。
-基线对照(2026-09-12 复测,见 docs/RAG首轮实测报告-20260911.md):Java 生产链路
+基线对照(2026-09-12 复测,见 docs/评估/RAG首轮实测报告-20260911.md):Java 生产链路
 中文在库 5/5、英文在库 2/2、越界 0 引用。
 """
 
@@ -18,7 +18,7 @@ from . import mysql_kw
 from .langchain_impl import LangChainRetriever
 from .llamaindex_impl import LlamaIndexRetriever
 
-# 与 scripts/bench_rag.py 完全一致的问题集
+# 与 experiments/evaluation/bench_rag.py 完全一致的问题集
 QUESTIONS: list[tuple[str, str]] = [
     ("OSTEP-进程(中)", "什么是进程？进程和程序有什么区别？"),
     ("OSTEP-受限直接执行(中)", "受限直接执行（Limited Direct Execution）是如何工作的？"),
@@ -112,7 +112,7 @@ def _render_md(results: dict, args) -> str:
         "# RAG 检索参考实现评估报告(LangChain / LlamaIndex)",
         "",
         f"- 生成时间:{time.strftime('%Y-%m-%d %H:%M:%S')}  topK={args.top_k}  rerank={'on' if args.rerank else 'off'}",
-        "- 问题集与 scripts/bench_rag.py 一致(8 题);期望文档按 docs/RAG首轮实测报告-20260911.md 标注",
+        "- 问题集与 experiments/evaluation/bench_rag.py 一致(8 题);期望文档按 docs/评估/RAG首轮实测报告-20260911.md 标注",
         "- Java 生产基线(2026-09-12 复测):中文在库 5/5、英文在库 2/2、越界 references 0",
         "",
         "## 命中率汇总",

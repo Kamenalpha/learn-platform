@@ -12,12 +12,15 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MAPPERS = ROOT / "backend/src/main/java/com/rag/edu/mapper"
+MAPPERS = ROOT / "backend/src/main/java/com/rag/edu"
 
 
 def mapper_sql(file, method, **params):
     """只支持本次 mapper 已有的 @Update 文本块；源码格式改变则明确失败。"""
-    source = (MAPPERS / file).read_text(encoding="utf-8")
+    files = list(MAPPERS.glob(f"*/mapper/{file}"))
+    if len(files) != 1:
+        raise ValueError(f"无法唯一定位 mapper: {file}")
+    source = files[0].read_text(encoding="utf-8")
     matches = [sql for sql, name in re.findall(
         r'@Update\("""(.*?)"""\)\s+int\s+(\w+)\(', source, re.S) if name == method]
     if len(matches) != 1:
@@ -50,7 +53,7 @@ SET @empty_temporary_instance = (
 );
 SELECT JSON_EXTRACT(IF(@empty_temporary_instance, '{}',
   'ABORT_USE_ONLY_AN_EMPTY_TEMPORARY_MYSQL_CONTAINER'), '$');
-""", (ROOT / "sql/init_learning.sql").read_text(encoding="utf-8"), """
+""", (ROOT / "backend/sql/init_learning.sql").read_text(encoding="utf-8"), """
 USE learn_platform;
 DELIMITER $$
 CREATE PROCEDURE assert_sql_check(IN passed BOOLEAN, IN detail VARCHAR(128))
@@ -78,7 +81,7 @@ VALUES (1001, 101, 'saved original answer', 0, 'AI评分失败,待人工复核')
         parts.append("SET @affected = ROW_COUNT();\n")
         check(f"@affected = {expected}", f"{method} affected rows must equal {expected}")
 
-    upgrade = (ROOT / "sql/upgrade_audit_recovery.sql").read_text(encoding="utf-8")
+    upgrade = (ROOT / "backend/sql/upgrade_audit_recovery.sql").read_text(encoding="utf-8")
     for attempt in (1, 2):
         parts.append(f"-- 幂等升级，第 {attempt} 次\n" + upgrade)
         check("SELECT COUNT(*) = 3 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "

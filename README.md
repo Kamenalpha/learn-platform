@@ -19,7 +19,7 @@
 | 生成大模型 | DeepSeek `deepseek-chat` 或通义 `qwen-plus` |
 | 嵌入模型 | `BAAI/bge-small-zh-v1.5`：本地 ONNX 或兼容云端服务 |
 | 前端 | Vue 3 + Vite + Element Plus + Pinia + ECharts |
-| 约束规范 | 见 `项目规范.md`(修改/提交流程、分支管理、提交规范) |
+| 约束规范 | 见 `docs/开发/项目规范.md`(修改/提交流程、分支管理、提交规范) |
 
 ## 二、功能模块
 
@@ -39,26 +39,31 @@
 
 ```
 RAG/
-├── backend/                # Spring Boot 后端
-│   └── src/main/java/com/rag/edu/
-│       ├── config/         # Web/JWT/MyBatis-Plus/RAG参数/初始数据
-│       ├── common/         # 统一响应/异常/JWT/用户上下文
-│       ├── controller/     # auth/subjects/courses/chapters/knowledge-points/docs/assistants/plans/community/exam/projects/analytics/chat/public/news/admin…
-│       ├── service/        # 各模块业务 + rag/(解析/分块/入库/问答/OCR)
-│       ├── entity/ mapper/ dto/
-├── frontend/               # Vue3 前端(views/ 下为各模块页面)
-├── experiments/rag-python/ # LangChain / LlamaIndex 检索对照实验，不参与生产启动
-├── deploy/local/           # 本机 Compose 依赖环境
-├── deploy/server/          # 服务器 Compose、Nginx、运行镜像与配置模板
-├── scripts/dev/            # 本机开发依赖启动脚本
-├── scripts/release/        # jar + dist 发布包脚本
-├── sql/init_learning.sql   # 新库 learn_platform 建表(34 张表)
-├── docs/                   # 前端原型设计、用例图等设计文档
-├── 项目规范.md            # 项目约束(工作流/分支管理/提交规范)
-├── backend/Dockerfile      # 后端镜像(maven 构建 → JRE 17 运行)
-├── .env.example            # Docker 部署环境变量模板(复制为 .env)
-└── docker-compose.yml      # 本机入口，原生 include deploy/local/compose.yaml
+├── backend/                  # 独立 Maven 工程 → jar
+│   ├── pom.xml / Dockerfile
+│   ├── src/main/java/com/rag/edu/
+│   │   ├── common/ config/   # 公共设施与配置
+│   │   └── system/ course/ knowledge/ exam/ learning/ community/ news/ project/ admin/
+│   │                         # 各业务域内部 controller/service/mapper/entity/dto
+│   ├── src/test/             # 同业务域组织的后端测试
+│   ├── sql/                  # 建库、升级及演示 SQL（新库35表）
+│   └── embedding/            # ONNX 嵌入服务、依赖与检查
+├── frontend/                 # 独立 npm/Vite 工程 → dist
+│   └── src/                  # views/components、按业务域分组的 api、router/store
+├── deploy/                   # 环境与运维入口
+│   ├── local/                # 本机 Compose；.runtime/ 数据和工具不入库
+│   └── server/               # 服务器 Compose、Nginx、timer、配置模板
+├── scripts/                  # dev/ 联调、release/ 检查与发布
+├── experiments/              # evaluation/ 基准、rag-python/ 对照、materials/ 本机样例
+├── docs/                     # 开发/、设计/、部署/、优化/、评估/
+├── deliverables/             # 内部报告、日志和版本产物，不入库
+├── .env.example              # 本机配置模板，真实 .env 不入库
+└── docker-compose.yml        # 本机联调入口
 ```
+
+同一 Git 仓库维护两个独立源码工程；前端只通过 HTTP `/api` 调用后端，数据库由后端访问。
+工程归属与 URP/IASP 对照见 [工程结构说明](docs/开发/工程结构说明.md)，
+各自启动与构建见 [后端说明](backend/README.md)、[前端说明](frontend/README.md)。
 
 ## 四、快速开始
 
@@ -71,7 +76,7 @@ cp .env.example .env
 #    编辑 .env,填入 LLM_API_KEY 与 EMBED_API_KEY(服务商见下表)
 #    默认 prod：设置随机 JWT_SECRET(>=32字符)以及首次管理员 BOOTSTRAP_ADMIN_USERNAME/PASSWORD
 # 2) 一键构建并启动 MySQL + Redis + Chroma + 后端
-#    MySQL 数据卷为空时会自动按序执行 sql/*.sql 完成建库建表
+#    MySQL 数据卷为空时会自动按序执行 backend/sql/*.sql 完成建库建表
 docker compose up -d --build
 # 3) 启动前端
 cd frontend && npm install && npm run dev    # http://localhost:5174
@@ -80,8 +85,8 @@ cd frontend && npm install && npm run dev    # http://localhost:5174
 - 后端地址 `http://localhost:8080`。生产空库仅创建配置指定的管理员；密码至少12字符且 UTF-8 不超过72字节。已有用户不会被重置。`dev` 环境才初始化 `admin/admin123` 与 `student/123456` 演示账号。
 - 常用命令:`docker compose logs -f backend` 查看后端日志;`docker compose down` 停止(数据保留在命名卷,删卷需 `docker compose down -v`)。
 - 安全默认:`docker compose` 默认以 `prod` profile 启动(启用 JWT 弱密钥启动拦截、关闭 SQL 打印);因此 `.env` 中必须设置非默认的强 `JWT_SECRET`,否则后端会拒绝启动。本地开发如需 `dev`,在 `.env` 中设置 `SPRING_PROFILES_ACTIVE=dev`。
-- 说明:首次建库会执行全部 `sql/*.sql`,其中旧版 `init.sql` 会多建一个不使用的 `rag_edu` 库,可忽略。
-- **使用本机嵌入服务(localhost:9100)的用户注意**:容器内 `localhost` 指容器自身,需在 `.env` 中设置 `EMBED_BASE_URL=http://host.docker.internal:9100` 并先在宿主机启动该服务(`.venv/Scripts/python.exe scripts/embed_server.py`);使用云端 SiliconFlow 嵌入则无需此设置。
+- 说明:首次建库会执行全部 `backend/sql/*.sql`,其中旧版 `init.sql` 会多建一个不使用的 `rag_edu` 库,可忽略。
+- **使用本机嵌入服务(localhost:9100)的用户注意**:容器内 `localhost` 指容器自身,需在 `.env` 中设置 `EMBED_BASE_URL=http://host.docker.internal:9100` 并先在宿主机启动该服务(`.venv/Scripts/python.exe backend/embedding/embed_server.py`);使用云端 SiliconFlow 嵌入则无需此设置。
 
 ### 方式 B:手动部署(本机开发调试)
 
@@ -91,13 +96,13 @@ cd frontend && npm install && npm run dev    # http://localhost:5174
 | 生成大模型 | DeepSeek | `LLM_API_KEY` |
 | 中文嵌入模型 | 兼容云服务或已有本地 ONNX 服务 | `EMBED_BASE_URL` / `EMBED_API_KEY` |
 
-本地嵌入把教材转换为检索向量，不负责生成回答。使用 `scripts/embed_server.py` 时填本地地址和非空占位 Key；云端嵌入 Key 由对应嵌入服务商提供，与生成模型 Key 分开。服务器方案复用 ONNX 模型，见下方部署说明。
+本地嵌入把教材转换为检索向量，不负责生成回答。使用 `backend/embedding/embed_server.py` 时填本地地址和非空占位 Key；云端嵌入 Key 由对应嵌入服务商提供，与生成模型 Key 分开。服务器方案复用 ONNX 模型，见下方部署说明。
 
 ### 1. 建库(MySQL)
 ```bash
-mysql -u root -p < sql/init_learning.sql   # 新库 learn_platform(已含资讯正文列与 ngram 全文索引,单脚本即可)
+mysql -u root -p < backend/sql/init_learning.sql   # 新库 learn_platform(已含资讯正文列与 ngram 全文索引,单脚本即可)
 ```
-> 本机 MySQL 密码若与默认不同,请设置 `DB_PASSWORD`。老库按需执行 `sql/upgrade_*.sql` 增量升级(均幂等,可重复执行)。
+> 本机 MySQL 密码若与默认不同,请设置 `DB_PASSWORD`。老库按需执行 `backend/sql/upgrade_*.sql` 增量升级(均幂等,可重复执行)。
 
 ### 2. 启动依赖
 方式 A(推荐,已内置脚本):`powershell -ExecutionPolicy Bypass -File scripts\dev\start-infra.ps1` 启动 MySQL 服务 + venv 版 Chroma。
@@ -106,8 +111,8 @@ mysql -u root -p < sql/init_learning.sql   # 新库 learn_platform(已含资讯�
 
 > 依赖清单:
 > - **MySQL**(3306):服务 `mysql8046`,库 `learn_platform`(需先建库)。
-> - **Chroma**(8000):本项目用 Python 虚拟环境 `.venv` 安装 `chromadb` 并运行(见 `scripts/dev/start-infra.ps1`);数据在 `data/chroma`。
-> - **Redis**(6379):运行时依赖(对话上下文/图谱缓存/RAG 配置)。对话历史键按 `userId + sessionId` 隔离。本机已装**项目便携版** `tools/redis`(5.0.14,配置 `tools/redis/redis.conf`),`scripts/dev/start-infra.ps1` 会自动启动;也可自装 Memurai 或 WSL redis。
+> - **Chroma**(8000):本项目用 Python 虚拟环境 `.venv` 安装 `chromadb` 并运行(见 `scripts/dev/start-infra.ps1`);数据在 `deploy/local/.runtime/data/chroma`。
+> - **Redis**(6379):运行时依赖(对话上下文/图谱缓存/RAG 配置)。对话历史键按 `userId + sessionId` 隔离。本机已装**项目便携版** `deploy/local/.runtime/tools/redis`(5.0.14,配置 `deploy/local/.runtime/tools/redis/redis.conf`),`scripts/dev/start-infra.ps1` 会自动启动;也可自装 Memurai 或 WSL redis。
 > - **API Key**:设置 `LLM_API_KEY` / `EMBED_API_KEY`(AI 调用必需)。
 
 ### 3. 启动后端
@@ -142,18 +147,18 @@ npm run dev    # http://localhost:5174,/api 自动代理到 8080
 
 ### 答辩演示数据准备(可选,手动执行一次)
 
-> 社区/问答里的演示帖子**不会自动出现**:`sql/demo/demo_seed.sql` 位于子目录,MySQL 入口脚本不会执行它(这是刻意设计,避免把演示数据写进生产库)。请在演示前**手动执行一次**下面这条命令。前置条件:后端已成功启动过一次(已自动创建 `admin` / `student` 账号)。
+> 社区/问答里的演示帖子**不会自动出现**:`backend/sql/demo/demo_seed.sql` 位于子目录,MySQL 入口脚本不会执行它(这是刻意设计,避免把演示数据写进生产库)。请在演示前**手动执行一次**下面这条命令。前置条件:后端已成功启动过一次(已自动创建 `admin` / `student` 账号)。
 
 ```bash
 # Docker 部署(容器名 rag-mysql;root 密码取自 .env 的 DB_PASSWORD,默认 root123456):
-docker exec -i rag-mysql mysql -uroot -proot123456 < sql/demo/demo_seed.sql
+docker exec -i rag-mysql mysql -uroot -proot123456 < backend/sql/demo/demo_seed.sql
 
 # 本机 MySQL(非 Docker)等价命令:
-mysql -u root -p < sql/demo/demo_seed.sql
+mysql -u root -p < backend/sql/demo/demo_seed.sql
 ```
 
 - 脚本自带 `USE learn_platform;`,并内置幂等守卫:重复执行不会产生重复帖子/回答/评论;若账号尚未创建则整体空操作(不新建任何用户)。
-- **公共教材**:脚本刻意不预置 `resource` 行(纯 SQL 造出的行 `file_url` 指向真实上传目录内的文件,点开会 404)。请在「我的知识库」上传一份 `sample-materials/` 下的 PDF,并把可见性设为**公开**,再走一遍「管理员审核通过」流程——顺带演示了审核链路。
+- **公共教材**:脚本刻意不预置 `resource` 行(纯 SQL 造出的行 `file_url` 指向真实上传目录内的文件,点开会 404)。请在「我的知识库」上传一份 `experiments/materials/` 下的 PDF,并把可见性设为**公开**,再走一遍「管理员审核通过」流程——顺带演示了审核链路。
 
 ## 五、常用环境变量
 
@@ -177,7 +182,7 @@ mysql -u root -p < sql/demo/demo_seed.sql
 | `NEWS_RSS_FEEDS` | (见 application.yml) | 资讯源列表,每项 `来源名\|分类\|RSS地址`,逗号分隔 |
 
 ## 六、RAG 核心链路
-1. 文档摄入解析(PDF/Word/PPT/TXT,扫描件走 OCR,保留页码)。2. 递归字符分块。3. 向量化嵌入。4. 写入 Chroma。5. **混合检索**(Chroma 向量 + MySQL ngram 关键词双路召回,**关键词路依赖 doc_chunk 全文索引:新库 `init_learning.sql` 已建,老库需执行 `sql/upgrade_fulltext_index.sql`**,未建索引自动降级为仅向量)RRF 融合,可选 **BGE-Reranker 重排**(管理端开关,需显式配置 `RERANK_API_KEY`,可复用与嵌入相同的 Key;未配置时重排不生效,管理端会显示实际状态)。6. 大模型生成带引用回答。后续统一入 `doc_chunk`/`qa_record`;管理端「检索测试」页可查看各阶段召回明细。
+1. 文档摄入解析(PDF/Word/PPT/TXT,扫描件走 OCR,保留页码)。2. 递归字符分块。3. 向量化嵌入。4. 写入 Chroma。5. **混合检索**(Chroma 向量 + MySQL ngram 关键词双路召回,**关键词路依赖 doc_chunk 全文索引:新库 `init_learning.sql` 已建,老库需执行 `backend/sql/upgrade_fulltext_index.sql`**,未建索引自动降级为仅向量)RRF 融合,可选 **BGE-Reranker 重排**(管理端开关,需显式配置 `RERANK_API_KEY`,可复用与嵌入相同的 Key;未配置时重排不生效,管理端会显示实际状态)。6. 大模型生成带引用回答。后续统一入 `doc_chunk`/`qa_record`;管理端「检索测试」页可查看各阶段召回明细。
 
 > 该链路不仅用于问答,也支撑"AI 助手限定课程检索"与"出题模拟"(从教材/样卷生成题目)。
 
@@ -190,12 +195,12 @@ mysql -u root -p < sql/demo/demo_seed.sql
 ## 八、设计与安全取舍说明(有意为之,非缺陷)
 - **未登录可读部分公开内容**:`/api/public/**` 提供公开课程/教材的有限试读(8 块,不含原文件下载),登录后解锁个性化知识库等完整功能——公开试读属于产品定位,非越权。
 - **`?token=` URL 传参**:为 PDF 在线预览(浏览器内建查看器无法携带自定义请求头)保留的认证方式,代价是 token 可能进入访问日志/浏览器历史;仅预览类接口支持,主链路仍用 Header。
-- **主观题评分故障保留原作答**：失败分数为 NULL，不回流错题与复习；考试结果页可只重评未完成题。评分持久化与复习回流在短事务内，模型请求在事务外；升级旧库执行 `sql/upgrade_audit_recovery.sql`。
+- **主观题评分故障保留原作答**：失败分数为 NULL，不回流错题与复习；考试结果页可只重评未完成题。评分持久化与复习回流在短事务内，模型请求在事务外；升级旧库执行 `backend/sql/upgrade_audit_recovery.sql`。
 - **AI 配额仍是软限制**：现有 Redis 检查/成功后计数未实现额度预留，故障与并发下不能保证账单硬上限。变式生成已接入相同检查；服务商的消费上限需单独设置。
 - **JWT 密钥默认值与 prod 启动拦截**:仓库内置默认值保证本机零配置可跑;**`prod` 环境下若 `JWT_SECRET` 仍为默认/空/弱密钥(长度 <32),后端启动即失败(fail-fast)**,强制对外部署先设置强密钥(见「常用环境变量」),更换后所有已登录用户失效。
 - **CORS 来源白名单**:跨域来源由 `CORS_ALLOWED_ORIGINS` 配置(默认仅本机开发地址),不再全开 `*`;对外部署须改为可信前端域名,缩小 `token` 泄露后的被滥用面。
 - **SQL 日志按环境隔离**:`dev` 环境打印 SQL(便于论文截图与本地调试);`prod`/非 dev 环境 MyBatis 默认静默,避免业务数据写入日志。
-- **SQL 建库脚本幂等**:`sql/upgrade_*.sql` 均带 information_schema 守卫可重复执行;新库仅需 `init_learning.sql`(已含资讯正文列与 ngram 全文索引)。
+- **SQL 建库脚本幂等**:`backend/sql/upgrade_*.sql` 均带 information_schema 守卫可重复执行;新库仅需 `init_learning.sql`(已含资讯正文列与 ngram 全文索引)。
 
 ## 九、服务器发布
 
@@ -205,9 +210,9 @@ mysql -u root -p < sql/demo/demo_seed.sql
 
 服务器默认仅监听 `127.0.0.1:8088`，无域名时通过 SSH 隧道访问：`ssh -N -L 127.0.0.1:8088:127.0.0.1:8088 <用户>@<服务器>`，浏览器打开 `http://127.0.0.1:8088`。这个方式只需已有 SSH 安全组规则。若改为公网访问，再配置入口地址、安全组及 TLS；数据库端口不对公网开放。生产升级先备份 MySQL/上传目录，再执行对应幂等增量脚本；替换镜像或回退代码不会自动回退数据库。
 
-详细整改、接口兼容变化及剩余边界见 [审查整改与部署约束](docs/审查整改与部署约束.md)。CI 分别验证后端与前端，实际构建结果以本次验证记录为准。
+详细整改、接口兼容变化及剩余边界见 [审查整改与部署约束](docs/部署/审查整改与部署约束.md)。CI 分别验证后端与前端，实际构建结果以本次验证记录为准。
 
-只需先上线每日资讯时，可使用同一 jar 的一次性 worker 和服务器 systemd timer，仅运行 MySQL，不依赖 AI Key；安装、验收与完整平台共存规则见 [资讯定时采集部署](docs/资讯定时采集部署.md)。最新分阶段优化路线见 [项目优化实施方案](docs/项目优化实施方案-20261010.md)。
+只需先上线每日资讯时，可使用同一 jar 的一次性 worker 和服务器 systemd timer，仅运行 MySQL，不依赖 AI Key；安装、验收与完整平台共存规则见 [资讯定时采集部署](docs/部署/资讯定时采集部署.md)。最新分阶段优化路线见 [项目优化实施方案](docs/优化/项目优化实施方案-20261010.md)。
 
 ## 十、后续可扩展(论文展望)
 移动端 Vant 组件强化、多模态(图片/视频)检索、语音提问、引用点击跳转 PDF 原文高亮(PDF.js 二期)。

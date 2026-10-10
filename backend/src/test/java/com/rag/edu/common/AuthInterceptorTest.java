@@ -1,9 +1,9 @@
 package com.rag.edu.common;
 
 import com.rag.edu.config.RagProperties;
-import com.rag.edu.entity.SysUser;
-import com.rag.edu.mapper.SysUserMapper;
-import com.rag.edu.service.UserService;
+import com.rag.edu.system.entity.SysUser;
+import com.rag.edu.system.mapper.SysUserMapper;
+import com.rag.edu.system.service.UserService;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.AfterEach;
