@@ -1,4 +1,5 @@
 """Run: .venv/Scripts/python.exe scripts/embed_server_check.py (uses the existing local ONNX model)."""
+import asyncio
 import math
 
 from embed_server import EmbeddingRequest, embeddings, health, MAX_BATCH
@@ -18,5 +19,5 @@ for item in data["data"]:
     assert len(vector) == 512 and all(math.isfinite(value) for value in vector)
     assert abs(sum(value * value for value in vector) - 1) < 1e-5
 assert data["usage"]["prompt_tokens"] > 0
-assert health()["model_loaded"] is True
+assert asyncio.run(health())["model_loaded"] is True
 print("embedding input bounds, dimensions, normalization and health: passed")

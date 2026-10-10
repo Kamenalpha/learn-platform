@@ -48,7 +48,7 @@ def get_tokenizer() -> Tokenizer:
 
 
 @app.get("/health")
-def health():
+async def health():
     ok = _session is not None
     return {"status": "ok", "model_loaded": ok}
 
