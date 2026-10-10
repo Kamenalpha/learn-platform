@@ -1,26 +1,30 @@
 <template>
   <div class="fc-root">
     <!-- 悬浮球(可拖动,拖动不触发点击) -->
-    <div
+    <button
+      type="button"
       v-show="!open"
       class="fc-ball"
+      aria-label="打开浮动问答"
       :style="{ left: ball.x + 'px', top: ball.y + 'px' }"
       @mousedown="startBallDrag"
       @click="onBallClick"
     >
       <el-icon :size="20"><MagicStick /></el-icon>
       <span>问答</span>
-    </div>
+    </button>
 
     <!-- 智能问答弹窗(可拖动/可缩放) -->
     <div
       v-if="open"
       class="fc-dialog water-deck"
+      role="dialog" aria-label="浮动智能问答"
+      @keydown.esc="open = false"
       :style="{ left: dlg.x + 'px', top: dlg.y + 'px', width: dlg.w + 'px', height: dlg.h + 'px' }"
     >
       <div class="fc-head" @mousedown="startDlgDrag">
         <span class="fc-title"><el-icon :size="15"><MagicStick /></el-icon>智能问答</span>
-        <span class="fc-close" @click.stop="open = false"><el-icon :size="15"><Close /></el-icon></span>
+        <button type="button" class="fc-close" aria-label="关闭浮动问答" @click.stop="open = false"><el-icon :size="15"><Close /></el-icon></button>
       </div>
       <div class="fc-body">
         <Chat />
@@ -43,6 +47,15 @@ const BALL_H = 40
 const STORE_KEY = 'fc-widget-pos'
 
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max)
+const fitToViewport = () => {
+  const vw = window.innerWidth, vh = window.innerHeight
+  dlg.w = clamp(Number(dlg.w) || 420, Math.min(340, vw - 16), vw - 16)
+  dlg.h = clamp(Number(dlg.h) || 560, Math.min(400, vh - 16), vh - 16)
+  dlg.x = clamp(Number(dlg.x) || 8, 8, vw - dlg.w - 8)
+  dlg.y = clamp(Number(dlg.y) || 8, 8, vh - dlg.h - 8)
+  ball.x = clamp(Number(ball.x) || 4, 4, vw - BALL_W - 4)
+  ball.y = clamp(Number(ball.y) || 4, 4, vh - BALL_H - 4)
+}
 
 const initPos = () => {
   const vw = window.innerWidth
@@ -68,6 +81,7 @@ const initPos = () => {
     dlg.x = vw - dlg.w - 20
     dlg.y = vh - dlg.h - 40
   }
+  fitToViewport()
 }
 
 const savePos = () => {
@@ -115,8 +129,8 @@ const startDlgDrag = (e) => {
   const sx = e.clientX, sy = e.clientY
   const ox = dlg.x, oy = dlg.y
   const move = (ev) => {
-    dlg.x = clamp(ox + ev.clientX - sx, 8, window.innerWidth - 90)
-    dlg.y = clamp(oy + ev.clientY - sy, 8, window.innerHeight - 60)
+    dlg.x = clamp(ox + ev.clientX - sx, 8, window.innerWidth - dlg.w - 8)
+    dlg.y = clamp(oy + ev.clientY - sy, 8, window.innerHeight - dlg.h - 8)
   }
   const up = () => {
     window.removeEventListener('mousemove', move)
@@ -133,8 +147,9 @@ const startResize = (e) => {
   const sx = e.clientX, sy = e.clientY
   const ow = dlg.w, oh = dlg.h
   const move = (ev) => {
-    dlg.w = clamp(ow + ev.clientX - sx, 340, window.innerWidth - 16)
-    dlg.h = clamp(oh + ev.clientY - sy, 400, window.innerHeight - 16)
+    dlg.w = ow + ev.clientX - sx
+    dlg.h = oh + ev.clientY - sy
+    fitToViewport()
   }
   const up = () => {
     window.removeEventListener('mousemove', move)
@@ -145,8 +160,11 @@ const startResize = (e) => {
   window.addEventListener('mouseup', up)
 }
 
-onMounted(initPos)
-onBeforeUnmount(() => { /* listeners cleaned in up() */ })
+onMounted(() => {
+  initPos()
+  window.addEventListener('resize', fitToViewport)
+})
+onBeforeUnmount(() => window.removeEventListener('resize', fitToViewport))
 </script>
 
 <style scoped>
@@ -170,6 +188,8 @@ onBeforeUnmount(() => { /* listeners cleaned in up() */ })
   justify-content: center;
   gap: 4px;
   border-radius: 999px;
+  border: 0;
+  padding: 0;
   background: linear-gradient(180deg, #6ba6cf 0%, #3d7ea6 100%);
   color: #fff;
   font-weight: 600;
@@ -203,8 +223,8 @@ onBeforeUnmount(() => { /* listeners cleaned in up() */ })
   border-radius: var(--radius-card);
   overflow: hidden;
   pointer-events: auto;
-  min-width: 340px;
-  min-height: 400px;
+  min-width: min(340px, calc(100vw - 16px));
+  min-height: min(400px, calc(100dvh - 16px));
 }
 
 .fc-head {
@@ -229,6 +249,9 @@ onBeforeUnmount(() => { /* listeners cleaned in up() */ })
   font-size: 14px;
 }
 .fc-close {
+  border: 0;
+  padding: 0;
+  background: transparent;
   display: grid;
   place-items: center;
   width: 24px;
@@ -255,7 +278,18 @@ onBeforeUnmount(() => { /* listeners cleaned in up() */ })
 }
 .fc-body :deep(.chat-wrap) {
   height: 100% !important;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
 }
+.fc-body :deep(.session-panel) { width: 100%; max-height: 116px; padding: 12px; flex-shrink: 0; }
+.fc-body :deep(.chat-main) { flex: 1; height: auto; min-height: 0; border-radius: 12px; }
+.fc-body :deep(.chat-toolbar) { display: none; }
+.fc-body :deep(.msg-list) { padding: 14px; }
+.fc-body :deep(.empty-tip) { margin: 12px auto; }
+.fc-body :deep(.empty-tip h3) { font-size: 20px; }
+.fc-body :deep(.input-bar) { padding: 12px; gap: 8px; flex-wrap: nowrap; }
+.fc-body :deep(.send-button) { min-height: 74px; width: 56px; }
 
 .fc-resize {
   position: absolute;

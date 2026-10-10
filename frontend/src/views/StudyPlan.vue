@@ -1,18 +1,19 @@
 <template>
-  <div class="page-card">
-    <div class="head">
-      <span class="title">学习计划</span>
+  <div class="user-page" data-page-surface>
+    <header class="page-heading">
+      <div><h2>学习计划</h2><p>把学习目标拆成任务，按自己的节奏逐项完成。</p></div>
       <el-button type="primary" :icon="Plus" @click="openPlan()">新建计划</el-button>
-    </div>
+    </header>
 
-    <el-row :gutter="12" v-loading="loading">
+    <el-row :gutter="20" v-loading="loading">
       <el-col :xs="24" :sm="12" :md="8" v-for="p in plans" :key="p.planId">
-        <div class="plan-card" @click="openPlanDetail(p)">
+        <div class="plan-card water-deck ui-fx" role="button" tabindex="0" :aria-label="'打开学习计划：' + p.title"
+             @click="openPlanDetail(p)" @keydown.enter.self="openPlanDetail(p)" @keydown.space.self.prevent="openPlanDetail(p)">
           <div class="plan-title">
-            {{ p.title }}
-            <el-tag size="small" :type="planStatusTag(p.status)" style="margin-left:8px">{{ planStatusText(p.status) }}</el-tag>
+            <h3>{{ p.title }}</h3>
+            <el-tag size="small" :type="planStatusTag(p.status)">{{ planStatusText(p.status) }}</el-tag>
           </div>
-          <div class="plan-goal">{{ p.goal }}</div>
+          <div v-if="p.goal" class="plan-goal">{{ p.goal }}</div>
           <div class="plan-date">{{ p.startDate || '—' }} ~ {{ p.endDate || '—' }}</div>
           <div class="plan-actions">
             <el-button size="small" type="danger" plain @click.stop="removePlan(p)">删除</el-button>
@@ -23,7 +24,7 @@
     <el-empty v-if="!loading && plans.length === 0" description="暂无学习计划,点击右上角新建" />
 
     <!-- 新建计划 -->
-    <el-dialog v-model="planVisible" title="新建学习计划" width="480px">
+    <el-dialog v-model="planVisible" title="新建学习计划" width="min(480px, 92vw)">
       <el-form label-width="80px">
         <el-form-item label="标题"><el-input v-model="planForm.title" placeholder="如:高数期末 80+" /></el-form-item>
         <el-form-item label="目标"><el-input v-model="planForm.goal" placeholder="学习目标(可选)" /></el-form-item>
@@ -39,9 +40,9 @@
     </el-dialog>
 
     <!-- 计划详情:任务 -->
-    <el-drawer v-model="detailVisible" :title="currentPlan?.title || ''" size="55%">
+    <el-drawer v-model="detailVisible" :title="currentPlan?.title || ''" size="min(720px, 92vw)">
       <div class="detail-toolbar">
-        <el-input v-model="newTask.title" placeholder="任务标题(可关联课程/章节/知识点)" style="width: calc(100% - 130px)">
+        <el-input v-model="newTask.title" placeholder="任务标题(可关联课程/章节/知识点)">
           <template #prepend>任务</template>
         </el-input>
         <el-button type="primary" @click="addTask">添加</el-button>
@@ -152,73 +153,66 @@ onMounted(load)
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.title {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-/* 计划卡:面板内的次级容器,给底色而不是只给一圈描边(单色平铺是这次要改掉的) */
 .plan-card {
-  background: var(--well);
-  border: 1px solid var(--well-line);
-  border-radius: 8px;
-  padding: 14px;
-  margin-bottom: 12px;
+  min-height: 220px;
+  padding: 24px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
   cursor: pointer;
-  transition: border-color var(--dur) var(--ease-out-quart),
-              background var(--dur) var(--ease-out-quart),
-              box-shadow var(--dur) var(--ease-out-quart);
 }
 
 .plan-card:hover {
-  background: var(--accent-wash);
   border-color: var(--accent-line);
-  box-shadow: 0 6px 18px rgba(6, 32, 42, 0.12);
+  transform: translateY(-4px);
 }
 
 .plan-title {
-  font-weight: 600;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
 }
+.plan-title h3 { min-width: 0; margin: 0; font-size: 19px; line-height: 1.5; overflow-wrap: anywhere; }
+.plan-title .el-tag { flex-shrink: 0; margin-top: 3px; }
 
 .plan-goal {
   color: var(--mist);
   font-size: 13px;
-  margin-top: 8px;
+  margin: 18px 0;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
 }
 
 .plan-date {
   color: var(--mist);
   font-size: 12px;
-  margin-top: 6px;
+  margin-top: auto;
 }
 
 .plan-actions {
-  margin-top: 10px;
+  margin-top: 16px;
   text-align: right;
 }
 
 .detail-toolbar {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 24px;
 }
+.detail-toolbar .el-input { flex: 1; min-width: 0; }
 
 .task-item {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 4px;
+  flex-wrap: wrap;
+  padding: 14px 4px;
   border-bottom: 1px solid var(--line);
 }
+.task-item :deep(.el-checkbox) { max-width: 100%; height: auto; }
+.task-item :deep(.el-checkbox__label) { white-space: normal; overflow-wrap: anywhere; line-height: 1.7; }
+.task-item :deep(.el-checkbox__input) { align-self: flex-start; margin-top: 5px; }
 
 .task-item.done {
   color: var(--mist);
@@ -230,5 +224,11 @@ onMounted(load)
   font-size: 12px;
   flex: 1;
   text-align: right;
+}
+@media (max-width: 560px) {
+  .plan-card { min-height: 200px; padding: 20px; }
+  .detail-toolbar { flex-wrap: wrap; }
+  .detail-toolbar .el-input { flex-basis: 100%; }
+  .task-date { flex-basis: 65%; text-align: left; }
 }
 </style>

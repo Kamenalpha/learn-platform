@@ -1,14 +1,17 @@
 <template>
-  <div class="page-card">
+  <div class="user-page" data-page-surface>
+    <header class="page-heading"><div><h2>出题模拟</h2><p>从课程资料生成练习，检验掌握程度并回看错题。</p></div></header>
+    <div class="exam-navigation">
     <el-tabs v-model="tab">
       <el-tab-pane label="出题模拟" name="gen" />
       <el-tab-pane label="考试记录" name="record" />
       <el-tab-pane label="错题本" name="mistake" />
     </el-tabs>
+    </div>
 
     <!-- 出题 -->
     <div v-if="tab === 'gen'" class="gen-wrap">
-      <el-form :inline="true" class="gen-form">
+      <el-form :inline="true" class="gen-form water-deck">
         <el-form-item label="出处">
           <el-radio-group v-model="sourceType">
             <el-radio :label="0">教材块</el-radio>
@@ -46,7 +49,7 @@
 
       <!-- 预览 -->
       <div v-if="questions.length && !answering" class="q-list">
-        <div v-for="(q, i) in questions" :key="q.questionId" class="q-item">
+        <div v-for="(q, i) in questions" :key="q.questionId" class="q-item water-deck">
           <div class="q-stem"><b>{{ i + 1 }}.</b> [{{ typeName(q.qtype) }}] {{ q.stem }}</div>
           <div v-if="q.options?.length" class="q-opts">
             <div v-for="(op, j) in q.options" :key="j">{{ op }}</div>
@@ -59,7 +62,7 @@
       <div v-else-if="questions.length && answering" class="q-list">
         <el-alert type="warning" :closable="false" show-icon style="margin-bottom:12px"
                   :title="remainingText ? '剩余时间: ' + remainingText : '本试卷不限时'" />
-        <div v-for="(q, i) in questions" :key="q.questionId" class="q-item">
+        <div v-for="(q, i) in questions" :key="q.questionId" class="q-item water-deck">
           <div class="q-stem"><b>{{ i + 1 }}.</b> [{{ typeName(q.qtype) }}] {{ q.stem }}</div>
           <template v-if="q.qtype === 0">
             <el-radio-group v-model="answers[q.questionId]">
@@ -88,7 +91,7 @@
     </div>
 
     <!-- 考试记录 -->
-    <div v-if="tab === 'record'">
+    <div v-if="tab === 'record'" class="exam-table water-deck">
       <el-table :data="exams" v-loading="loadingExams">
         <el-table-column prop="title" label="试卷" min-width="200">
           <template #default="{ row }">
@@ -109,7 +112,7 @@
     </div>
 
     <!-- 错题本 -->
-    <div v-if="tab === 'mistake'">
+    <div v-if="tab === 'mistake'" class="exam-table water-deck">
       <el-alert type="info" :closable="false" show-icon style="margin-bottom:12px"
                 title="错题已按间隔重复自动排期。去「复习中心」按到期时间复习,比反复重做整卷更高效。" />
       <el-table :data="mistakeList" v-loading="loadingMistakes">
@@ -135,7 +138,7 @@
     </div>
 
     <!-- 评分结果 -->
-    <el-dialog v-model="resultVisible" title="考试结果" width="720px">
+    <el-dialog v-model="resultVisible" title="考试结果" width="min(760px, 92vw)">
       <div v-if="result" class="result">
         <el-alert v-if="result.status === 'expired'" type="error" :closable="false" :title="result.message" />
         <template v-else>
@@ -362,28 +365,37 @@ onBeforeUnmount(stopTimer)
 </script>
 
 <style scoped>
+.exam-navigation :deep(.el-tabs__header) { margin: 0; }
+.exam-navigation :deep(.el-tabs__item) { color: var(--on-water-2); }
+.exam-navigation :deep(.el-tabs__item.is-active) { color: var(--on-water); }
+.exam-navigation :deep(.el-tabs__nav-wrap::after) { background: var(--water-line); }
+.gen-wrap { display: grid; gap: 20px; min-width: 0; }
 .gen-form {
-  margin-bottom: 12px;
+  padding: 28px 28px 8px;
 }
+.exam-table { padding: 24px; min-width: 0; }
+.q-list { width: 100%; max-width: 920px; }
 
-/* 题目与结果条目:面板内的次级容器(有底色),不是只描一圈线的空白块 */
 .q-list .q-item {
-  background: var(--well);
-  border: 1px solid var(--well-line);
-  border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 10px;
+  padding: 28px;
+  margin-bottom: 20px;
 }
 
 .q-stem {
-  font-size: 14px;
-  margin-bottom: 8px;
+  font-size: 16px;
+  line-height: 1.9;
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
 }
+.q-item :deep(.el-radio-group), .q-item :deep(.el-checkbox-group) { display: grid; gap: 12px; }
+.q-item :deep(.el-radio), .q-item :deep(.el-checkbox) { margin-right: 0; height: auto; align-items: flex-start; }
+.q-item :deep(.el-radio__input), .q-item :deep(.el-checkbox__input) { margin-top: 5px; }
+.q-item :deep(.el-radio__label), .q-item :deep(.el-checkbox__label) { white-space: normal; line-height: 1.8; overflow-wrap: anywhere; }
 
 .q-opts {
-  color: var(--mist);
-  font-size: 13px;
-  margin-bottom: 6px;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.9;
 }
 
 .q-answer {
@@ -408,14 +420,17 @@ onBeforeUnmount(stopTimer)
   background: var(--well);
   border: 1px solid var(--well-line);
   border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 10px;
+  padding: 20px;
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
 }
 
 .ri-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 8px;
 }
 
@@ -456,6 +471,8 @@ onBeforeUnmount(stopTimer)
    (320px 实测表单比卡片宽 25px)。改为纵向排列 + 控件占满宽度;
    内联 style 只能用 !important 压过。 */
 @media (max-width: 560px) {
+  .gen-form { padding: 20px 20px 4px; }
+  .exam-table, .q-list .q-item { padding: 20px; }
   .gen-form :deep(.el-form-item) {
     display: block;
     margin-right: 0;

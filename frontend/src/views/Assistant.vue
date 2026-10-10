@@ -1,5 +1,5 @@
 <template>
-  <div class="assistant-root">
+  <div class="assistant-root" data-page-surface>
     <!-- 左边:助手列表 + 管理 -->
     <div class="asst-panel water-deck">
       <div class="panel-head">
@@ -7,11 +7,12 @@
         <el-button type="primary" size="small" :icon="Plus" @click="openManage(null)">新建</el-button>
       </div>
       <div v-for="a in assistants" :key="a.assistantId"
-           class="asst-item" :class="{ active: current && current.assistantId === a.assistantId }"
-           @click="switchAssistant(a)">
+           class="asst-item ui-fx" :class="{ active: current && current.assistantId === a.assistantId }"
+           role="button" tabindex="0" :aria-label="'选择助手：' + a.name"
+           @click="switchAssistant(a)" @keydown.enter.self="switchAssistant(a)" @keydown.space.self.prevent="switchAssistant(a)">
         <div class="asst-name">{{ a.name }}</div>
         <div class="asst-sub">绑定 {{ (a.courseIds || []).length }} 门课程</div>
-        <el-icon class="edit" @click.stop="openManage(a)"><Edit /></el-icon>
+        <el-button class="edit" text circle :icon="Edit" :aria-label="'编辑助手：' + a.name" @click.stop="openManage(a)" />
       </div>
       <el-empty v-if="assistants.length === 0" description="暂无助手,点击新建" :image-size="60" />
     </div>
@@ -23,7 +24,7 @@
       </div>
       <template v-else>
         <div class="chat-head">
-          <span class="asst-title">{{ current.name }}</span>
+          <div><h2 class="asst-title">{{ current.name }}</h2><p class="chat-intro">在已绑定的课程中查找答案和来源。</p></div>
           <el-tag size="small" type="info">{{ styleName(current.style) }} · 引用{{ current.withReference ? '开' : '关' }}</el-tag>
         </div>
         <div class="chat-body" ref="bodyRef">
@@ -32,11 +33,14 @@
               <div class="pre-wrap">
                 <template v-for="(seg, k) in splitCitations(m.content, m.references?.length || 0)" :key="k">
                   <span v-if="seg.type === 'text'">{{ seg.value }}</span>
-                  <el-tag v-else size="small" class="cite-chip" @click="openCitation(i, seg.n)">{{ seg.n }}</el-tag>
+                  <el-tag v-else size="small" class="cite-chip" role="button" tabindex="0" :aria-label="'查看引用 ' + seg.n"
+                          @click="openCitation(i, seg.n)" @keydown.enter="openCitation(i, seg.n)" @keydown.space.prevent="openCitation(i, seg.n)">{{ seg.n }}</el-tag>
                 </template>
               </div>
               <div v-if="m.role === 'assistant' && m.references && m.references.length" class="refs">
                 <el-tag v-for="(r, j) in m.references" :key="j" size="small" type="info" class="ref-tag"
+                        role="button" tabindex="0" :aria-label="'查看来源：' + r.docTitle"
+                        @keydown.enter="openCitation(i, j + 1)" @keydown.space.prevent="openCitation(i, j + 1)"
                         @click="openCitation(i, j + 1)">[{{ j + 1 }}] {{ r.docTitle }}<template v-if="r.page">·第{{ r.page }}页</template></el-tag>
               </div>
             </div>
@@ -55,7 +59,7 @@
     </div>
 
     <!-- 助手管理 -->
-    <el-dialog v-model="manageVisible" :title="editing ? '编辑助手' : '新建助手'" width="560px">
+    <el-dialog v-model="manageVisible" :title="editing ? '编辑助手' : '新建助手'" width="min(560px, 92vw)">
       <el-form label-width="90px">
         <el-form-item label="名称"><el-input v-model="form.name" placeholder="如:高数答疑助手" /></el-form-item>
         <el-form-item label="绑定课程">
@@ -68,7 +72,7 @@
                     placeholder="可补充教学方式与表达偏好；不能覆盖知识库限定与防编造规则" />
         </el-form-item>
         <el-form-item label="回答风格">
-          <el-select v-model="form.style" style="width:200px">
+          <el-select v-model="form.style" style="width:100%; max-width:200px">
             <el-option label="标准" value="default" />
             <el-option label="简洁" value="concise" />
             <el-option label="详细" value="detailed" />
@@ -199,30 +203,36 @@ onMounted(async () => {
 <style scoped>
 .assistant-root {
   display: flex;
-  gap: 12px;
-  height: calc(100vh - 120px);
+  gap: 24px;
+  height: calc(100dvh - 128px);
+  min-height: 560px;
+  min-width: 0;
 }
 
 /* 两块面板都是工作面:走全站统一的 .water-deck 语汇(styles.css) */
 .asst-panel {
-  width: 220px;
-  padding: 12px;
+  width: 260px;
+  flex-shrink: 0;
+  padding: 20px;
+  overflow-y: auto;
 }
 
 .panel-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
+  gap: 12px;
+  margin-bottom: 22px;
 }
 
 .panel-title {
   font-weight: 600;
+  font-size: 17px;
 }
 
 .asst-item {
-  padding: 10px;
-  border-radius: 6px;
+  padding: 16px 40px 16px 14px;
+  border-radius: 12px;
   cursor: pointer;
   position: relative;
   margin-bottom: 6px;
@@ -243,6 +253,7 @@ onMounted(async () => {
 .asst-name {
   font-weight: 600;
   font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
 .asst-sub {
@@ -253,8 +264,8 @@ onMounted(async () => {
 
 .asst-item .edit {
   position: absolute;
-  right: 10px;
-  top: 10px;
+  right: 6px;
+  top: 8px;
   color: var(--mist);
   cursor: pointer;
 }
@@ -274,21 +285,27 @@ onMounted(async () => {
 }
 
 .chat-head {
-  padding: 12px 16px;
+  padding: 24px 28px;
   border-bottom: 1px solid var(--line);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .asst-title {
-  font-weight: 600;
+  margin: 0;
+  font-size: 20px;
+  overflow-wrap: anywhere;
 }
+.chat-intro { margin: 8px 0 0; font-size: 13px; color: var(--ink-3); line-height: 1.7; }
 
 .chat-body {
   flex: 1;
   overflow-y: auto;
-  padding: 16px;
+  padding: 28px;
+  min-height: 0;
 }
 
 .msg-row {
@@ -298,6 +315,7 @@ onMounted(async () => {
 
 .msg-row.assistant .bubble {
   background: var(--surface-2);
+  border-top-left-radius: 4px;
 }
 
 .msg-row.user {
@@ -306,14 +324,15 @@ onMounted(async () => {
 
 .msg-row.user .bubble {
   background: var(--accent-wash);
+  border-top-right-radius: 4px;
 }
 
 .bubble {
-  max-width: 72%;
-  padding: 10px 12px;
-  border-radius: 8px;
+  max-width: 80%;
+  padding: 14px 18px;
+  border-radius: 16px;
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.8;
 }
 
 .refs {
@@ -325,10 +344,15 @@ onMounted(async () => {
 
 .ref-tag {
   cursor: pointer;
+  max-width: 100%;
+  height: auto;
+  padding: 5px 8px;
+  white-space: normal;
+  line-height: 1.6;
 }
 
 .chat-input {
-  padding: 12px 16px;
+  padding: 20px 24px;
   border-top: 1px solid var(--line);
 }
 
@@ -338,9 +362,14 @@ onMounted(async () => {
   vertical-align: baseline;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .assistant-root { flex-direction: column; height: auto; }
-  .asst-panel { width: 100%; }
-  .chat-panel { min-height: 480px; }
+  .asst-panel { width: 100%; max-height: 260px; }
+  .chat-panel { flex: none; height: calc(100dvh - 180px); min-height: 480px; }
+}
+@media (max-width: 560px) {
+  .chat-head, .chat-body { padding: 20px; }
+  .chat-input { padding: 16px; }
+  .bubble { max-width: 94%; }
 }
 </style>

@@ -1,84 +1,87 @@
 <template>
-  <div class="page-card kb-root">
-    <!-- 学科顶栏 -->
+  <div class="page-card kb-root" data-page-surface data-card-title="我的知识库">
+    <header class="kb-heading">
+      <div class="heading-copy">
+        <span class="heading-icon"><el-icon><Collection /></el-icon></span>
+        <div><h1>我的知识库</h1><p>把课程资料整理在一起，让每次问答都有依据。</p></div>
+      </div>
+      <span class="course-total">{{ courses.length }} 门课程</span>
+    </header>
+
     <div class="subject-bar">
-      <div class="subject-title">知识体系</div>
-      <el-tabs v-model="activeSubject" type="card" @tab-change="onSubjectChange">
+      <span class="subject-caption">学科</span>
+      <el-tabs v-model="activeSubject" class="subject-tabs" @tab-change="onSubjectChange">
         <el-tab-pane v-for="s in subjects" :key="s.subjectId" :name="String(s.subjectId)">
           <template #label>{{ s.subjectName }}</template>
         </el-tab-pane>
       </el-tabs>
     </div>
 
-    <!-- 课程区 -->
-    <div v-if="!selectedCourse" class="course-area">
+    <section v-if="!selectedCourse" class="course-area">
       <div class="sec-head">
-        <span class="sec-title">课程</span>
-        <el-button type="primary" size="small" :icon="Plus" @click="openCourseDialog()">新建课程</el-button>
+        <div><h2>我的课程</h2><p>选择一门课程，查看章节与教材。</p></div>
+        <el-button type="primary" :icon="Plus" @click="openCourseDialog()">新建课程</el-button>
       </div>
-      <el-row :gutter="12" v-loading="courseLoading">
-        <el-col :xs="24" :sm="12" :md="8" :lg="6" v-for="c in visibleCourses" :key="c.course_id">
-          <div class="course-card" @click="openCourse(c)">
-            <div class="course-name">{{ c.course_name }}</div>
-            <div class="course-meta">
-              <el-tag size="small" :type="visTag(c)">{{ visText(c) }}</el-tag>
-              <span>{{ c.doc_count || 0 }} 个资料</span>
-            </div>
-            <div class="course-desc">{{ c.subject_name || '' }}</div>
-          </div>
-        </el-col>
-      </el-row>
-      <el-empty v-if="!courseLoading && visibleCourses.length === 0" description="该学科暂无课程,点击右上角新建" />
-    </div>
+      <div class="course-grid" v-loading="courseLoading">
+        <button v-for="c in visibleCourses" :key="c.course_id" type="button"
+          class="course-card ui-fx" :data-card-title="c.course_name" @click="openCourse(c)">
+          <span class="course-symbol"><el-icon><Collection /></el-icon></span>
+          <span class="course-desc">{{ c.subject_name || '课程资料' }}</span>
+          <span class="course-name">{{ c.course_name }}</span>
+          <span class="course-meta">
+            <el-tag size="small" :type="visTag(c)">{{ visText(c) }}</el-tag>
+            <span>{{ c.doc_count || 0 }} 份资料</span>
+          </span>
+          <span class="course-enter">查看课程 <el-icon><ArrowRight /></el-icon></span>
+        </button>
+      </div>
+      <el-empty v-if="!courseLoading && visibleCourses.length === 0" description="该学科暂无课程，点击右上角新建" />
+    </section>
 
-    <!-- 课程详情:知识树 + 资料 -->
-    <div v-else class="course-detail">
+    <section v-else class="course-detail">
       <div class="detail-head">
-        <el-button :icon="ArrowLeft" text @click="closeCourse">返回</el-button>
-        <span class="sec-title">{{ selectedCourse.course_name }}</span>
-        <el-tag size="small" :type="visTag(selectedCourse)" style="margin-left: 10px">{{ visText(selectedCourse) }}</el-tag>
-        <div style="flex: 1"></div>
-        <el-button v-if="canManageCourse" size="small" :type="courseVisButtonType" plain @click="toggleCoursePublic">
-          {{ courseVisButtonLabel }}
-        </el-button>
-        <el-button v-if="userStore.isAdmin" size="small" @click="openCourseDialog(selectedCourse)">编辑</el-button>
-        <el-button size="small" type="danger" plain @click="removeCourse(selectedCourse)">删除</el-button>
-        <el-button type="primary" size="small" :icon="Upload" @click="uploadVisible = true">上传资料</el-button>
+        <div class="detail-title">
+          <el-button :icon="ArrowLeft" text class="back-button" @click="closeCourse">返回课程</el-button>
+          <h2>{{ selectedCourse.course_name }}</h2>
+          <el-tag size="small" :type="visTag(selectedCourse)">{{ visText(selectedCourse) }}</el-tag>
+        </div>
+        <div class="detail-actions">
+          <el-button v-if="canManageCourse" size="small" :type="courseVisButtonType" plain @click="toggleCoursePublic">
+            {{ courseVisButtonLabel }}
+          </el-button>
+          <el-button v-if="userStore.isAdmin" size="small" @click="openCourseDialog(selectedCourse)">编辑</el-button>
+          <el-button size="small" type="danger" plain @click="removeCourse(selectedCourse)">删除</el-button>
+          <el-button type="primary" :icon="Upload" @click="uploadVisible = true">上传资料</el-button>
+        </div>
       </div>
 
-      <el-row :gutter="12">
-        <!-- 知识树 -->
-        <el-col :xs="24" :sm="8" :md="6">
-          <div class="tree-card">
-            <div class="tree-head">知识树(章节/知识点)</div>
-            <el-tree :data="chapterTree" :props="{ label: 'name', children: 'children' }" node-key="key"
-                     :expand-on-click-node="false" default-expand-all>
-              <template #default="{ data }">
-                <span class="tree-node">
-                  {{ data.label }}
-                </span>
-              </template>
-            </el-tree>
-            <div v-if="chapterTree.length === 0" style="color:var(--mist);font-size:12px;padding:12px">暂无章节,可在下方新建</div>
-          </div>
+      <div class="detail-grid">
+        <section class="tree-card">
+          <div class="sub-head"><h3>章节与知识点</h3><el-icon><Share /></el-icon></div>
+          <el-tree :data="chapterTree" :props="{ label: 'label', children: 'children' }" node-key="key"
+            :expand-on-click-node="false" default-expand-all>
+            <template #default="{ data }"><span class="tree-node">{{ data.label }}</span></template>
+          </el-tree>
+          <p v-if="chapterTree.length === 0" class="tree-empty">暂无章节，可在下方新建。</p>
           <div class="add-node">
-            <el-input v-model="newChapterName" size="small" placeholder="新增章节名" style="width: calc(100% - 84px)">
-              <template #prepend>章节</template>
-            </el-input>
+            <el-input v-model="newChapterName" size="small" placeholder="新增章节名" aria-label="新增章节名" />
             <el-button size="small" type="primary" plain @click="addChapter">添加</el-button>
           </div>
-        </el-col>
+        </section>
 
-        <!-- 资料列表 -->
-        <el-col :xs="24" :sm="16" :md="18">
-          <el-table :data="resources" v-loading="resLoading" stripe>
-            <el-table-column prop="title" label="资料标题" min-width="200" />
-            <el-table-column label="类型" width="84">
+        <section class="table-card">
+          <div class="sub-head"><h3>课程资料</h3><span>{{ resources.length }} 份资料</span></div>
+          <el-table :data="resources" v-loading="resLoading" class="resource-table"
+            empty-text="该课程暂无资料，点击上方上传">
+            <el-table-column prop="title" label="资料名称" min-width="220">
               <template #default="{ row }">
-                <el-tag :type="typeTag(row.fileType)" size="small">{{ row.fileType }}</el-tag>
+                <span class="doc-title"><el-icon><Document /></el-icon><span>{{ row.title }}</span></span>
               </template>
             </el-table-column>
-            <el-table-column label="解析" width="104">
+            <el-table-column label="类型" width="84">
+              <template #default="{ row }"><el-tag :type="typeTag(row.fileType)" size="small">{{ row.fileType }}</el-tag></template>
+            </el-table-column>
+            <el-table-column label="解析状态" width="112">
               <template #default="{ row }">
                 <el-tooltip :content="row.failReason || ''" :disabled="!row.failReason">
                   <el-tag :type="statusTag(row.parseStatus)" size="small">{{ statusText(row.parseStatus) }}</el-tag>
@@ -86,20 +89,20 @@
               </template>
             </el-table-column>
             <el-table-column prop="chunkCount" label="分块" width="76" />
-            <el-table-column label="操作" width="220">
+            <el-table-column label="操作" width="276">
               <template #default="{ row }">
-                <el-button size="small" @click="preview(row)">预览</el-button>
-                <el-button size="small" @click="openFile(row)">原文件</el-button>
-                <el-button size="small" type="primary" plain :loading="reparsing === row.resourceId"
-                           @click="reparse(row)">重解析</el-button>
-                <el-button size="small" type="danger" plain @click="removeDoc(row)">删除</el-button>
+                <div class="doc-actions">
+                  <el-button size="small" @click="preview(row)">预览</el-button>
+                  <el-button size="small" @click="openFile(row)">原文件</el-button>
+                  <el-button size="small" type="primary" plain :loading="reparsing === row.resourceId" @click="reparse(row)">重解析</el-button>
+                  <el-button size="small" type="danger" plain @click="removeDoc(row)">删除</el-button>
+                </div>
               </template>
             </el-table-column>
           </el-table>
-          <el-empty v-if="!resLoading && resources.length === 0" description="该课程暂无资料,点击右上角上传" />
-        </el-col>
-      </el-row>
-    </div>
+        </section>
+      </div>
+    </section>
 
     <!-- 上传 -->
     <el-dialog v-model="uploadVisible" title="上传教材/资料" width="440px">
@@ -126,7 +129,7 @@
     </el-dialog>
 
     <!-- 分块预览 -->
-    <el-drawer v-model="previewVisible" :title="'分块预览 - ' + (currentDoc?.title || '')" size="55%">
+    <el-drawer v-model="previewVisible" :title="'分块预览 - ' + (currentDoc?.title || '')" size="min(800px, 92vw)">
       <div v-for="ch in chunks" :key="ch.chunkId" class="chunk-item">
         <div class="chunk-head">#{{ ch.chunkIndex }}<el-tag v-if="ch.pageNum" size="small" style="margin-left:8px">第{{ ch.pageNum }}页</el-tag></div>
         <div class="pre-wrap chunk-body">{{ ch.content }}</div>
@@ -139,7 +142,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Upload, ArrowLeft } from '@element-plus/icons-vue'
+import { Plus, Upload, ArrowLeft, ArrowRight, Collection, Document, Share } from '@element-plus/icons-vue'
 import { api } from '../api'
 import { useUserStore } from '../store/user'
 
@@ -409,118 +412,108 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.kb-root {
-  min-height: 100%;
-}
-
-.subject-bar {
-  margin-bottom: 16px;
-}
-
-.subject-title {
-  font-size: 16px;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-
-.course-area .sec-head,
-.detail-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.sec-title {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-/* 课程卡/知识树卡:面板内的次级容器(凹槽),而不是"只有一圈描边的空白"。
-   悬停底色从沙金改成强调色——沙金在全站是"警告/待处理"的语义色,拿它当选中色会打架。 */
+.kb-root { min-height: 100%; }
+.kb-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 28px; }
+.heading-copy { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.heading-icon { display: grid; place-items: center; flex-shrink: 0; width: 48px; height: 48px; border-radius: 14px; color: var(--accent-strong); background: var(--accent-wash-2); font-size: 25px; }
+.kb-heading h1 { margin: 0; color: var(--ink); font-size: clamp(22px, 2.2vw, 30px); font-weight: 650; line-height: 1.25; }
+.kb-heading p { margin: 8px 0 0; color: var(--ink-3); font-size: 13px; line-height: 1.6; }
+.course-total { flex-shrink: 0; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.subject-bar { display: flex; align-items: center; gap: 24px; margin-bottom: 28px; border-bottom: 1px solid var(--line); }
+.subject-caption { color: var(--ink-3); font-size: 12px; flex-shrink: 0; padding-bottom: 9px; }
+.subject-tabs { flex: 1; min-width: 0; }
+.subject-tabs :deep(.el-tabs__header) { margin: 0; }
+.subject-tabs :deep(.el-tabs__nav-wrap::after) { display: none; }
+.subject-tabs :deep(.el-tabs__item) { height: 44px; padding: 0 24px; color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.subject-tabs :deep(.el-tabs__item.is-active) { color: var(--accent-strong); font-weight: 650; }
+.subject-tabs :deep(.el-tabs__active-bar) { height: 3px; border-radius: 3px; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.sec-head h2, .detail-title h2 { margin: 0; font-size: 20px; font-weight: 650; color: var(--ink); line-height: 1.4; }
+.sec-head p { margin: 6px 0 0; color: var(--ink-3); font-size: 13px; }
+.course-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; min-height: 80px; }
 .course-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 214px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
   background: var(--well);
-  border: 1px solid var(--well-line);
-  border-radius: 8px;
-  padding: 14px;
-  margin-bottom: 12px;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur) var(--ease-out-quart),
-              background var(--dur) var(--ease-out-quart),
-              box-shadow var(--dur) var(--ease-out-quart);
+  transition: transform var(--dur) var(--ease-out-quart), border-color var(--dur) var(--ease-out-quart), background var(--dur) var(--ease-out-quart), box-shadow var(--dur) var(--ease-out-quart);
 }
+.course-card:hover { transform: translateY(-3px); background: var(--surface); border-color: var(--accent-line); box-shadow: var(--shadow-card); }
+.course-card:active { transform: translateY(0) scale(.99); }
+.course-card:focus-visible { outline-color: var(--accent-strong); }
+.course-symbol { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; color: var(--accent-strong); background: var(--accent-wash-2); font-size: 21px; }
+.course-desc { color: var(--ink-3); font-size: 11px; }
+.course-name { font-size: 17px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.course-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--ink-3); font-size: 12px; }
+.course-enter { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: auto; padding-top: 10px; color: var(--accent-strong); font-size: 12px; }
+.detail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
+.detail-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }
+.detail-title h2 { overflow-wrap: anywhere; }
+.back-button { order: 2; }
+.detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.detail-actions .el-button + .el-button, .doc-actions .el-button + .el-button { margin-left: 0; }
+.detail-grid { display: grid; grid-template-columns: minmax(210px, .9fr) minmax(0, 2.7fr); gap: 18px; align-items: start; }
+.tree-card, .table-card { min-width: 0; padding: 20px; border: 1px solid var(--well-line); border-radius: 14px; background: var(--well); }
+.tree-card { min-height: 320px; }
+.sub-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.sub-head h3 { margin: 0; color: var(--ink); font-size: 15px; font-weight: 650; }
+.sub-head > span, .sub-head > .el-icon { color: var(--ink-3); font-size: 12px; }
+.tree-card :deep(.el-tree) { background: transparent; color: var(--ink-2); }
+.tree-card :deep(.el-tree-node__content) { min-height: 38px; border-radius: 7px; }
+.tree-node { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.tree-empty { margin: 26px 0; color: var(--ink-3); font-size: 12px; line-height: 1.7; }
+.add-node { display: flex; align-items: center; gap: 8px; margin-top: 24px; }
+.add-node .el-input { flex: 1; min-width: 0; }
+.resource-table { border: 1px solid var(--line); border-radius: 10px; }
+.resource-table :deep(.el-table__cell) { padding: 15px 0; }
+.resource-table :deep(.el-table__header .cell) { color: var(--ink-2); font-size: 12px; font-weight: 500; }
+.doc-title { display: flex; align-items: center; gap: 9px; color: var(--ink); }
+.doc-title .el-icon { flex-shrink: 0; color: var(--accent); font-size: 20px; }
+.doc-title > span { min-width: 0; overflow-wrap: anywhere; }
+.doc-actions { display: flex; align-items: center; gap: 6px; }
+.chunk-item { margin-bottom: 20px; }
+.chunk-head { margin-bottom: 8px; color: var(--accent-strong); font-size: 13px; font-weight: 600; }
+.chunk-body { max-height: 300px; padding: 16px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink-2); font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
+:global(html.fx-on) .course-area, :global(html.fx-on) .course-detail { animation: courseOpen var(--dur-mid) var(--ease-out-quart); }
+@keyframes courseOpen { from { opacity: .6; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-.course-card:hover {
-  background: var(--accent-wash);
-  border-color: var(--accent-line);
-  box-shadow: 0 6px 18px rgba(6, 32, 42, 0.12);
+@media (min-width: 1800px) { .course-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1200px) {
+  .course-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .detail-grid { grid-template-columns: minmax(180px, .8fr) minmax(0, 2.4fr); gap: 14px; }
+  .tree-card, .table-card { padding: 16px; }
 }
-
-.course-name {
-  font-weight: 600;
-  font-size: 14px;
-  margin-bottom: 8px;
+@media (max-width: 760px) {
+  .kb-heading { gap: 12px; margin-bottom: 20px; }
+  .heading-copy { gap: 12px; }
+  .heading-icon { width: 40px; height: 40px; font-size: 22px; }
+  .course-total { display: none; }
+  .subject-bar { gap: 14px; margin-bottom: 22px; }
+  .subject-tabs :deep(.el-tabs__item) { padding: 0 16px; font-size: 13px; }
+  .detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .tree-card { min-height: 0; }
+  .detail-head { gap: 14px; }
 }
-
-.course-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: var(--mist);
-  font-size: 12px;
-}
-
-.course-desc {
-  margin-top: 8px;
-  color: var(--mist);
-  font-size: 12px;
-}
-
-.tree-card {
-  background: var(--well);
-  border: 1px solid var(--well-line);
-  border-radius: 8px;
-  padding: 8px;
-  min-height: 220px;
-}
-
-.tree-head {
-  font-weight: 600;
-  font-size: 13px;
-  margin: 4px 4px 8px;
-}
-
-.add-node {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-  align-items: center;
-}
-
-.chunk-item {
-  margin-bottom: 14px;
-}
-
-.chunk-head {
-  font-size: 13px;
-  color: var(--gold);
-  font-weight: 600;
-}
-
-.chunk-body {
-  background: var(--surface-2);
-  border-radius: 6px;
-  padding: 10px;
-  font-size: 13px;
-  color: var(--paper);
-  max-height: 220px;
-  overflow-y: auto;
-  white-space: pre-wrap;
-}
-
-@media (max-width: 768px) {
-  .course-card {
-    margin-bottom: 8px;
-  }
+@media (max-width: 480px) {
+  .kb-heading { align-items: flex-start; }
+  .kb-heading p { font-size: 12px; }
+  .subject-caption { display: none; }
+  .course-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .course-card { min-height: 190px; padding: 20px; }
+  .sec-head { align-items: flex-start; }
+  .sec-head h2, .detail-title h2 { font-size: 18px; }
+  .sec-head p { max-width: 12em; line-height: 1.6; font-size: 12px; }
+  .sec-head > .el-button { flex-shrink: 0; }
+  .tree-card, .table-card { padding: 14px; }
 }
 </style>

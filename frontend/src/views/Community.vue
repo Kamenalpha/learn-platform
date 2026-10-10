@@ -1,41 +1,37 @@
 <template>
-  <div class="page-card">
-    <div class="head">
+  <div class="user-page" data-page-surface>
+    <header class="page-heading">
+      <div><h2>学习社区</h2><p>分享学习记录，和其他学习者一起讨论问题。</p></div>
+      <el-button type="primary" :icon="Plus" @click="openCreate">发帖 / 提问</el-button>
+    </header>
+    <div class="community-filter">
       <el-tabs v-model="tab" @tab-change="load">
         <el-tab-pane label="全部" name="all" />
         <el-tab-pane label="帖子" name="post" />
         <el-tab-pane label="问答" name="q" />
       </el-tabs>
-      <el-button type="primary" :icon="Plus" @click="openCreate">发帖 / 提问</el-button>
     </div>
 
-    <el-table :data="feed" v-loading="loading" @row-click="openDetail">
-      <el-table-column label="类型" width="80">
-        <template #default="{ row }">
+    <section class="community-feed" v-loading="loading">
+      <article v-for="row in feed" :key="row.post_id" class="feed-card water-deck ui-fx" role="button" tabindex="0"
+               :aria-label="'阅读：' + row.title" @click="openDetail(row)"
+               @keydown.enter.self="openDetail(row)" @keydown.space.self.prevent="openDetail(row)">
+        <div class="feed-kind">
           <el-tag :type="row.type === 1 ? 'warning' : 'primary'" size="small">{{ row.type === 1 ? '问题' : '帖子' }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="标题" min-width="220">
-        <template #default="{ row }">
-          {{ row.title }}
           <el-tag v-if="row.audit_status === 0" size="small" type="warning">待审核</el-tag>
           <el-tag v-else-if="row.audit_status === 2" size="small" type="danger">未通过</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="author_name" label="作者" width="120" />
-      <el-table-column label="互动" width="160">
-        <template #default="{ row }">
-          <span>👍{{ row.like_count || 0 }} 💬{{ row.comment_count || 0 }} 👁{{ row.view_count || 0 }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="时间" width="160">
-        <template #default="{ row }">{{ formatTime(row.create_time) }}</template>
-      </el-table-column>
-    </el-table>
+        </div>
+        <h3>{{ row.title }}</h3>
+        <div class="feed-meta">
+          <span>{{ row.author_name }}</span><span>{{ formatTime(row.create_time) }}</span>
+          <span class="feed-counts">{{ row.like_count || 0 }} 赞 · {{ row.comment_count || 0 }} 评论 · {{ row.view_count || 0 }} 阅读</span>
+        </div>
+      </article>
+    </section>
     <el-empty v-if="!loading && feed.length === 0" description="暂无内容,去发一帖吧" />
 
     <!-- 发帖 -->
-    <el-dialog v-model="createVisible" title="发帖 / 提问" width="560px">
+    <el-dialog v-model="createVisible" title="发帖 / 提问" width="min(560px, 92vw)">
       <el-form label-width="70px">
         <el-form-item label="类型">
           <el-radio-group v-model="createForm.type">
@@ -55,7 +51,7 @@
     </el-dialog>
 
     <!-- 详情 -->
-    <el-drawer v-model="detailVisible" :size="'55%'" :title="detail?.post?.title || ''">
+    <el-drawer v-model="detailVisible" size="min(760px, 92vw)" :title="detail?.post?.title || ''">
       <div v-if="detail" class="detail">
         <div class="post-content pre-wrap">{{ detail.post.content }}</div>
         <div class="post-meta">👍{{ detail.post.like_count }} 💬{{ detail.post.comment_count }} ·
@@ -82,7 +78,7 @@
           <span class="author">{{ c.author_name }}:</span>{{ c.content }}
         </div>
         <div class="composer">
-          <el-input v-model="commentContent" placeholder="评论…" style="width: calc(100% - 90px)" />
+          <el-input v-model="commentContent" placeholder="评论…" />
           <el-button type="primary" plain @click="comment">评论</el-button>
         </div>
       </div>
@@ -183,22 +179,30 @@ onMounted(load)
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
+.community-filter { min-width: 0; }
+.community-filter :deep(.el-tabs__header) { margin: 0; }
+.community-filter :deep(.el-tabs__item) { color: var(--on-water-2); }
+.community-filter :deep(.el-tabs__item.is-active) { color: var(--on-water); }
+.community-filter :deep(.el-tabs__nav-wrap::after) { background: var(--water-line); }
+.community-feed { display: grid; gap: 18px; min-height: 80px; }
+.feed-card { cursor: pointer; padding: 26px 30px; }
+.feed-card:hover { border-color: var(--accent-line); transform: translateY(-3px); }
+.feed-kind { display: flex; gap: 8px; flex-wrap: wrap; }
+.feed-card h3 { margin: 18px 0 20px; font-size: 20px; line-height: 1.6; overflow-wrap: anywhere; }
+.feed-meta { display: flex; flex-wrap: wrap; gap: 10px 20px; color: var(--ink-3); font-size: 13px; }
+.feed-counts { margin-left: auto; font-variant-numeric: tabular-nums; }
+.detail { line-height: 1.85; overflow-wrap: anywhere; }
 
 .detail .sec-title {
   font-weight: 600;
-  margin: 16px 0 8px;
+  margin: 28px 0 14px;
+  font-size: 17px;
 }
 
 .post-content {
   background: var(--surface-2);
-  padding: 12px;
-  border-radius: 8px;
+  padding: 20px;
+  border-radius: 14px;
 }
 
 .post-meta {
@@ -222,7 +226,7 @@ onMounted(load)
 }
 
 .author {
-  color: var(--gold);
+  color: var(--accent-strong);
   font-weight: 600;
 }
 
@@ -231,5 +235,12 @@ onMounted(load)
   gap: 8px;
   align-items: flex-start;
   margin: 10px 0;
+}
+.composer .el-input, .composer .el-textarea { flex: 1; min-width: 0; }
+@media (max-width: 560px) {
+  .feed-card { padding: 22px; }
+  .feed-counts { margin-left: 0; flex-basis: 100%; }
+  .composer { flex-wrap: wrap; }
+  .composer .el-textarea { flex-basis: 100%; }
 }
 </style>

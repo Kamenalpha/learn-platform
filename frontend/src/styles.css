@@ -44,16 +44,16 @@
 
   /* —— 工作面:被光照亮的浅色玻璃(蓝调,不是纯白) —— */
   --content-bg: var(--water-800);
-  --surface: #ffffff;
-  --surface-2: #eef4f9;
+  --surface: #f3f8fc;
+  --surface-2: #e7f0f7;
   --surface-3: #e2ebf3;
   --well: #f4f8fb;         /* 面板内的次级容器(列表项/凹槽) */
   --well-line: #dae6ef;
   --line: #dbe6ef;
   --line-strong: #c3d5e2;
   --deck-line: #cfdeea;
-  --deck-1: rgba(255, 255, 255, .94);
-  --deck-2: rgba(238, 246, 251, .88);
+  --deck-1: rgba(243, 249, 253, .97);
+  --deck-2: rgba(225, 238, 247, .96);
   --deck-top: rgba(255, 255, 255, .95);
   --deck-sheen: rgba(168, 205, 232, .20);   /* 落在工作面上的光斑 */
 
@@ -61,9 +61,9 @@
   --paper: #16283a;
   --ink: #16283a;
   --ink-2: #3f586d;
-  --ink-3: #6b8296;
-  --mist: #6b8296;
-  --ink-4: #9aafc0;
+  --ink-3: #526b80;
+  --mist: #526b80;
+  --ink-4: #60758a;
 
   /* —— 强调(低饱和蓝;只用于主操作、当前选中、状态指示) —— */
   --accent: #3d7ea6;
@@ -83,14 +83,14 @@
   --gold-wash-2: #eee2c8;
 
   /* —— 品牌印章 —— */
-  --seal: #b5836a;
+  --seal: #8cc5e9;
 
   /* —— 阴影:一律"水体软漫反射"(大模糊 + 低透明度 + 蓝调),不用硬阴影 —— */
   --shadow-card: 0 2px 8px rgba(4, 16, 28, .10), 0 20px 44px rgba(4, 16, 28, .16);
   --shadow-pop: 0 8px 26px rgba(4, 16, 28, .18), 0 32px 72px rgba(4, 16, 28, .28);
   --water-shadow: 0 22px 52px rgba(3, 12, 22, .44), 0 4px 14px rgba(3, 12, 22, .26);
-  --radius-ctl: 8px;
-  --radius-card: 14px;
+  --radius-ctl: 10px;
+  --radius-card: 20px;
 
   /* —— Element Plus 主题覆盖 —— */
   --el-color-primary: #3d7ea6;
@@ -104,15 +104,15 @@
   --el-color-warning: #a8853f;
   --el-color-danger: #c2604f;
   --el-color-error: #c2604f;
-  --el-color-info: #6b8296;
+  --el-color-info: #526b80;
 
   --el-bg-color: #ffffff;
   --el-bg-color-page: #0b2033;
   --el-bg-color-overlay: #ffffff;
   --el-text-color-primary: #16283a;
   --el-text-color-regular: #3f586d;
-  --el-text-color-secondary: #6b8296;
-  --el-text-color-placeholder: #9aafc0;
+  --el-text-color-secondary: #526b80;
+  --el-text-color-placeholder: #60758a;
   --el-text-color-disabled: #bccbd8;
   --el-border-color: #dbe6ef;
   --el-border-color-light: #e2ecf3;
@@ -137,8 +137,8 @@
   --el-font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'MiSans', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
 
   /* —— 布局 —— */
-  --sidebar-width: 214px;
-  --header-height: 58px;
+  --sidebar-width: 204px;
+  --header-height: 64px;
 
   /* —— 动效语言(token 化):两条主导曲线 + 五档时长 ——
      in-out-circ 仅留给大场景切换(页面转场)。 */
@@ -170,461 +170,136 @@
   --deep-shadow: var(--water-shadow);
 }
 
-/* ============================================================
-   "浏览器表面"也属于设计:选区、滚动条、焦点环。
-   色值一律取自上面那套水色。
-   ============================================================ */
-html {
-  scrollbar-color: var(--water-scroll) var(--water-900);
-}
+html { scrollbar-color: var(--water-scroll) var(--water-900); }
 * { box-sizing: border-box; }
-
-html, body, #app {
-  height: 100%;
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'MiSans', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
-  background: var(--content-bg);
-  color: var(--on-water);
+html, body, #app { min-height: 100%; margin: 0; }
+body {
+  font-family: var(--el-font-family); background: var(--content-bg); color: var(--on-water);
   -webkit-font-smoothing: antialiased;
 }
-
+.app-content { position: relative; z-index: 1; min-height: 100dvh; }
 ::selection { background: var(--water-sel); color: var(--water-sel-ink); }
-:focus-visible { outline: 2px solid var(--on-water-accent); outline-offset: 2px; border-radius: 6px; }
-
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb {
-  background: var(--water-scroll);
-  border-radius: 10px;
-  border: 3px solid var(--water-900);
-}
-::-webkit-scrollbar-thumb:hover { background: #37678b; }
+:focus-visible { outline: 2px solid #67a8d4; outline-offset: 4px; border-radius: 6px; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--water-scroll); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
-
-/* 数字等宽(表格/统计) */
+h1, h2, h3 { text-wrap: balance; font-weight: 650; letter-spacing: -.025em; }
+a { text-underline-offset: 4px; }
+button, input, textarea { font: inherit; }
 .tabular, .el-table, .el-statistic__number { font-variant-numeric: tabular-nums; }
+.pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
 
-/* ============================================================
-   工作面(deck):卡片/面板的统一配方
-   自上而下的内光 + 1px 上边缘高光 + 落在面上的光斑 + 微透出水体的半透明底,
-   投影用大模糊低透明度的水体软漫反射(不是硬阴影)。
-   悬停时**:一道水膜反光自左向右扫过**(像光线穿过水体划过表面)。
-   ============================================================ */
-.page-card,
-.water-deck,
-.el-card {
-  position: relative;
-  overflow: hidden;             /* 扫光需要被裁切在卡片形状内 */
-  color: var(--paper);
-  border: 1px solid var(--deck-line);
-  border-radius: var(--radius-card);
-  background:
-    radial-gradient(112% 76% at 14% -12%, var(--deck-sheen) 0%, rgba(255, 255, 255, 0) 62%),
-    linear-gradient(180deg, var(--deck-1) 0%, var(--deck-2) 100%);
-  box-shadow: var(--water-shadow), inset 0 1px 0 var(--deck-top);
-  backdrop-filter: blur(16px) saturate(112%);
-  -webkit-backdrop-filter: blur(16px) saturate(112%);
-  transition: box-shadow var(--dur-mid) var(--ease-out-quart),
-              border-color var(--dur-mid) var(--ease-out-quart),
-              transform var(--dur-mid) var(--ease-out-quart);
+/* 阅读与操作工作面稳定；光只落在边缘，不扫过文字。 */
+.page-card, .water-deck, .el-card {
+  position: relative; min-width: 0; color: var(--paper);
+  border: 1px solid rgba(189, 216, 235, .72); border-radius: var(--radius-card);
+  background: linear-gradient(145deg, var(--deck-1), var(--deck-2));
+  box-shadow: 0 16px 48px rgba(2, 15, 28, .23), inset 0 1px 0 rgba(255,255,255,.85);
 }
-
-/* 水膜扫光:默认停在卡片外(不可见),悬停时横掠而过 */
-.page-card::after,
-.water-deck::after,
-.el-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  border-radius: inherit;
-  background: linear-gradient(104deg,
-    rgba(255, 255, 255, 0) 36%,
-    rgba(255, 255, 255, .5) 45%,
-    rgba(186, 222, 246, .34) 51%,
-    rgba(255, 255, 255, 0) 62%);
-  transform: translateX(-130%) skewX(-6deg);
-  opacity: 0;
-}
-.page-card:hover::after,
-.water-deck:hover::after,
-.el-card:hover::after {
-  opacity: 1;
-  transform: translateX(130%) skewX(-6deg);
-  transition: transform 1.05s var(--ease-out-quart), opacity .2s linear;
-}
-
-/* 次级容器:面板内的凹槽(列表项/代码块) —— 有底色的浅水槽,不是"只有一圈描边的空白" */
-.water-well {
-  background: var(--well);
-  border: 1px solid var(--well-line);
-  border-radius: var(--radius-ctl);
-}
-
-/* ============================================================
-   按钮 = 气泡(半透明玻璃拟态)
-   配方:顶部高光 + 内发光 + 薄水膜描边 + 胶囊形;悬停轻微放大并向外扩散一圈微光;
-   禁用态透明度降低、高光消失。点击的"气泡破裂粒子"由 utils/waterFx.js 生成。
-   为什么是胶囊而不是正圆:多数按钮带文字(开始探索/登录/免费注册…),
-   正圆装不下中文标签;正圆只留给纯图标按钮(.is-circle),材质完全一致。
-   ============================================================ */
-.el-button {
-  border-radius: 999px !important;
-  transition: transform var(--dur) var(--ease-out-quart),
-              box-shadow var(--dur-mid) var(--ease-out-quart),
-              background var(--dur) var(--ease-out-quart),
-              color var(--dur) var(--ease-out-quart);
-}
-/* 主操作:深蓝玻璃气泡(在白卡与深水上都能读,白字对比过 AA) */
-.el-button--primary:not(.is-plain):not(.is-text):not(.is-link) {
-  border: 1px solid rgba(186, 220, 244, .34) !important;
-  background: linear-gradient(180deg, rgba(74, 132, 178, .95) 0%, rgba(32, 74, 114, .95) 100%) !important;
-  color: #f2f8fc !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .36),      /* 顶部高光 */
-    inset 0 0 20px rgba(168, 210, 240, .26),     /* 内发光 */
-    0 10px 26px rgba(3, 12, 22, .34);            /* 软漫反射投影 */
-}
-.el-button--primary:not(.is-plain):not(.is-text):not(.is-link):hover {
-  transform: scale(1.04);
-  background: linear-gradient(180deg, rgba(88, 148, 194, .96) 0%, rgba(40, 86, 130, .96) 100%) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .44),
-    inset 0 0 26px rgba(190, 224, 248, .38),
-    0 12px 30px rgba(3, 12, 22, .4),
-    0 0 0 7px rgba(150, 200, 235, .13);          /* 外圈涟漪微光 */
-}
-.el-button--primary:not(.is-plain):not(.is-text):not(.is-link):active { transform: scale(.985); }
-
-/* 次级按钮:浅色玻璃气泡(**用于浅色工作面上的按钮**)。
-   注意最后那个 :not(.on-water):直接压在水体上的按钮要用 .on-water(见下)——
-   否则浅色玻璃在深水上就是一颗"贴上去的白胶囊"(实测被指出)。 */
-.el-button:not(.el-button--primary):not(.is-text):not(.is-link):not(.on-water) {
-  background: linear-gradient(180deg, rgba(255, 255, 255, .9) 0%, rgba(233, 242, 249, .82) 100%) !important;
-  border: 1px solid rgba(158, 194, 220, .5) !important;
-  color: var(--ink-2) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .95),
-    inset 0 0 16px rgba(168, 205, 232, .18),
-    0 8px 20px rgba(3, 12, 22, .16);
-}
-.el-button:not(.el-button--primary):not(.is-text):not(.is-link):not(.on-water):hover {
-  transform: scale(1.03);
-  color: var(--accent-strong) !important;
-  border-color: rgba(120, 170, 205, .75) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 0 20px rgba(186, 218, 240, .3),
-    0 10px 24px rgba(3, 12, 22, .2),
-    0 0 0 7px rgba(150, 200, 235, .16);
-}
-/* 直接压在水体上的次级按钮(.on-water):**深色玻璃**而不是浅色玻璃,
-   与水体同材质,不再像贴上去的白块。文字用亮色。 */
-.el-button.on-water:not(.el-button--primary) {
-  background: linear-gradient(180deg, rgba(214, 236, 250, .17) 0%, rgba(214, 236, 250, .07) 100%) !important;
-  border: 1px solid rgba(190, 222, 244, .3) !important;
-  color: var(--on-water) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .26),
-    inset 0 0 18px rgba(168, 210, 240, .16),
-    0 10px 26px rgba(2, 8, 14, .34);
-}
-.el-button.on-water:not(.el-button--primary):hover {
-  transform: scale(1.04);
-  color: #f2f8fc !important;
-  border-color: rgba(210, 236, 252, .5) !important;
-  background: linear-gradient(180deg, rgba(214, 236, 250, .26) 0%, rgba(214, 236, 250, .13) 100%) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .34),
-    inset 0 0 22px rgba(190, 224, 248, .26),
-    0 12px 30px rgba(2, 8, 14, .4),
-    0 0 0 7px rgba(150, 200, 235, .12);
-}
-/* 禁用态:透明度降低,高光与内发光消失(气泡"瘪了") */
-.el-button.is-disabled,
-.el-button.is-disabled:hover {
-  opacity: .45;
-  transform: none !important;
-  box-shadow: none !important;
-  filter: saturate(.7);
-}
-/* 纯图标按钮:真正的圆形气泡 */
-.el-button.is-circle { padding: 0; }
-
-/* ============================================================
-   表单控件 = 水下玻璃
-   薄水膜描边 + 顶部高光;聚焦时**一层细水膜自内向外扩散**(两圈错开的波纹)。
-   文字保持高对比:工作面内的输入框用深墨字,水上的输入框用浅色玻璃底 + 深墨字。
-   ============================================================ */
-.el-input__wrapper,
-.el-textarea__inner,
-.el-select__wrapper {
-  position: relative;
-  border-radius: 10px !important;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .93) 0%, rgba(238, 246, 251, .86) 100%) !important;
-  box-shadow:
-    inset 0 0 0 1px rgba(152, 192, 220, .42),
-    inset 0 1px 0 rgba(255, 255, 255, .95) !important;
-  transition: box-shadow var(--dur-mid) var(--ease-out-quart);
-}
-.el-input__wrapper:hover,
-.el-textarea__inner:hover,
-.el-select__wrapper:hover {
-  box-shadow:
-    inset 0 0 0 1px rgba(120, 170, 205, .68),
-    inset 0 1px 0 rgba(255, 255, 255, 1) !important;
-}
-.el-input__wrapper.is-focus,
-.el-textarea__inner:focus,
-.el-select__wrapper.is-focused {
-  box-shadow:
-    inset 0 0 0 1px rgba(86, 146, 190, .9),
-    inset 0 0 18px rgba(168, 208, 238, .38),
-    0 0 0 4px rgba(150, 200, 235, .14) !important;
-}
-/* 聚焦涟漪:输出到 wrapper 的伪元素上,只动 box-shadow(不触发重排) */
-.el-input__wrapper,
-.el-select__wrapper { overflow: visible; }
-.el-input__wrapper::after,
-.el-select__wrapper::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-}
-.el-input__wrapper:focus-within::after,
-.el-select__wrapper.is-focused::after {
-  animation: filmRipple .95s var(--ease-out-quart) 2;
-}
-@keyframes filmRipple {
-  0%   { box-shadow: 0 0 0 0 rgba(140, 190, 225, .5); }
-  100% { box-shadow: 0 0 0 14px rgba(140, 190, 225, 0); }
-}
-/* 输入文字与光标:高对比、清晰 */
-.el-input__inner,
-.el-textarea__inner { color: var(--paper) !important; caret-color: var(--accent); }
-.el-input__inner::placeholder,
-.el-textarea__inner::placeholder { color: var(--ink-4) !important; }
-/* 上传:同样的水下玻璃 */
-.el-upload-dragger {
-  background: linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(238, 246, 251, .84)) !important;
-  border: 1px dashed rgba(152, 192, 220, .7) !important;
-  border-radius: var(--radius-card) !important;
-}
-.el-upload-dragger:hover { border-color: rgba(120, 170, 205, .95) !important; }
-.el-upload__text, .el-upload__tip { color: var(--ink-2); }
-
-/* ============================================================
-   内容排布与通用件
-   ============================================================ */
-.el-button,
-.el-input__wrapper,
-.el-textarea__inner,
-.el-select__wrapper,
-.el-checkbox,
-.el-radio,
-.el-switch,
-.el-menu-item,
-.el-dropdown-menu__item,
-.el-tag,
-.el-tabs__item,
-.el-pagination button,
-.el-card,
-.page-card,
-.source-card,
-.cell,
-.public-course {
-  transition-timing-function: var(--ease-out-quart);
-}
-
-/* 漂浮:极小幅度的三维漂移(给静态装饰件用) */
-@keyframes ma-float-drift {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  33%      { transform: translate3d(2px, -4px, 0); }
-  66%      { transform: translate3d(-2px, -4px, 0); }
-}
-/* 波形条:等宽条按相位差起伏(等待反馈,如"正在检索/正在判分") */
-@keyframes ma-bars-wave {
-  0%, 100% { transform: scaleY(.32); }
-  50%      { transform: scaleY(1); }
-}
-
-h1, h2, h3 { font-weight: 700; letter-spacing: .01em; }
-
-.pre-wrap { white-space: pre-wrap; word-break: break-word; line-height: 1.75; }
-
-/* 问答气泡 */
-.bubble {
-  max-width: 78%;
-  padding: 11px 15px;
-  border-radius: 12px;
-  font-size: 14px;
-  line-height: 1.7;
-}
-.bubble.user {
-  background: var(--accent);
-  color: #fff;
-  border-top-right-radius: 3px;
-}
-.bubble.assistant {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  color: var(--paper);
-  border-top-left-radius: 3px;
-}
-
-/* 引用来源卡片(RAG 溯源签名元素) */
-.source-card {
-  border: 1px solid var(--line);
-  border-left: 2px solid var(--accent-line);
-  border-radius: 8px;
-  padding: 8px 11px;
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
-  background: var(--accent-wash);
-  cursor: pointer;
-  transition: border-color .2s, color .2s;
-}
-.source-card:hover { border-color: var(--accent-line); color: var(--accent-strong); }
-
-.page-card { padding: 20px; }
-
-/* ============================================================
-   Element Plus 细节适配
-   ============================================================ */
-.el-card {
-  --el-card-bg-color: transparent;
-  --el-card-border-color: var(--deck-line);
-}
+.page-card { padding: 30px; }
+.water-well { background: var(--well); border: 1px solid var(--well-line); border-radius: var(--radius-ctl); }
+.el-card { --el-card-bg-color: transparent; --el-card-border-color: var(--deck-line); }
 .el-card__header { border-bottom: 1px solid var(--line); }
+
+/* 控件保留语义色，玻璃高光只用于主要动作。 */
+.el-button {
+  border-radius: 11px; font-weight: 500;
+  transition: background .2s, border-color .2s, box-shadow .2s, transform .2s;
+}
+.el-button--large { min-height: 44px; padding-inline: 23px; }
+.el-button--primary:not(.is-plain):not(.is-text):not(.is-link) {
+  border-color: #31739f; background: linear-gradient(180deg, #438fbd, #28688f);
+  color: #fff; box-shadow: 0 5px 14px rgba(29, 86, 125, .16), inset 0 1px 0 rgba(255,255,255,.25);
+}
+.el-button--primary:not(.is-disabled):hover { filter: brightness(1.08); }
+.el-button:not(.is-disabled):active { transform: translateY(1px); }
+.el-button--default:not(.is-text):not(.is-link) {
+  background: rgba(248,252,255,.8); border-color: var(--line-strong); color: var(--ink-2);
+}
+.el-button.on-water { background: rgba(167,205,229,.1); border-color: var(--water-line); color: var(--on-water); }
+.el-button.on-water:hover { background: rgba(167,205,229,.2); }
+.el-button.is-disabled { opacity: .6; box-shadow: none; }
+.el-button.is-circle { border-radius: 50%; }
+
+.el-input__wrapper, .el-textarea__inner, .el-select__wrapper {
+  border-radius: 10px; background: rgba(251,253,255,.9);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transition: box-shadow .2s;
+}
+.el-input__wrapper.is-focus, .el-textarea__inner:focus, .el-select__wrapper.is-focused {
+  box-shadow: inset 0 0 0 1px #508aac, 0 0 0 3px rgba(109,166,203,.15);
+}
+.el-input__inner, .el-textarea__inner { color: var(--paper); caret-color: var(--accent); }
+.el-input__inner::placeholder, .el-textarea__inner::placeholder { color: var(--ink-4); }
+.el-upload-dragger { border-radius: 14px; background: var(--surface-2); border-color: var(--line-strong); }
+.el-upload__text, .el-upload__tip { color: var(--ink-2); }
 .el-table {
-  --el-table-bg-color: transparent;
-  --el-table-tr-bg-color: transparent;
-  --el-table-header-bg-color: var(--surface-2);
-  --el-table-header-text-color: var(--paper);
-  --el-table-text-color: var(--ink-2);
-  --el-table-border-color: var(--line);
+  --el-table-bg-color: transparent; --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: #e1edf5; --el-table-header-text-color: var(--paper);
+  --el-table-text-color: var(--ink-2); --el-table-border-color: var(--line);
   --el-table-row-hover-bg-color: var(--accent-wash);
 }
+.el-table th.el-table__cell { font-weight: 600; }
+.el-table td.el-table__cell { padding-block: 14px; }
 .el-pagination {
-  --el-pagination-bg-color: transparent;
-  --el-pagination-text-color: var(--ink-2);
-  --el-pagination-button-color: var(--ink-2);
-  --el-pagination-hover-color: var(--accent);
+  --el-pagination-bg-color: transparent; --el-pagination-text-color: var(--ink-2);
+  --el-pagination-button-color: var(--ink-2); --el-pagination-hover-color: var(--accent);
 }
-.el-dialog {
-  --el-dialog-bg-color: var(--surface);
-  --el-dialog-border-radius: var(--radius-card);
-}
-.el-drawer { --el-drawer-bg-color: var(--surface); }
-.el-dropdown-menu {
-  --el-dropdown-menuItem-hover-fill: var(--accent-wash);
-  --el-dropdown-menuItem-hover-color: var(--accent-strong);
-}
-.el-message-box {
-  --el-messagebox-bg-color: var(--surface);
-  --el-messagebox-border-color: var(--line);
-}
-.el-message {
-  --el-message-bg-color: var(--surface);
-  --el-message-border-color: var(--line);
-  --el-message-text-color: var(--paper);
-}
+.el-dialog { --el-dialog-bg-color: var(--surface); --el-dialog-border-radius: 20px; max-width: calc(100vw - 24px); box-shadow: var(--shadow-pop); }
+.el-drawer { --el-drawer-bg-color: var(--surface); max-width: 100vw; color: var(--paper); }
+.el-dialog__title, .el-drawer__title { color: var(--paper); font-weight: 600; }
+.el-drawer__header { margin-bottom: 18px; }
+.el-message-box { --el-messagebox-bg-color: var(--surface); --el-messagebox-border-color: var(--line); max-width: calc(100vw - 24px); }
+.el-message { --el-message-bg-color: var(--surface); --el-message-border-color: var(--line); --el-message-text-color: var(--paper); }
+.el-form-item__label { color: var(--ink-2); font-weight: 500; }
+.el-empty__description p { color: var(--empty-text, var(--ink-3)); }
+.page-card, .water-deck, .el-dialog, .el-drawer { --empty-text: var(--ink-3); }
+.el-timeline-item__timestamp { color: var(--ink-3); }
 .el-descriptions {
   --el-descriptions-item-bordered-label-background: var(--surface-2);
   --el-descriptions-item-bordered-content-background: var(--surface);
 }
-.el-empty { --el-empty-description-text-color: var(--ink-3); }
-.el-form-item__label { color: var(--ink-2); font-weight: 500; }
-.el-timeline-item__timestamp { color: var(--ink-3); }
+.el-dropdown-menu { --el-dropdown-menuItem-hover-fill: var(--accent-wash); --el-dropdown-menuItem-hover-color: var(--accent-strong); }
+.el-menu--popup { border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-pop); }
 
-/* 顶部导航下拉面板 */
-.el-menu--popup {
-  background: var(--surface) !important;
-  border: 1px solid var(--line) !important;
-  border-radius: var(--radius-card) !important;
-  padding: 6px !important;
-  box-shadow: var(--shadow-pop) !important;
-}
-.el-menu--popup .el-menu-item,
-.el-menu--popup .el-sub-menu__title {
-  color: var(--ink-2) !important;
-  border-radius: 8px !important;
-  min-width: 172px;
-}
-.el-menu--popup .el-menu-item:hover,
-.el-menu--popup .el-sub-menu__title:hover {
-  background: var(--accent-wash) !important;
-  color: var(--accent-strong) !important;
-}
-.el-menu--popup .el-menu-item.is-active {
-  color: var(--accent-strong) !important;
-  background: var(--accent-wash) !important;
-}
+.bubble { max-width: 78%; padding: 12px 16px; border-radius: 14px; font-size: 14px; line-height: 1.8; }
+.bubble.user { background: var(--accent); color: #fff; border-top-right-radius: 4px; }
+.bubble.assistant { background: var(--surface); border: 1px solid var(--line); color: var(--paper); border-top-left-radius: 4px; }
+.source-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 12px; color: var(--ink-2); background: var(--accent-wash); cursor: pointer; }
+.source-card:hover { border-color: var(--accent-line); color: var(--accent-strong); }
+@keyframes ma-float-drift { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes ma-bars-wave { 0%,100% { transform: scaleY(.32); } 50% { transform: scaleY(1); } }
 
-/* ============================================================
-   点击反馈:气泡破裂粒子(由 utils/waterFx.js 生成 DOM)
-   细小气泡自点击处向外飘散并缓慢消散;只动 transform/opacity,不触发重排。
-   ============================================================ */
 .wf-burst {
-  position: fixed;
-  width: 8px;
-  height: 8px;
-  margin: -4px 0 0 -4px;
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 4000;
-  background: radial-gradient(circle at 34% 30%,
-    rgba(255, 255, 255, .95) 0 16%, rgba(186, 222, 246, .34) 62%, rgba(186, 222, 246, .08) 100%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6);
-  animation: burstOut var(--wf-dur, .7s) cubic-bezier(.16, 1, .3, 1) forwards;
+  position: fixed; margin: -4px 0 0 -4px; border-radius: 50%; pointer-events: none; z-index: 2200;
+  background: rgba(176, 220, 247, .12); border: 1px solid rgba(200,233,252,.72);
+  box-shadow: inset 1px 1px 1px rgba(245,252,255,.5);
+  animation: burstOut var(--wf-dur, .7s) cubic-bezier(.16,1,.3,1) forwards;
 }
 @keyframes burstOut {
-  0%   { transform: translate3d(0, 0, 0) scale(.4); opacity: .95; }
-  35%  { opacity: .8; }
-  100% { transform: translate3d(var(--wf-x, 0), var(--wf-y, -24px), 0) scale(var(--wf-s, 1.15)); opacity: 0; }
+  0% { transform: translate3d(0,0,0) scale(.5); opacity: .9; }
+  100% { transform: translate3d(var(--wf-x,0),var(--wf-y,-24px),0) scale(var(--wf-s,1.15)); opacity: 0; }
 }
-
-/* ============================================================
-   无障碍:偏好减少动态效果 → 关闭全部粒子与转场
-   (需求 brief 明确要求;此前"常开"的豁免段已按此删除)
-   判定写成 `html:not(.fx-on)`:开关由 utils/motionFx.js 统一决定——
-   默认跟随系统;用户显式在网址上加 ?motion=on 时才打开(见该文件说明)。
-   这样 CSS 动画与 JS 粒子/转场共用**同一个判定**,不会出现"CSS 关了 JS 还开着"。
-   ============================================================ */
-@media (prefers-reduced-motion: reduce) {
-  html:not(.fx-on) *,
-  html:not(.fx-on) *::before,
-  html:not(.fx-on) *::after {
-    animation-duration: .01ms !important;
-    animation-delay: 0s !important;
-    /* ⚠️ 必须同时把循环次数压成 1:只压时长的话,`infinite` 的动画会变成
-       "0.01ms 无限重放"——每帧取到随机相位,视觉上就是**频闪**(实测被反馈
-       "这个光束为什么一闪一闪的")。压成 1 次后动画播完即停在末态,才是真正的静止。 */
-    animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
-  }
-  html:not(.fx-on) .page-card::after,
-  html:not(.fx-on) .water-deck::after,
-  html:not(.fx-on) .el-card::after { display: none !important; }
-  html:not(.fx-on) .wf-burst { display: none !important; }
+/* 开关是唯一事实来源；显式关闭在系统允许动画时也生效。 */
+html:not(.fx-on) *, html:not(.fx-on) *::before, html:not(.fx-on) *::after {
+  animation-duration: .01ms !important; animation-delay: 0s !important;
+  animation-iteration-count: 1 !important; transition-duration: .01ms !important;
+  scroll-behavior: auto !important;
 }
-
-/* 系统要求减少透明度时,玻璃退回实色(可读性本来就不依赖半透明) */
+html:not(.fx-on) .wf-burst { display: none; }
+@media (max-width: 600px) {
+  .page-card { padding: 18px; border-radius: 16px; }
+  .el-table td.el-table__cell { padding-block: 10px; }
+  .el-button--large { padding-inline: 17px; }
+}
 @media (prefers-reduced-transparency: reduce) {
-  .page-card,
-  .water-deck,
-  .el-card {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: linear-gradient(180deg, #ffffff 0%, #f4f9fc 100%);
-  }
-  .el-input__wrapper,
-  .el-textarea__inner,
-  .el-select__wrapper {
-    backdrop-filter: none;
-    background: #ffffff !important;
-  }
+  .page-card, .water-deck, .el-card { background: var(--surface); backdrop-filter: none; }
 }
+.ui-fx { transition: transform .25s var(--ease-out-quart), border-color .25s, box-shadow .25s; }
+.water-bg { transition: transform .4s var(--ease-out-quart), opacity .4s; }
+html.fx-on.card-entering .water-bg { transform: scale(1.015); opacity: .8; }
+.user-page { min-width: 0; display: grid; gap: 24px; color: var(--on-water); --empty-text: var(--on-water-2); }
+.page-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; min-width: 0; }
+.page-heading h2 { margin: 0 0 8px; font-size: clamp(24px, 2.4vw, 30px); color: var(--on-water); }
+.page-heading p { margin: 0; max-width: 60em; line-height: 1.75; font-size: 14px; color: var(--on-water-2); }
+@media (max-width: 700px) { .page-heading { flex-wrap: wrap; gap: 14px; } .user-page { gap: 18px; } }

@@ -1,25 +1,26 @@
 <template>
-  <div class="explore-page">
-    <!-- 全站统一的水体背景(见 components/WaterBackground.vue):深海蓝系 + 丁达尔光束 + 气泡粒子,
-         只借水下质感,不含任何海洋生物/海底景观 -->
-    <WaterBackground />
+  <div class="explore-page" data-page-surface>
     <PublicHeader class="sink" active="/explore" />
     <main class="sink">
       <section class="explore-hero">
+        <div class="hero-copy">
         <h1>先探索感兴趣的知识</h1>
         <span>任何人不登录都可以在这里阅读公开教材、浏览公开课程——涵盖计算机、数学、语言等各个领域，并从这里开始你的学习。</span>
+        </div>
         <el-input v-model="keyword" size="large" placeholder="搜索公开课程或教材" clearable><template #prefix><el-icon><Search /></el-icon></template></el-input>
       </section>
       <section class="library">
         <div class="library-head"><div><h2>公开教材库</h2><p>已收录 {{ visibleCourses.length }} 门公开课程,均由学习者上传并自主公开</p></div><el-button text type="primary" @click="login">上传自己的资料需登录 <el-icon><Right /></el-icon></el-button></div>
         <div class="filter-row"><el-button v-for="item in filters" :key="item" :class="{ 'on-water': filter !== item }" :type="filter === item ? 'primary' : ''" round @click="filter = item">{{ item }}</el-button></div>
         <div class="course-grid">
-          <article v-for="course in visibleCourses" :key="course.name" class="public-course water-deck">
+          <article v-for="course in visibleCourses" :key="course.name" class="public-course water-deck ui-fx" role="button" tabindex="0"
+                   :aria-label="'浏览课程：' + course.name" @click="openCourse(course)"
+                   @keydown.enter.self="openCourse(course)" @keydown.space.self.prevent="openCourse(course)">
             <div class="course-top"><span class="course-icon" :class="course.color"><el-icon><component :is="course.icon" /></el-icon></span><el-tag effect="plain" round>{{ course.subject }}</el-tag></div>
             <h3>{{ course.name }}</h3>
             <p>{{ course.description }}</p>
             <div class="doc-count"><el-icon><Document /></el-icon>{{ course.docCount }} 份公开教材<span v-if="course.ownerName" class="owner">· 由 {{ course.ownerName }} 公开</span></div>
-            <el-button type="primary" plain @click="openCourse(course)">浏览教材</el-button>
+            <el-button type="primary" plain @click.stop="openCourse(course)">浏览教材 <el-icon><Right /></el-icon></el-button>
           </article>
         </div>
         <el-empty v-if="!visibleCourses.length" description="还没有公开课程,登录上传资料并设为公开,让更多人看到" />
@@ -52,7 +53,6 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Collection, Document, InfoFilled, Loading, Lock, Monitor, Right, Search } from '@element-plus/icons-vue'
 import { api } from '../api'
-import WaterBackground from '../components/WaterBackground.vue'
 import PublicHeader from '../components/PublicHeader.vue'
 
 const router = useRouter(); const keyword = ref(''); const filter = ref('全部')
@@ -152,11 +152,16 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
 .explore-hero {
   max-width: 1200px;
   margin: auto;
-  padding: 64px 28px 72px;
+  padding: 72px 28px 54px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, .8fr);
+  align-items: end;
+  gap: 40px;
   text-align: left;
 }
 .explore-hero h1 { margin: 0; font-size: clamp(32px, 3.6vw, 44px); color: var(--on-water); line-height: 1.3; }
-.explore-hero > span { display: block; margin: 16px 0 30px; color: var(--on-water-2); font-size: 15.5px; line-height: 1.8; }
+.hero-copy { min-width: 0; }
+.hero-copy > span { display: block; margin-top: 20px; color: var(--on-water-2); font-size: 15px; line-height: 1.85; }
 .explore-hero .el-input { max-width: 560px; }
 
 .library {
@@ -171,27 +176,29 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
 .filter-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0; }
 .filter-row :deep(.el-button.on-water) { color: var(--on-water-2); }
 
-.course-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.course-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 /* 载体走全站统一的工作面语汇(.water-deck,定义在 styles.css):
    自上而下的内光 + 1px 上边缘高光 + 落在面上的光斑 + 微透出后面的水。
    本页只补布局与悬停,不再本地重写一套背景/描边/阴影。 */
 .public-course {
   display: flex;
   flex-direction: column;
-  min-height: 264px;
-  padding: 22px;
+  min-width: 0;
+  min-height: 288px;
+  padding: 30px;
+  cursor: pointer;
   transition: transform var(--dur) var(--ease-out-quart), border-color var(--dur) var(--ease-out-quart);
 }
-.public-course:hover { transform: translateY(-3px); border-color: var(--accent-line); }
+.public-course:hover { transform: translateY(-5px); border-color: var(--accent-line); }
 .course-top { display: flex; justify-content: space-between; align-items: start; }
-.course-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9px; font-size: 19px; }
+.course-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; font-size: 23px; }
 .blue { background: var(--accent-wash); color: var(--accent-strong); }
 /* 原名 purple(紫),海洋化后改用钢青,类名一并改掉免得名实不符 */
 .steel { background: #e6eff4; color: #33667a; }
 .orange { background: var(--gold-wash); color: var(--gold); }
 .green { background: var(--jade-wash); color: var(--jade); }
-.public-course h3 { margin: 18px 0 8px; color: var(--paper); font-size: 16.5px; }
-.public-course p { color: var(--ink-2); font-size: 13.5px; line-height: 1.7; margin: 0; }
+.public-course h3 { margin: 24px 0 12px; color: var(--paper); font-size: 24px; line-height: 1.4; overflow-wrap: anywhere; }
+.public-course p { color: var(--ink-2); font-size: 14px; line-height: 1.8; margin: 0; overflow-wrap: anywhere; }
 .doc-count { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: auto; padding: 20px 0 14px; color: var(--ink-3); font-size: 13px; }
 .doc-count .owner { color: var(--ink-3); }
 .public-course > .el-button { align-self: start; }
@@ -249,23 +256,26 @@ const login = () => router.push({ path:'/login', query:{ tab:'login' } })
 
 .drawer-intro { color: var(--ink-2); line-height: 1.7; margin-top: 0; }
 .drawer-loading { display: flex; justify-content: center; padding: 30px 0; color: var(--ink-3); }
-.doc-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 0; border-bottom: 1px solid var(--line); }
+.doc-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.doc-item > div { min-width: 0; overflow-wrap: anywhere; }
+.doc-item > .el-button { flex-shrink: 0; }
 .doc-item strong { margin-left: 8px; color: var(--paper); }
 .doc-item p { margin: 8px 0 0; color: var(--ink-2); font-size: 13px; line-height: 1.65; }
 .reading-source { color: var(--ink-3); font-size: 12.5px; margin: 0 0 10px; }
 .reading-content { white-space: pre-wrap; line-height: 1.9; color: var(--paper); }
 
-@media (max-width: 900px) { .course-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .explore-hero { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
 @media (max-width: 600px) {
   .explore-hero { padding: 44px 20px 52px; }
   .explore-hero h1 { font-size: 30px; }
   .library { padding: 8px 20px 30px; }
   .copyright-note { padding: 0 20px 28px; }
   .course-grid { grid-template-columns: minmax(0, 1fr); }
+  .public-course { padding: 24px; min-height: 270px; }
   .guest-notice { display: block; padding: 36px 20px; }
   .guest-notice > div { padding-left: 44px; }
   .guest-notice .el-button { margin-top: 20px; }
   .library-head { align-items: start; gap: 15px; }
-  .library-head .el-button { display: none; }
+  .library-head .el-button { white-space: normal; height: auto; text-align: left; }
 }
 </style>

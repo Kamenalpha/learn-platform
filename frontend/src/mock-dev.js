@@ -5,23 +5,25 @@ import request from './utils/request'
 console.info('[mock] 已启用演示数据模式,所有接口返回内置示例数据')
 
 const courses = [
-  { course_id: 1, course_name: '数字图像处理', description: '数字媒体技术专业核心课程:图像变换、图像增强、图像分割、特征提取等', doc_count: 4 },
-  { course_id: 2, course_name: '计算机图形学', description: '图形绘制管线、几何造型、真实感渲染、交互技术等', doc_count: 2 },
-  { course_id: 3, course_name: '数字视频处理', description: '视频编码、运动估计、目标跟踪、视频结构化分析等', doc_count: 1 }
+  { course_id: 1, subject_id: 1, subject_name: '数字媒体技术', owner_id: 1, visibility: 1, audit_status: 1, course_name: '数字图像处理', description: '数字媒体技术专业核心课程:图像变换、图像增强、图像分割、特征提取等', doc_count: 3 },
+  { course_id: 2, subject_id: 1, subject_name: '数字媒体技术', owner_id: 1, visibility: 1, audit_status: 1, course_name: '计算机图形学', description: '图形绘制管线、几何造型、真实感渲染、交互技术等', doc_count: 1 },
+  { course_id: 3, subject_id: 1, subject_name: '数字媒体技术', owner_id: 1, visibility: 1, audit_status: 1, course_name: '数字视频处理', description: '视频编码、运动估计、目标跟踪、视频结构化分析等', doc_count: 1 }
 ]
 
 const docs = [
-  { docId: 1, courseId: 1, docTitle: '第2章 数字图像处理基础.pptx', fileType: 'ppt', parseStatus: 1, chunkCount: 38, fileSize: 5242880, failReason: null, createTime: '2026-08-28 10:20:00' },
-  { docId: 2, courseId: 1, docTitle: '第3章 图像增强与直方图均衡化.pdf', fileType: 'pdf', parseStatus: 1, chunkCount: 52, fileSize: 3145728, failReason: null, createTime: '2026-08-28 14:05:00' },
-  { docId: 3, courseId: 1, docTitle: '第4章 图像复原(扫描版).pdf', fileType: 'pdf', parseStatus: 2, chunkCount: 0, fileSize: 8912896, failReason: '扫描版PDF无文本层,暂不支持OCR解析', createTime: '2026-08-29 09:12:00' },
-  { docId: 4, courseId: 2, docTitle: '第5章 渲染管线与着色.docx', fileType: 'word', parseStatus: 1, chunkCount: 45, fileSize: 2097152, failReason: null, createTime: '2026-08-29 16:40:00' },
-  { docId: 5, courseId: 3, docTitle: '第6章 视频编码基础讲义.txt', fileType: 'txt', parseStatus: 0, chunkCount: 0, fileSize: 52480, failReason: null, createTime: '2026-08-30 10:02:00' }
+  { resourceId: 1, userId: 1, courseId: 1, chapterId: 11, title: '第2章 数字图像处理基础.pptx', fileType: 'ppt', parseStatus: 1, chunkCount: 1, fileSize: 5242880, visibility: 1, auditStatus: 1, failReason: null, createTime: '2026-08-28 10:20:00' },
+  { resourceId: 2, userId: 1, courseId: 1, chapterId: 12, title: '第3章 图像增强与直方图均衡化.pdf', fileType: 'pdf', parseStatus: 1, chunkCount: 3, fileSize: 3145728, visibility: 1, auditStatus: 1, failReason: null, createTime: '2026-08-28 14:05:00' },
+  { resourceId: 3, userId: 1, courseId: 1, title: '第4章 图像复原(扫描版).pdf', fileType: 'pdf', parseStatus: 2, chunkCount: 0, fileSize: 8912896, visibility: 1, auditStatus: 1, failReason: '演示扫描件未解析', createTime: '2026-08-29 09:12:00' },
+  { resourceId: 4, userId: 1, courseId: 2, chapterId: 21, title: '第5章 渲染管线与着色.docx', fileType: 'word', parseStatus: 1, chunkCount: 1, fileSize: 2097152, visibility: 1, auditStatus: 1, failReason: null, createTime: '2026-08-29 16:40:00' },
+  { resourceId: 5, userId: 1, courseId: 3, chapterId: 31, title: '第6章 视频编码基础讲义.txt', fileType: 'txt', parseStatus: 0, chunkCount: 0, fileSize: 52480, visibility: 1, auditStatus: 1, failReason: null, createTime: '2026-08-30 10:02:00' }
 ]
 
 const chunks = [
-  { chunkId: 1, docId: 2, chunkIndex: 0, pageNum: 1, content: '第3章 图像增强。图像增强的目的是改善图像的视觉效果,或使图像更适合于人或机器进行分析处理。增强技术可分为空间域方法与频率域方法两大类:空间域方法直接对像素灰度值操作,频率域方法则先经傅里叶变换到频域再处理。' },
-  { chunkId: 2, docId: 2, chunkIndex: 1, pageNum: 41, content: '直方图均衡化(Histogram Equalization)是以累积分布函数为基础的灰度变换方法。设原图像灰度 r 的概率密度为 p_r(r),变换公式为 s = T(r) = (L-1)∫p_r(w)dw。均衡化后灰度级近似均匀分布,动态范围被拉开,图像整体对比度显著增强。' },
-  { chunkId: 3, docId: 2, chunkIndex: 2, pageNum: 42, content: '直方图均衡化的局限性:它对整幅图像使用同一变换,属于全局增强,当图像中存在明显明暗差异的区域时,可能造成局部区域过增强或噪声放大。改进方法是自适应直方图均衡化(CLAHE),将图像分块并对每块限制对比度后分别均衡化。' }
+  { chunkId: 1, resourceId: 2, chunkIndex: 0, pageNum: 1, content: '第3章 图像增强。图像增强的目的是改善图像的视觉效果,或使图像更适合于人或机器进行分析处理。增强技术可分为空间域方法与频率域方法两大类:空间域方法直接对像素灰度值操作,频率域方法则先经傅里叶变换到频域再处理。' },
+  { chunkId: 2, resourceId: 2, chunkIndex: 1, pageNum: 41, content: '直方图均衡化(Histogram Equalization)是以累积分布函数为基础的灰度变换方法。设原图像灰度 r 的概率密度为 p_r(r),变换公式为 s = T(r) = (L-1)∫p_r(w)dw。均衡化后灰度级近似均匀分布,动态范围被拉开,图像整体对比度显著增强。' },
+  { chunkId: 3, resourceId: 2, chunkIndex: 2, pageNum: 42, content: '直方图均衡化的局限性:它对整幅图像使用同一变换,属于全局增强,当图像中存在明显明暗差异的区域时,可能造成局部区域过增强或噪声放大。改进方法是自适应直方图均衡化(CLAHE),将图像分块并对每块限制对比度后分别均衡化。' },
+  { chunkId: 12, resourceId: 1, chunkIndex: 0, pageNum: 17, content: '灰度变换:线性变换、对数变换、幂律(伽马)变换与直方图修正。直方图修正是增强图像对比度的重要手段。' },
+  { chunkId: 21, resourceId: 4, chunkIndex: 0, pageNum: null, content: '渲染管线分为应用程序阶段、几何阶段和光栅化阶段。几何阶段完成顶点变换、投影与裁剪。' }
 ]
 
 const source1 = { docId: 2, docTitle: '第3章 图像增强与直方图均衡化.pdf', page: 42, chunkId: 3, score: 0.892, snippet: '直方图均衡化的局限性:它对整幅图像使用同一变换,属于全局增强……改进方法是自适应直方图均衡化(CLAHE),将图像分块并对每块限制对比度后分别均衡化。' }
@@ -177,6 +179,8 @@ const communityPosts = [
   { post_id: 3, type: 1, title: '渲染管线的三个阶段,几何阶段到底做了什么?', content: '课本写"顶点变换、投影、裁剪",但我不太清楚裁剪发生在投影之前还是之后,求指点。', audit_status: 0, like_count: 3, comment_count: 0, view_count: 27, author_name: '张同学', create_time: '2026-10-09 09:41:00' }
 ]
 
+communityPosts.forEach((post, i) => { post.user_id = i + 3 })
+
 const communityDetail = {
   1: {
     post: communityPosts[0],
@@ -222,6 +226,52 @@ const reviewAnswers = {
   3: { answer: '预测残差', analysis: '利用相邻帧的时域相关性做运动估计,传输的是残差,从而大幅压低码率。' }
 }
 
+const projectExample = {
+  projectId: 1, userId: 1, projectTitle: '图像增强实验', requirement: '比较直方图均衡化与 CLAHE 的增强效果。',
+  techSolution: '演示方案：以相同输入比较全局均衡化和 CLAHE，观察对比度、噪声与边缘细节。',
+  taskList: JSON.stringify(['准备明暗差异明显的样例图像', '实现灰度映射并比较增强结果', '记录参数与实验结论']),
+  stagePlan: JSON.stringify(['第一阶段：整理资料与实验输入', '第二阶段：完成算法对比', '第三阶段：整理实验报告']),
+  docContent: '演示报告大纲\n1. 实验目标\n2. 图像增强原理\n3. 参数与结果对比\n4. 局限与改进',
+  createTime: '2026-10-08 10:00:00'
+}
+const projects = [projectExample]
+
+// ponytail: 演示只复用固定题库，重复取题满足题量；真实生成与主观题评分仍由后端模型完成。
+const questionBank = {
+  1: [
+    { ...reviewItems[0], ...reviewAnswers[1] },
+    { qtype: 1, stem: '以下哪些属于图像增强方法？', options: ['A. 灰度变换', 'B. 空间滤波', 'C. 直方图均衡化', 'D. 文件重命名'], answer: 'A,B,C', analysis: '灰度变换、空间滤波和直方图均衡化都能改变图像视觉效果。' },
+    { qtype: 2, stem: '全局直方图均衡化对每个图像子块使用不同的 CDF。', options: null, answer: '错', analysis: '全局均衡化对整幅图使用同一个 CDF；CLAHE 才分块处理。' },
+    { qtype: 3, stem: '直方图均衡化的灰度映射依据 ______。', options: null, answer: '累积分布函数', analysis: reviewAnswers[1].analysis },
+    { qtype: 4, stem: '说明直方图均衡化的原理及局限。', options: null, answer, analysis: '说明 CDF 灰度映射、对比度增强和噪声放大，并联系 CLAHE。' }
+  ],
+  2: [{ ...reviewItems[1], ...reviewAnswers[2], answer: '错' },
+    { qtype: 4, stem: records[2].question, options: null, answer: records[2].answer, analysis: '按应用程序、几何、光栅化三个阶段说明职责。' }],
+  3: [{ ...reviewItems[2], ...reviewAnswers[3] },
+    { qtype: 4, stem: records[3].question, options: null, answer: records[3].answer, analysis: '说明时域相关性、运动估计与残差编码。' }]
+}
+const papers = new Map()
+const exams = []
+const mistakes = reviewItems.map((item, i) => ({ ...item, ...reviewAnswers[item.mistakeId], courseId: i + 1, questionId: i + 1, nextReviewTime: null }))
+const likedPosts = new Set()
+let nextId = 1000
+
+const safeQuestions = (questions) => questions.map(({ questionId, qtype, stem, options, difficulty, sourceType }) =>
+  ({ questionId, qtype, stem, options, difficulty, sourceType }))
+
+function makePaper(courseId, count, sourceType = 0, difficulty = 3) {
+  const course = courses.find((c) => c.course_id === Number(courseId))
+  if (!course || !Number.isInteger(count) || count < 1 || count > 20) throw new Error('请选择课程并设置 1–20 道题')
+  const bank = questionBank[course.course_id]
+  const questions = Array.from({ length: count }, (_, i) => ({
+    ...bank[i % bank.length], questionId: ++nextId, difficulty, sourceType
+  }))
+  const paper = { paperId: ++nextId, userId: currentUser.userId, title: '演示练习 · ' + course.course_name,
+    sourceType, difficulty, totalScore: count * 10, durationMin: sourceType === 3 ? 0 : 30 }
+  papers.set(paper.paperId, { paper, questions, courseId: course.course_id })
+  return { paperId: paper.paperId, title: paper.title, questions: safeQuestions(questions) }
+}
+
 // 登录/注册:演示模式也要能进工作台。
 // 少了这一段,路由守卫会因为拿不到 token 把所有人挡在公开页外——而演示环境的价值
 // 恰恰在于能走完「登录 → 下潜 → 工作台」这条链路(工作台的水色与公开页完全不同)。
@@ -233,14 +283,18 @@ function demoUser(username) {
     ? { userId: 2, username: 'student', nickname: '测试学生', role: 0 }
     : { userId: 1, username: username || 'admin', nickname: '管理员', role: 1 }
 }
+let currentUser = demoUser('admin')
 
-async function route(method, url, params, body) {
+async function route(method, url, params, body, headers) {
   if (url === '/auth/login') {
-    const info = demoUser(body?.username)
-    return { token: 'mock-token-' + info.userId, ...info }
+    currentUser = demoUser(body?.username)
+    return { token: 'mock-token-' + currentUser.userId, ...currentUser }
   }
   if (url === '/auth/register') return true
-  if (url === '/auth/me') return demoUser('admin')
+  if (url === '/auth/me') {
+    currentUser = demoUser(String(headers?.Authorization || '').includes('mock-token-2') ? 'student' : 'admin')
+    return currentUser
+  }
   if (url === '/subjects') return subjects
   if (url === '/courses') return courses
   if (/^\/chapters\/course\/\d+$/.test(url)) {
@@ -249,14 +303,105 @@ async function route(method, url, params, body) {
   if (/^\/knowledge-points\/chapter\/\d+$/.test(url)) {
     return knowledgePoints.filter((k) => k.chapterId === Number(url.split('/').pop()))
   }
-  if (url === '/plans') return plans
+  if (url === '/plans') {
+    if (method === 'post') {
+      const plan = { ...body, planId: ++nextId, userId: currentUser.userId, status: 0 }
+      plans.unshift(plan)
+      planTasks[plan.planId] = []
+      return plan
+    }
+    if (method === 'put') {
+      const plan = plans.find((p) => p.planId === Number(body.planId))
+      if (!plan) throw new Error('计划不存在')
+      return Object.assign(plan, body)
+    }
+    return plans
+  }
   if (/^\/plans\/\d+$/.test(url)) {
     const planId = Number(url.split('/').pop())
-    return { ...plans.find((p) => p.planId === planId), tasks: planTasks[planId] || [] }
+    const index = plans.findIndex((p) => p.planId === planId)
+    if (index < 0) throw new Error('计划不存在')
+    if (method === 'delete') {
+      plans.splice(index, 1)
+      delete planTasks[planId]
+      return null
+    }
+    return { plan: plans[index], tasks: planTasks[planId] || [] }
   }
-  if (url === '/community/posts') return communityPosts
+  if (/^\/plans\/\d+\/tasks$/.test(url) && method === 'post') {
+    const planId = Number(url.split('/')[2])
+    if (!planTasks[planId]) throw new Error('计划不存在')
+    const task = { ...body, taskId: ++nextId, planId, done: 0 }
+    planTasks[planId].push(task)
+    return task
+  }
+  if (/^\/plans\/tasks\/\d+(\/toggle)?$/.test(url)) {
+    const taskId = Number(url.split('/')[3])
+    const tasks = Object.values(planTasks).find((list) => list.some((t) => t.taskId === taskId))
+    if (!tasks) throw new Error('任务不存在')
+    const index = tasks.findIndex((t) => t.taskId === taskId)
+    if (method === 'delete') { tasks.splice(index, 1); return null }
+    if (method === 'post' && url.endsWith('/toggle')) {
+      tasks[index].done = tasks[index].done === 1 ? 0 : 1
+      return tasks[index]
+    }
+  }
+  if (url === '/projects') {
+    if (method === 'post') {
+      const project = { ...projectExample, ...body, projectId: ++nextId, userId: currentUser.userId,
+        techSolution: '演示模板：请依据项目需求调整以下图像增强实验方案。', createTime: new Date().toISOString() }
+      projects.unshift(project)
+      return project
+    }
+    return projects
+  }
+  if (/^\/projects\/\d+$/.test(url)) {
+    const index = projects.findIndex((p) => p.projectId === Number(url.split('/').pop()))
+    if (index < 0) throw new Error('项目不存在')
+    if (method === 'delete') { projects.splice(index, 1); return null }
+    return projects[index]
+  }
+  if (url === '/community/posts') {
+    if (method === 'post') {
+      const post = { post_id: ++nextId, user_id: currentUser.userId, type: body.type ?? 0,
+        title: body.title, content: body.content, course_id: body.courseId, audit_status: 0,
+        like_count: 0, comment_count: 0, view_count: 0, author_name: currentUser.nickname, create_time: new Date().toISOString() }
+      communityPosts.unshift(post)
+      communityDetail[post.post_id] = { post, answers: [], comments: [] }
+      return { ...body, postId: post.post_id, userId: currentUser.userId, auditStatus: 0 }
+    }
+    return communityPosts.filter((p) => (params.type == null || p.type === Number(params.type)) &&
+      (params.courseId == null || p.course_id === Number(params.courseId)))
+  }
   if (/^\/community\/posts\/\d+$/.test(url)) {
-    return communityDetail[Number(url.split('/').pop())] || null
+    const detail = communityDetail[Number(url.split('/').pop())]
+    if (!detail) throw new Error('帖子不存在')
+    return detail
+  }
+  if (/^\/community\/posts\/\d+\/(answers|comments|like)$/.test(url) && method === 'post') {
+    const detail = communityDetail[Number(url.split('/')[3])]
+    if (!detail) throw new Error('帖子不存在')
+    if (url.endsWith('/like')) {
+      const key = currentUser.userId + ':' + detail.post.post_id
+      const liked = !likedPosts.has(key)
+      if (liked) likedPosts.add(key); else likedPosts.delete(key)
+      detail.post.like_count += liked ? 1 : -1
+      return liked
+    }
+    const isAnswer = url.endsWith('/answers')
+    const replyId = ++nextId
+    detail[isAnswer ? 'answers' : 'comments'].push({ [isAnswer ? 'answer_id' : 'comment_id']: replyId,
+      user_id: currentUser.userId, author_name: currentUser.nickname, content: body.content, is_accepted: 0 })
+    if (!isAnswer) detail.post.comment_count++
+    return { [isAnswer ? 'answerId' : 'commentId']: replyId, postId: detail.post.post_id,
+      userId: currentUser.userId, content: body.content, isAccepted: 0 }
+  }
+  if (/^\/community\/answers\/\d+\/accept$/.test(url) && method === 'post') {
+    const answerId = Number(url.split('/')[3])
+    const detail = Object.values(communityDetail).find((d) => d.answers.some((a) => a.answer_id === answerId))
+    if (!detail || detail.post.user_id !== currentUser.userId) throw new Error('仅帖主可采纳回答')
+    detail.answers.forEach((a) => { a.is_accepted = a.answer_id === answerId ? 1 : 0 })
+    return null
   }
   if (url === '/assistants') return assistants
   if (url === '/review/due') return { items: reviewItems, dueCount: reviewItems.length }
@@ -269,16 +414,86 @@ async function route(method, url, params, body) {
       : { mastered: false, nextReviewTime: '2026-10-09 21:00:00' }
   }
   if (url === '/docs') return params.courseId ? docs.filter((d) => d.courseId === Number(params.courseId)) : docs
-  if (url === '/docs') return params.courseId ? docs.filter((d) => d.courseId === Number(params.courseId)) : docs
-  if (/^\/docs\/\d+$/.test(url)) return { doc: docs[1], chunks }
+  if (/^\/docs\/\d+(\/file)?$/.test(url)) {
+    const resource = docs.find((d) => d.resourceId === Number(url.split('/')[2]))
+    if (!resource) throw new Error('资料不存在')
+    const content = chunks.filter((c) => c.resourceId === resource.resourceId)
+    if (url.endsWith('/file')) return new Blob(['演示资料文本摘录（非原文件）\n' + resource.title + '\n\n' + content.map((c) => c.content).join('\n\n')], { type: 'text/plain;charset=utf-8' })
+    return { resource, chunks: content }
+  }
   if (url === '/chat/sessions') return sessions
   if (url === '/chat/records') return records
   if (url === '/chat/favorites') return records.filter((r) => r.isFavorite === 1)
-  if (url === '/chat/history') return records
+  if (url === '/chat/history') return records.filter((r) => !params.sessionId || r.sessionId === params.sessionId)
   if (url === '/chat/ask') {
     return { recordId: 129, answer, references: [source1, source2], elapsedMs: 3820 }
   }
-  if (/^\/chat\/\d+\/favorite$/.test(url)) return true
+  if (/^\/chat\/\d+\/favorite$/.test(url)) {
+    const record = records.find((r) => r.recordId === Number(url.split('/')[2]))
+    if (!record) throw new Error('问答记录不存在')
+    record.isFavorite = record.isFavorite === 1 ? 0 : 1
+    return record.isFavorite === 1
+  }
+  if (url === '/exam/generate' && method === 'post') {
+    if (body.resourceId && !docs.some((d) => d.resourceId === Number(body.resourceId) && d.courseId === Number(body.courseId))) throw new Error('资料不属于所选课程')
+    return makePaper(body.courseId, Number(body.count ?? 5), body.sourceType ?? 0, body.difficulty ?? 3)
+  }
+  if (/^\/exam\/paper\/\d+(\/start)?$/.test(url)) {
+    const entry = papers.get(Number(url.split('/')[3]))
+    if (!entry) throw new Error('试卷不存在')
+    const { paper, questions } = entry
+    if (method === 'post' && url.endsWith('/start')) {
+      const startTime = new Date().toISOString()
+      const deadline = paper.durationMin ? new Date(Date.now() + paper.durationMin * 60000).toISOString() : null
+      const exam = { examId: ++nextId, ...paper, startTime, deadline, score: 0, status: 0, endTime: null }
+      exams.unshift(exam)
+      return { examId: exam.examId, paperId: paper.paperId, title: paper.title, startTime, deadline,
+        durationMin: paper.durationMin, questions: safeQuestions(questions) }
+    }
+    return { paper, questions: safeQuestions(questions) }
+  }
+  if (url === '/exam/submit' && method === 'post') {
+    const exam = exams.find((e) => e.examId === Number(body.examId))
+    if (!exam || exam.status !== 0) throw new Error('考试不存在或已经交卷')
+    const { questions, courseId } = papers.get(exam.paperId)
+    const submitted = new Map()
+    for (const a of body.answers || []) {
+      if (!questions.some((q) => q.questionId === a.questionId) || submitted.has(a.questionId)) throw new Error('作答题目不属于试卷或重复提交')
+      submitted.set(a.questionId, String(a.userAnswer ?? ''))
+    }
+    exam.endTime = new Date().toISOString()
+    if (exam.deadline && Date.now() > new Date(exam.deadline).getTime()) {
+      exam.status = 2
+      return { examId: exam.examId, status: 'expired', message: '考试已截止', startTime: exam.startTime, endTime: exam.deadline }
+    }
+    const items = questions.map((q, i) => {
+      const userAnswer = submitted.get(q.questionId) || ''
+      const correct = q.qtype <= 2 && userAnswer.replace(/\s+/g, '').toLowerCase() === q.answer.replace(/\s+/g, '').toLowerCase()
+      if (q.qtype <= 2 && !correct) mistakes.unshift({ mistakeId: ++nextId, questionId: q.questionId,
+        courseId, stem: q.stem, answer: q.answer,
+        analysis: q.analysis, wrongCount: 1, status: 'due', stage: 0, nextReviewTime: null })
+      return { order: i + 1, questionId: q.questionId, qtype: q.qtype, stem: q.stem, options: q.options,
+        userAnswer, correctAnswer: q.answer, analysis: q.analysis, correct, score: correct ? 10 : 0,
+        ...(q.qtype > 2 ? { aiFailed: true, aiScore: 0, aiComment: '演示模式未调用模型，请对照参考答案自评。' } : {}) }
+    })
+    exam.status = 1
+    exam.score = items.reduce((sum, item) => sum + item.score, 0)
+    return { examId: exam.examId, status: 'submitted', score: exam.score, total: questions.length * 10,
+      startTime: exam.startTime, endTime: exam.endTime, items }
+  }
+  if (url === '/exam/exams') return exams
+  if (url === '/exam/mistakes') return mistakes
+  if (/^\/exam\/mistakes\/\d+\/master$/.test(url) && method === 'post') {
+    const index = mistakes.findIndex((m) => m.mistakeId === Number(url.split('/')[3]))
+    if (index < 0) throw new Error('错题不存在')
+    mistakes.splice(index, 1)
+    return null
+  }
+  if (/^\/exam\/mistakes\/\d+\/variants$/.test(url) && method === 'post') {
+    const mistake = mistakes.find((m) => m.mistakeId === Number(url.split('/')[3]))
+    if (!mistake) throw new Error('错题不存在')
+    return makePaper(mistake.courseId, 3, 3)
+  }
   if (url === '/assist/graph') return graph
   if (url === '/assist/exam') return examText
   if (url === '/admin/kb/config') return kbConfig
@@ -293,12 +508,18 @@ async function route(method, url, params, body) {
 }
 
 request.defaults.adapter = async (config) => {
-  const data = await route(
-    (config.method || 'get').toLowerCase(),
-    (config.url || '').replace(/\?.*$/, ''),
-    config.params || {},
-    typeof config.data === 'string' ? JSON.parse(config.data || '{}') : config.data || {}
-  )
+  let data, message = 'success', code = 0
+  try {
+    data = await route(
+      (config.method || 'get').toLowerCase(),
+      (config.url || '').replace(/\?.*$/, ''),
+      config.params || {},
+      (typeof config.data === 'string' ? JSON.parse(config.data || '{}') : config.data) || {},
+      config.headers
+    )
+  } catch (error) { code = 400; message = error.message; data = null }
   await delay(250 + Math.random() * 350) // 模拟网络延迟
-  return { data: { code: 0, message: 'success', data }, status: 200, statusText: 'OK', headers: {}, config, request: {} }
+  // 响应独立于内存数据，避免组件更新收藏/点赞时直接改动“服务端”记录。
+  return { data: config.responseType === 'blob' && data instanceof Blob ? data : { code, message, data: structuredClone(data) },
+    status: 200, statusText: 'OK', headers: {}, config, request: {} }
 }

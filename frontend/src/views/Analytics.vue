@@ -1,20 +1,20 @@
 <template>
-  <div class="page-card">
-    <div class="head">
-      <span class="title">学习画像</span>
+  <div class="user-page" data-page-surface>
+    <header class="page-heading">
+      <div><h2>学习画像</h2><p>回看学习投入，找到下一步值得练习的知识点。</p></div>
       <el-button :loading="loading" @click="load">刷新</el-button>
-    </div>
+    </header>
 
-    <el-row :gutter="12" v-loading="loading">
+    <el-row :gutter="16" v-loading="loading">
       <el-col :xs="12" :sm="8" :md="6" v-for="c in cards" :key="c.label">
-        <div class="stat-card">
+        <div class="stat-card water-deck">
           <div class="stat-value">{{ c.value }}</div>
           <div class="stat-label">{{ c.label }}</div>
         </div>
       </el-col>
     </el-row>
 
-    <div class="block">
+    <section class="block water-deck">
       <div class="block-title">弱项知识点(按错题统计)</div>
       <el-table :data="overview?.weakPoints || []" size="small">
         <el-table-column prop="name" label="知识点" min-width="200" />
@@ -23,9 +23,9 @@
         </el-table-column>
       </el-table>
       <el-empty v-if="!overview?.weakPoints?.length" description="暂无错题数据,先去出题模拟中练习" :image-size="60" />
-    </div>
+    </section>
 
-    <div class="block">
+    <section class="block water-deck">
       <div class="block-title">AI 诊断</div>
       <el-alert type="info" :closable="false" show-icon style="margin-bottom: 8px"
                 title="以下观察来自 AI 批改主观题时的评语,帮你定位薄弱点的具体成因。" />
@@ -42,7 +42,7 @@
       </el-table>
       <el-empty v-if="!loadingDiagnoses && !diagnoses.length" description="暂无 AI 诊断,完成一次含简答题的练习后生成"
                 :image-size="60" />
-    </div>
+    </section>
   </div>
 </template>
 
@@ -97,64 +97,34 @@ onMounted(load)
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.title {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-/* 统计格 = 工作面上的一格"水位":
-   原先只有一圈细描边(1px 线 + 无底色),八个格子排开就是一版单色平铺。
-   现在给它真实的厚度——浅水槽底 + 上边缘高光 + 底部一道强调余线,
-   数字本身承担视觉重量,格子只负责把它托起来。 */
 .stat-card {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--well-line);
-  border-radius: 10px;
-  padding: 16px 14px 18px;
-  margin-bottom: 12px;
-  text-align: center;
-  background:
-    linear-gradient(180deg, var(--surface) 0%, var(--well) 100%);
-  box-shadow: inset 0 1px 0 #fff;
-}
-/* 底部余线:强调色渐隐,只留"这里有个读数"的暗示,不做完整描边 */
-.stat-card::after {
-  content: '';
-  position: absolute;
-  left: 14%;
-  right: 14%;
-  bottom: 0;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: linear-gradient(90deg, transparent, var(--accent-line), transparent);
+  padding: 24px;
+  margin-bottom: 16px;
+  min-height: 128px;
 }
 
 .stat-value {
-  font-size: 22px;
+  font-size: clamp(21px, 2.1vw, 30px);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--accent-strong);
 }
 
 .stat-label {
   color: var(--ink-3);
-  font-size: 12px;
-  margin-top: 4px;
+  font-size: 13px;
+  margin-top: 12px;
 }
 
 .block {
-  margin-top: 12px;
+  padding: 26px;
+  min-width: 0;
 }
 
 .block-title {
   font-weight: 600;
-  margin-bottom: 8px;
+  font-size: 18px;
+  margin-bottom: 20px;
 }
+@media (max-width: 560px) { .stat-card { padding: 18px 14px; min-height: 116px; } .block { padding: 20px; } }
 </style>

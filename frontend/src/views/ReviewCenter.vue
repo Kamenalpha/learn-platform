@@ -1,15 +1,15 @@
 <template>
-  <div class="page-card">
-    <div class="rc-header">
+  <div class="user-page" data-page-surface>
+    <header class="page-heading">
       <div>
-        <h3 class="rc-title">复习中心</h3>
+        <h2>复习中心</h2>
         <p class="rc-tip">
           按间隔重复排期复习错题:先自己回忆,再揭晓答案并如实自评。
           答对逐级拉长间隔,答错 10 分钟后重排;连续答错的题可去「错题本」用变式训练强化。
         </p>
       </div>
       <el-tag v-if="!loading" type="warning" effect="dark">今日到期 {{ dueCount }} 题</el-tag>
-    </div>
+    </header>
 
     <el-alert v-if="dueCount > items.length" type="info" :closable="false" show-icon
               :title="`本次先复习最近到期的 ${items.length} 题,完成后可再次进入继续。`"
@@ -17,7 +17,7 @@
 
     <el-empty v-if="!loading && items.length === 0" description="暂无到期错题,继续保持" />
 
-    <div v-for="(card, i) in items" :key="card.mistakeId" class="rc-item">
+    <div v-for="(card, i) in items" :key="card.mistakeId" class="rc-item water-deck">
       <div class="rc-item-head">
         <span class="rc-item-title">第 {{ i + 1 }} 题 · {{ typeName(card.qtype) }}</span>
         <el-tag size="small" :type="statusTag(card.status)">{{ statusText(card.status) }}</el-tag>
@@ -120,49 +120,23 @@ onMounted(load)
 </script>
 
 <style scoped>
-.rc-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-/* 窄屏下右侧的"今日到期"标签会和说明文字抢空间,把说明挤到一百来像素、折成九行。
-   flex: 1 1 260px 让文字块优先占宽,min-width: 0 才允许它正常参与收缩。 */
-.rc-header > div {
-  flex: 1 1 260px;
-  min-width: 0;
-}
-
-.rc-title {
-  margin: 0 0 6px;
-  font-size: 17px;
-}
-
 .rc-tip {
-  margin: 0;
-  color: var(--mist);
-  font-size: 13px;
-  line-height: 1.7;
   max-width: 720px;
 }
 
-/* 待复习条目:面板内的次级容器(有底色) */
 .rc-item {
-  background: var(--well);
-  border: 1px solid var(--well-line);
-  border-radius: 8px;
-  padding: 14px;
-  margin-bottom: 12px;
+  width: 100%;
+  max-width: 920px;
+  padding: 28px;
 }
 
 .rc-item-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 22px;
 }
 
 .rc-item-title {
@@ -171,28 +145,33 @@ onMounted(load)
 }
 
 .rc-stem {
-  font-size: 14px;
-  line-height: 1.7;
-  margin-bottom: 6px;
+  font-size: 16px;
+  line-height: 1.9;
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
 }
 
 .rc-options {
-  color: var(--mist);
-  font-size: 13px;
-  line-height: 1.8;
-  margin-bottom: 6px;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.9;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--well);
+  margin-bottom: 16px;
 }
 
 .rc-meta {
   color: var(--mist);
   font-size: 12px;
-  margin-bottom: 10px;
+  margin-bottom: 20px;
 }
 
 .rc-answer {
   border-top: 1px dashed var(--line);
-  padding-top: 10px;
-  margin-bottom: 10px;
+  padding-top: 20px;
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
 }
 
 .rc-line {
@@ -208,6 +187,8 @@ onMounted(load)
 
 .rc-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
+@media (max-width: 560px) { .rc-item { padding: 20px; } .rc-options { padding: 12px; } }
 </style>

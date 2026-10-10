@@ -1,801 +1,301 @@
 <template>
-  <div class="home-page" :class="{ 'intro-play': intro }">
-    <!-- 全站统一的水体背景(见 components/WaterBackground.vue) -->
-    <WaterBackground />
-    <!-- 入场帘幕:对应参考站"门禁淡出揭开粒子场"的那一下,本页改为水幕上提 -->
-    <div v-if="intro" class="sea-veil" aria-hidden="true"></div>
-    <!-- 入场:一次性的下潜水幕(仅"通过网址直达首页"时出现) -->
-    <div v-if="intro" class="sea-wash" aria-hidden="true"></div>
-
-    <PublicHeader class="sink" active="/" />
-
-    <main class="sink">
-      <!-- 首屏:左文案 + 右真实回答预览(引用溯源签名) -->
-      <section class="hero">
-        <div class="hero-copy">
-          <h1>把每一次学习，<br>沉淀成自己的知识。</h1>
-          <p class="hero-description">面向所有学习者的全学科知识平台：未登录也能浏览公开课程、阅读每日知识资讯；登录后上传教材构建个人知识库，AI 回答附带原文引用。</p>
-          <div class="hero-badges">
-            <span class="badge"><el-icon><User /></el-icon>游客可学 · 无需登录</span>
-            <span class="badge"><el-icon><Bell /></el-icon>每日 9:00 更新知识资讯</span>
-            <span class="badge"><el-icon><Reading /></el-icon>全学科 · 不止计算机</span>
-          </div>
-          <div class="hero-actions">
-            <el-button type="primary" size="large" @click="goExplore">开始探索<el-icon><Right /></el-icon></el-button>
-            <el-button size="large" class="ghost-btn on-water" @click="goLogin">已有账号，去登录</el-button>
-          </div>
+  <div class="home-page">
+    <PublicHeader active="/" />
+    <main class="home-content" data-page-surface>
+      <section class="hero" aria-labelledby="home-title">
+        <div>
+          <h1 id="home-title">把每一次学习，沉淀成自己的知识。</h1>
+          <p class="hero-description">整理教材、提问、练习，让知识逐步积累。</p>
+          <RouterLink class="explore-link" to="/explore">开始探索 <el-icon><Right /></el-icon></RouterLink>
+          <p class="guest-note">公开课程与知识资讯，无需登录即可阅读。</p>
         </div>
-
-        <div class="hero-visual" aria-hidden="true">
-          <div class="answer-card">
-            <div class="answer-q">直方图均衡化的作用是什么？</div>
-            <div class="answer-body">
-              直方图均衡化通过灰度累积分布函数拉伸图像的动态范围，从而提升整体对比度。
-            </div>
-            <div class="answer-cites">
-              <span class="cite-chip"><el-icon :size="12"><Document /></el-icon>《图像增强与直方图均衡化》· PDF</span>
-              <span class="cite-chip"><el-icon :size="12"><Document /></el-icon>《数字图像处理基础》· 课件</span>
-            </div>
-            <div class="answer-source">
-              <span class="source-dot"></span>
-              <span>回答依据 2 份已入库教材，可点击引用查看原文</span>
-            </div>
-          </div>
-        </div>
+        <p class="hero-note">属于你的资料，<br>成为有依据的回答。</p>
       </section>
 
-      <!-- 平台特点:自动轮换展示 -->
-      <section class="showcase">
-        <div class="section-head">
-          <h2>把学、练、测、交流、做项目串成一条链路</h2>
-          <p>以 RAG 为核心能力，平台围绕学习者真实需求，提供以下关键特性。</p>
-        </div>
+      <section id="features" class="module-space" aria-label="平台模块">
+        <div class="primary-cards">
+          <RouterLink to="/kb" class="module-card knowledge-card" data-card-link>
+            <span class="card-arrow" aria-hidden="true"><el-icon><Right /></el-icon></span>
+            <div class="card-heading">
+              <span class="module-icon"><el-icon><Document /></el-icon></span>
+              <div><h2 data-card-title>我的知识库</h2><p>上传教材，按课程整理资料。</p></div>
+            </div>
+            <div class="file-formats" aria-label="支持 PDF、Word、PPT、TXT">
+              <span><b>PDF</b>教材</span><span><b>Word</b>文档</span><span><b>PPT</b>课件</span><span><b>TXT</b>笔记</span>
+            </div>
+            <div class="book-stack" aria-hidden="true">
+              <div class="book-sheet book-back"></div>
+              <div class="book-sheet book-middle"></div>
+              <div class="book-sheet book-front"><span>让知识<br>更有条理</span><i></i></div>
+            </div>
+            <span class="card-enter">进入知识库 <el-icon><Right /></el-icon></span>
+          </RouterLink>
 
-        <el-carousel
-          class="feature-carousel"
-          :interval="4500"
-          height="320px"
-          arrow="always"
-          indicator-position="outside"
-          trigger="click"
-          aria-label="平台特点介绍"
-        >
-          <el-carousel-item v-for="item in highlights" :key="item.title">
-            <article class="slide">
-              <div class="slide-main">
-                <div class="slide-icon"><el-icon :size="30"><component :is="item.icon" /></el-icon></div>
-                <h3 class="slide-title">{{ item.title }}</h3>
-                <p class="slide-desc">{{ item.desc }}</p>
-                <ul class="slide-points">
-                  <li v-for="p in item.points" :key="p"><span class="dot"></span>{{ p }}</li>
-                </ul>
+          <RouterLink to="/chat" class="module-card ai-card" data-card-link>
+            <span class="card-arrow" aria-hidden="true"><el-icon><Right /></el-icon></span>
+            <div class="card-heading">
+              <span class="module-icon"><el-icon><ChatLineSquare /></el-icon></span>
+              <div><h2 data-card-title>AI 智能问答</h2><p>基于你的教材资料，提供有据可依的回答。</p></div>
+            </div>
+            <div class="chat-preview" aria-label="回答示意">
+              <span class="preview-label">回答示意</span>
+              <div class="chat-question">直方图均衡化的作用是什么？</div>
+              <div class="chat-answer">
+                <p>拉伸灰度分布，提升图像整体对比度。<span class="citation">[1]</span></p>
+                <span class="source-label"><el-icon><Document /></el-icon>引用 · 教材原文</span>
               </div>
-              <div class="slide-visual" aria-hidden="true">
-                <div class="orb orb-a"></div>
-                <div class="orb orb-b"></div>
-                <div class="visual-card">
-                  <el-icon :size="48"><component :is="item.icon" /></el-icon>
-                </div>
+            </div>
+          </RouterLink>
+        </div>
+
+        <div class="secondary-cards">
+          <RouterLink v-for="item in modules" :key="item.to" :to="item.to"
+            class="module-card small-card" :class="item.type" data-card-link>
+            <div class="card-heading">
+              <span class="module-icon"><el-icon><component :is="item.icon" /></el-icon></span>
+              <div><h2 data-card-title>{{ item.title }}</h2><p>{{ item.description }}</p></div>
+            </div>
+            <div v-if="item.type === 'plan-card'" class="module-art plan-art" aria-hidden="true">
+              <div class="task-sheet"><span v-for="i in 3" :key="i"><i>✓</i><b></b></span></div>
+              <span class="art-note">按计划<br>一步步前进</span>
+            </div>
+            <div v-else-if="item.type === 'exam-card'" class="module-art exam-art" aria-hidden="true">
+              <div class="exam-sheet exam-sheet-back"></div>
+              <div class="exam-sheet exam-sheet-front">
+                <i></i><span v-for="letter in ['A', 'B', 'C']" :key="letter"><b>{{ letter }}</b><i></i></span>
               </div>
-            </article>
-          </el-carousel-item>
-        </el-carousel>
-      </section>
-
-      <!-- 平台模块:非均质 bento -->
-      <section id="features" class="features">
-        <div class="section-head">
-          <h2>围绕学习全过程设计的核心模块</h2>
-          <p>面向所有学习者、覆盖各学科领域：将资料、练习、计划与成长记录连接起来的一站式学习空间。</p>
-        </div>
-        <div class="bento">
-          <article class="cell cell-wide">
-            <h3>AI 智能问答</h3>
-            <p>基于你的资料进行多轮对话，答案附带可追溯引用。</p>
-            <div class="mini-cites">
-              <span class="cite-chip"><el-icon :size="12"><Document /></el-icon>引用 · 教材原文</span>
-              <span class="cite-chip"><el-icon :size="12"><Document /></el-icon>引用 · 课程笔记</span>
+              <span class="art-note">从练习中<br>巩固知识</span>
             </div>
-          </article>
-          <article class="cell cell-tint">
-            <h3>我的知识库</h3>
-            <p>按课程与知识点整理教材，支持文档上传、解析与检索。</p>
-          </article>
-          <article class="cell">
-            <h3>学习计划</h3>
-            <p>拆解目标与任务，完成打卡并养成稳定的学习节奏。</p>
-          </article>
-          <article class="cell">
-            <h3>出题模拟</h3>
-            <p>依据教材自动出题、限时作答，并获取智能评分反馈。</p>
-          </article>
-          <article class="cell cell-deep">
-            <h3>学习画像</h3>
-            <p>汇总学习时长、进度与薄弱点，明确下一步方向。</p>
-          </article>
-          <article class="cell cell-band">
-            <div class="band-copy">
-              <h3>学习社区</h3>
-              <p>围绕课程和知识点交流讨论，在分享中共同成长。</p>
+            <div v-else-if="item.type === 'analytics-card'" class="module-art analytics-art" aria-hidden="true">
+              <div class="chart-bars"><i v-for="i in 5" :key="i"></i></div><div class="chart-ring"></div>
+              <span class="art-note">发现薄弱点<br>持续进步</span>
             </div>
-            <span class="band-note">课程问答 · 笔记分享 · 同伴互助</span>
-          </article>
+            <div v-else class="module-art community-art" aria-hidden="true">
+              <div class="message-sheet"><i></i><span><b></b><b></b></span></div>
+              <div class="message-sheet message-sheet-back"><i></i><span><b></b><b></b></span></div>
+              <span class="art-note">在交流中<br>看见更多思考</span>
+            </div>
+            <span class="card-enter">进入 <el-icon><Right /></el-icon></span>
+          </RouterLink>
         </div>
       </section>
 
-      <!-- 学习路径:横向三步,序号承载顺序信息 -->
-      <section id="path" class="path">
-        <div class="section-head">
-          <h2>从资料到能力，让学习过程看得见</h2>
-          <p>平台通过 RAG 技术理解你的课程资料，让 AI 的每一次回答都有可追溯的依据。</p>
-        </div>
-        <ol class="path-steps">
+      <section id="path" class="learning-path" aria-labelledby="path-title">
+        <div class="path-heading"><h2 id="path-title">从资料到能力</h2><p>面向各学科的学习，把学、练、测与交流连起来。</p></div>
+        <ol>
           <li v-for="(step, index) in steps" :key="step.title">
-            <span class="step-num">{{ index + 1 }}</span>
-            <div class="step-body">
-              <h3>{{ step.title }}</h3>
-              <p>{{ step.description }}</p>
-            </div>
+            <span class="step-number">0{{ index + 1 }}</span>
+            <div><h3>{{ step.title }}</h3><p>{{ step.description }}</p></div>
           </li>
         </ol>
       </section>
     </main>
-
-    <footer class="sink">
+    <footer class="home-footer">
       <p>学习平台 · 让每一份努力都有积累</p>
-      <p class="footer-note">公开内容由用户上传公开与每日资讯抓取生成，均标明来源，版权归原作者所有；如若侵权，可联系删除。</p>
+      <p>公开内容均标明来源，版权归原作者所有；如若侵权，可联系删除。</p>
     </footer>
   </div>
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import {
-  Bell, Connection, Collection, EditPen, ChatLineSquare, Files,
-  Document, Reading, Right, User
-} from '@element-plus/icons-vue'
-import { claimHomeIntro } from '../utils/entryIntro'
-import WaterBackground from '../components/WaterBackground.vue'
+import { Calendar, ChatLineSquare, DataAnalysis, Document, EditPen, Right, User } from '@element-plus/icons-vue'
 import PublicHeader from '../components/PublicHeader.vue'
 
-const router = useRouter()
-
-// 入场动画:在 setup 里同步决定,让首帧就带上 .intro-play,
-// 避免"先按常态渲染一帧、再跳回动画起始帧"的闪动。
-const intro = ref(claimHomeIntro())
-let introTimer = null
-if (intro.value) {
-  // 动画最长路径 = 最大错落延迟(.52s) + 单元素时长(.78s) ≈ 1.3s。
-  // 1.9s 后卸掉入场状态:释放 will-change 占用的合成层,
-  // 并确保 hover 等常态交互不再被动画填充值压住。
-  introTimer = window.setTimeout(() => { intro.value = false }, 1900)
-}
-onBeforeUnmount(() => {
-  if (introTimer) {
-    window.clearTimeout(introTimer)
-  }
-})
-
-// 首页是深海层。标记 <html data-water="abyss"> 这件事**不在这里做**:
-// 水层由路由在 afterEach 里统一写(见 utils/water.js),浏览器表面(滚动条/选区/
-// 焦点环)也按同一组 token 切换,本页因此不再需要自己维护 theme-deep 的挂载与摘除。
-onMounted(() => {
-  armReveals()
-})
-onBeforeUnmount(() => {
-  if (revealObserver) {
-    revealObserver.disconnect()
-  }
-})
-
-// 滚动揭示(参考站的位移揭示,同一套曲线)。
-// 用 IntersectionObserver 而不是 scroll 监听——后者每帧触发、移动端会掉帧。
-//
-// 两处防护:
-//   ① 入场动画进行中不启用(两套编排会打架,入场已负责首屏);
-//   ② 隐藏态依赖页面上的 .reveal-armed 开关,而该开关只在 JS 真的挂上观察器时才加。
-//      这样即使脚本失效或 IntersectionObserver 不可用,内容也不会被永久藏在 opacity:0
-//      ——这是比"少动一点"更重要的安全属性,所以保留;而"减少动态效果就不揭示"
-//      交给 CSS 层(styles.css 的豁免段),JS 不再重复判断一次。
-let revealObserver = null
-
-function armReveals() {
-  const page = document.querySelector('.home-page')
-  if (!page || intro.value) return
-  if (typeof IntersectionObserver === 'undefined') return
-  const targets = Array.from(
-    page.querySelectorAll('.section-head, .cell, .slide, .path-steps li')
-  )
-  if (!targets.length) return
-
-  // 错落序号先算好(此时还不隐藏,只是准备)
-  const seen = new Map()
-  targets.forEach((el) => {
-    const key = el.parentElement
-    const i = seen.get(key) || 0
-    seen.set(key, i + 1)
-    el.style.setProperty('--reveal-i', String(Math.min(i, 6)))
-  })
-
-  // 关键:一开始**不上隐藏态**。等观察器的第一个回调证明它确实在投递,
-  // 才给"尚未进入视口"的元素加 .reveal 并挂上 .reveal-armed 开关。
-  //
-  // 为什么这样设计:实测本机内置浏览器根本不投递 IO 回调(一个完全在视口内的元素
-  // 1.5s 内零回调),而用户恰好就是在这个环境里看页面。若先隐藏再等 IO 揭示,
-  // 一旦 IO 失效,卡片会永远停在 opacity:0 —— 那是空白区,比没有动效糟糕得多。
-  // 倒过来之后:IO 正常 → 正常的滚动揭示;IO 失效 → 页面就是静态的,内容始终可见。
-  let proved = false
-  revealObserver = new IntersectionObserver((entries) => {
-    if (!proved) {
-      proved = true
-      entries.forEach((entry) => {
-        // 已在视口的保持可见(绝不"先隐后显"),其余的等滚到时再揭示
-        if (!entry.isIntersecting) entry.target.classList.add('reveal')
-      })
-      page.classList.add('reveal-armed')
-    }
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return
-      entry.target.classList.add('is-revealed')
-      revealObserver.unobserve(entry.target)
-    })
-  }, { rootMargin: '0px 0px -12% 0px', threshold: 0.15 })
-  targets.forEach((t) => revealObserver.observe(t))
-}
-
-// 首页自动轮换的平台特点介绍
-const highlights = [
-  {
-    icon: Connection,
-    title: '可溯源的 AI 回答',
-    desc: '基于你的资料多轮对话，每个结论都附带 [1][2] 引用，点击即可定位教材原文，从根本上抑制凭空编造。',
-    points: ['引用原文', '一键溯源', '防幻觉生成']
-  },
-  {
-    icon: Collection,
-    title: '个人知识库自由构建',
-    desc: '上传 PDF / Word / PPT / TXT，按学科 → 课程 → 章节 → 知识点四级整理，扫描件自动 OCR 解析分块入库。',
-    points: ['四级分类', '扫描件 OCR', '可见性管理']
-  },
-  {
-    icon: Bell,
-    title: '每日知识资讯',
-    desc: '系统每日 9:00 自动抓取公开资讯源（知乎日报 / 少数派 / 36氪 等），强制标注来源，游客也能免费阅读。',
-    points: ['定时抓取', '来源标注', '无需登录']
-  },
-  {
-    icon: EditPen,
-    title: '学练测一体',
-    desc: '依据教材自动出题、限时模拟作答，客观题自动判分 + 主观题 AI 评分并附评语，错题自动归入错题本。',
-    points: ['自动出题', 'AI 评分', '错题本']
-  },
-  {
-    icon: ChatLineSquare,
-    title: '学习社区互助',
-    desc: '围绕课程与知识点发起提问、分享笔记，回答可被采纳为最佳答案，在同伴互助中把知识学得更扎实。',
-    points: ['问答采纳', '笔记分享', '同伴互助']
-  },
-  {
-    icon: Files,
-    title: '项目全程陪跑',
-    desc: 'AI 拆解需求 → 技术方案 → 任务清单 → 阶段计划 → 报告框架，每一步产出都沉淀为可复用的项目档案。',
-    points: ['需求拆解', '任务清单', '成果档案']
-  }
+const modules = [
+  { to: '/plan', type: 'plan-card', icon: Calendar, title: '学习计划', description: '拆解目标，安排学习任务。' },
+  { to: '/exam', type: 'exam-card', icon: EditPen, title: '出题模拟', description: '依据教材出题，检验掌握程度。' },
+  { to: '/analytics', type: 'analytics-card', icon: DataAnalysis, title: '学习画像', description: '查看学习记录与薄弱知识点。' },
+  { to: '/community', type: 'community-card', icon: User, title: '学习社区', description: '分享笔记，讨论课程问题。' }
 ]
-
 const steps = [
-  { title: '建立专属资料库', description: '上传教材与笔记，按你的课程结构归类。' },
-  { title: '获取有依据的帮助', description: '向 AI 提问，快速定位资料中的关键内容。' },
-  { title: '练习、复盘与成长', description: '用计划和测验巩固知识，持续观察学习成果。' }
+  { title: '整理资料', description: '上传教材与笔记，建立自己的课程知识库。' },
+  { title: '提问与练习', description: '获取附带原文引用的回答，用测验巩固知识。' },
+  { title: '复盘与积累', description: '跟进学习计划，观察薄弱点，继续下一步。' }
 ]
-const goExplore = () => router.push('/explore')
 </script>
 
 <style scoped>
-/* ============================================================
-   首页 = 沉浸式海底场景
-   与内页(浅海白底)刻意形成对比:首页是"水面之下",内页是"水面之上"。
-   色值集中在 styles.css 的 --deep-* 一组 token,此处不散落硬编码。
+.home-page { position: relative; color: var(--on-water); }
+.home-content { width: min(1440px, 100%); margin: 0 auto; padding: 0 5%; }
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 44px 0 26px; }
+.hero h1 { margin: 0; font-size: clamp(28px, 3.1vw, 43px); line-height: 1.3; letter-spacing: -.04em; font-weight: 650; text-wrap: balance; }
+.hero-description { margin: 12px 0 20px; color: var(--on-water-2); font-size: clamp(16px, 1.4vw, 20px); line-height: 1.6; }
+.explore-link { display: inline-flex; align-items: center; gap: 20px; padding: 11px 23px; border-radius: 999px; background: var(--deep-surface-light); color: var(--deep-ink); font-size: 15px; font-weight: 600; text-decoration: none; box-shadow: 0 6px 24px rgba(var(--water-beam), .14); transition: transform var(--dur-fast) var(--ease-out-quart), box-shadow var(--dur-fast); }
+.explore-link:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(var(--water-beam), .25); }
+.guest-note { margin: 12px 0 0; color: var(--on-water-3); font-size: 12px; line-height: 1.6; }
+.hero-note { flex: none; padding-left: 30px; margin: 0 2% 0 0; border-left: 1px solid var(--water-line); color: var(--on-water-3); font-size: 13px; letter-spacing: .16em; line-height: 2; }
+.module-space { scroll-margin-top: 90px; padding-top: 10px; }
+.primary-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); align-items: end; padding: 0 8px 12px; }
+.module-card { --card-tilt: 0deg; display: block; position: relative; min-width: 0; border: 1px solid var(--water-line); border-radius: 22px; text-decoration: none; color: var(--on-water); background: linear-gradient(145deg, var(--water-glass-2), var(--water-glass)); box-shadow: var(--water-shadow), inset 0 1px 0 var(--water-hi); backdrop-filter: blur(14px); transform: rotate(var(--card-tilt)); transition: transform var(--dur-mid) var(--ease-out-quart), border-color var(--dur-mid), box-shadow var(--dur-mid); }
+.module-card:hover { transform: translateY(-5px) rotate(0deg); border-color: var(--on-water-accent); box-shadow: var(--water-shadow), 0 0 26px rgba(var(--water-beam), .12), inset 0 1px 0 var(--water-hi); }
+.module-card:active { transform: translateY(-1px) scale(.985); }
+.module-card:focus-visible, .explore-link:focus-visible { outline: 3px solid var(--on-water-accent); outline-offset: 6px; }
+.card-heading { display: flex; align-items: center; gap: 18px; position: relative; z-index: 1; }
+.card-heading > div { min-width: 0; }
+.module-icon { flex: none; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 20px; background: var(--water-glass); color: var(--on-water); box-shadow: inset 0 1px 0 var(--water-hi); }
+.module-icon .el-icon { font-size: 34px; }
+.card-heading h2 { margin: 0; font-size: 27px; line-height: 1.4; font-weight: 650; letter-spacing: -.025em; }
+.card-heading p { margin: 7px 0 0; color: var(--on-water-2); line-height: 1.6; font-size: 15px; text-wrap: pretty; }
+.card-arrow { position: absolute; top: 28px; right: 28px; width: 38px; height: 38px; display: grid; place-items: center; background: var(--water-glass); border-radius: 50%; color: inherit; }
+.knowledge-card { --card-tilt: -1.3deg; z-index: 2; min-height: 306px; margin: 24px -46px 0 0; padding: 32px 32px 26px; color: var(--ink); border-color: var(--deck-top); background: radial-gradient(ellipse at 20% 4%, var(--deck-1), transparent 65%), linear-gradient(135deg, var(--deep-surface-light), var(--accent-wash-2)); box-shadow: var(--water-shadow), 0 0 22px rgba(var(--water-beam), .24), inset 0 0 0 1px var(--deck-top); }
+.knowledge-card .card-heading { padding-right: 35px; }
+.knowledge-card .card-heading h2 { font-size: 30px; }
+.knowledge-card .card-heading p { color: var(--ink-2); font-size: 17px; }
+.knowledge-card .module-icon { color: var(--accent-strong); background: var(--deck-sheen); box-shadow: 0 6px 12px rgba(var(--water-beam), .28), inset 0 1px 0 var(--deck-top); }
+.knowledge-card .card-arrow { color: var(--accent-strong); background: var(--accent-ripple); }
+.file-formats { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 9px; margin: 48px 27% 24px 0; }
+.file-formats > span { display: flex; flex-direction: column; gap: 4px; min-width: 57px; padding: 9px 11px; border-radius: 12px; background: var(--deck-sheen); color: var(--ink-2); font-size: 11px; box-shadow: inset 0 1px 0 var(--deck-top); }
+.file-formats b { font-size: 12px; color: var(--accent-strong); font-weight: 650; }
+.card-enter { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 12px; margin-top: auto; font-size: 13px; line-height: 1.5; }
+.book-stack { position: absolute; width: 28%; height: 175px; bottom: 24px; right: 34px; perspective: 500px; pointer-events: none; }
+.book-sheet { position: absolute; width: 82%; height: 90%; bottom: 0; border: 1px solid var(--deck-top); border-radius: 5px 14px 14px 8px; background: linear-gradient(135deg, var(--deck-1), var(--accent-line)); box-shadow: 8px 10px 16px rgba(var(--water-beam), .2); transform: rotateY(-14deg) skewY(5deg); }
+.book-sheet::before { content: ''; position: absolute; height: 14px; width: 55%; top: -13px; left: -1px; border: 1px solid var(--deck-top); border-bottom: 0; border-radius: 12px 14px 0 0; background: var(--deep-surface-light); }
+.book-back { right: -1%; bottom: 13%; opacity: .6; }
+.book-middle { right: 11%; bottom: 6%; opacity: .85; }
+.book-front { right: 25%; display: flex; flex-direction: column; justify-content: center; padding: 20px 15px; color: var(--accent-strong); }
+.book-front span { font-size: 13px; line-height: 1.8; }
+.book-front i { width: 25px; height: 2px; background: var(--accent-line); margin-top: 14px; }
+.ai-card { --card-tilt: 2deg; min-height: 328px; padding: 31px 28px 24px 78px; }
+.ai-card .card-heading { gap: 15px; padding-right: 30px; }
+.ai-card .module-icon { width: 56px; height: 56px; border-radius: 18px; }
+.ai-card .module-icon .el-icon { font-size: 29px; }
+.ai-card .card-heading h2 { font-size: 26px; }
+.ai-card .card-heading p { font-size: 14px; }
+.chat-preview { display: grid; gap: 9px; margin-top: 22px; max-width: 440px; }
+.preview-label { color: var(--on-water-3); font-size: 10px; letter-spacing: .1em; }
+.chat-question { width: fit-content; max-width: 100%; border-radius: 12px 12px 12px 3px; padding: 12px 16px; background: var(--water-glass-2); color: var(--on-water); font-size: 13px; line-height: 1.6; }
+.chat-answer { margin-left: 18px; padding: 13px 16px; border: 1px solid var(--water-line); border-radius: 12px 12px 3px 12px; background: var(--water-glass); }
+.chat-answer p { margin: 0 0 11px; font-size: 13px; line-height: 1.7; }
+.citation { padding-left: 6px; color: var(--on-water-accent); }
+.source-label { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; color: var(--on-water-2); font-size: 11px; border-radius: 5px; background: var(--water-glass); }
+.secondary-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin: 16px 0 0; }
+.small-card { display: flex; flex-direction: column; min-height: 254px; padding: 24px 22px 20px; overflow: hidden; }
+.small-card .card-heading { align-items: flex-start; gap: 12px; }
+.small-card .module-icon { width: 48px; height: 48px; border-radius: 16px; }
+.small-card .module-icon .el-icon { font-size: 27px; }
+.small-card .card-heading h2 { font-size: 21px; line-height: 1.4; }
+.small-card .card-heading p { margin-top: 6px; font-size: 12px; }
+.plan-card { --card-tilt: -.8deg; }
+.exam-card { --card-tilt: 1.2deg; margin-top: 5px; }
+.analytics-card { --card-tilt: -.5deg; }
+.community-card { --card-tilt: 1deg; margin-top: 4px; }
+.module-art { height: 119px; position: relative; margin: 15px 0 12px; color: var(--on-water-accent); pointer-events: none; }
+.art-note { position: absolute; right: -7px; top: 48px; padding: 11px 14px; border: 1px solid var(--water-line); border-radius: 10px; background: var(--water-700); color: var(--on-water-2); font-size: 11px; line-height: 1.8; box-shadow: 0 8px 18px rgba(var(--water-beam), .05); }
+.task-sheet { width: 66%; height: 112px; padding: 15px 14px; border: 1px solid var(--water-line); border-radius: 12px; background: linear-gradient(140deg, var(--water-glass-2), var(--water-glass)); transform: rotate(-5deg); }
+.task-sheet > span { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+.task-sheet i { width: 16px; height: 16px; display: grid; place-items: center; font-style: normal; font-size: 10px; border-radius: 50%; background: var(--on-water-accent); color: var(--water-800); }
+.task-sheet b { display: block; height: 4px; width: 60%; border-radius: 3px; background: var(--water-hi); }
+.task-sheet > span:nth-child(2) b { width: 46%; }
+.exam-sheet { position: absolute; left: 13px; top: 5px; width: 65%; height: 122px; border-radius: 9px; background: linear-gradient(135deg, var(--deep-surface-light), var(--accent-line)); transform: rotate(-7deg); box-shadow: var(--water-shadow); }
+.exam-sheet-back { left: 3px; top: 15px; opacity: .28; transform: rotate(-15deg); }
+.exam-sheet-front { padding: 15px; color: var(--accent-strong); }
+.exam-sheet-front > i { display: block; width: 72%; height: 4px; margin-bottom: 14px; border-radius: 2px; background: var(--accent-line); }
+.exam-sheet-front > span { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; font-size: 9px; }
+.exam-sheet-front > span > i { width: 48%; height: 3px; background: var(--accent-line); border-radius: 2px; }
+.chart-bars { position: absolute; left: 2px; bottom: 8px; display: flex; align-items: end; gap: 7px; width: 53%; height: 85px; }
+.chart-bars i { width: 15%; height: 50%; border-radius: 4px 4px 0 0; background: linear-gradient(var(--on-water-accent), var(--water-glass)); opacity: .64; }
+.chart-bars i:nth-child(2) { height: 76%; }.chart-bars i:nth-child(3) { height: 62%; }.chart-bars i:nth-child(4) { height: 90%; }.chart-bars i:nth-child(5) { height: 100%; }
+.chart-ring { position: absolute; right: 2px; top: 12px; width: 69px; height: 69px; border: 13px solid var(--water-glass-2); border-top-color: var(--on-water-accent); border-right-color: var(--accent-line); border-radius: 50%; transform: rotate(28deg); }
+.analytics-art .art-note { top: 69px; }
+.message-sheet { position: absolute; display: flex; align-items: center; gap: 9px; top: 12px; left: 0; width: 77%; padding: 12px; border: 1px solid var(--water-line); border-radius: 10px 10px 10px 2px; background: var(--water-glass-2); transform: rotate(-3deg); }
+.message-sheet > i { width: 17px; height: 17px; border-radius: 4px 4px 4px 1px; background: var(--on-water-accent); opacity: .7; }
+.message-sheet > span { display: grid; gap: 5px; width: 70%; }.message-sheet b { width: 100%; height: 3px; border-radius: 2px; background: var(--water-hi); }.message-sheet b:last-child { width: 68%; }
+.message-sheet-back { left: 24px; top: 64px; opacity: .45; width: 68%; transform: rotate(2deg); }
+.community-art .art-note { top: 49px; }
+.learning-path { padding: 56px 0 35px; scroll-margin-top: 90px; }
+.path-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 24px; margin-bottom: 24px; }
+.path-heading h2 { margin: 0; font-size: 20px; font-weight: 550; }.path-heading p { margin: 0; color: var(--on-water-3); font-size: 12px; line-height: 1.8; }
+.learning-path ol { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 0; margin: 0; }
+.learning-path li { display: flex; gap: 15px; padding-top: 18px; border-top: 1px solid var(--water-line); }
+.step-number { color: var(--on-water-accent); font-size: 13px; font-variant-numeric: tabular-nums; line-height: 1.8; }.learning-path h3 { margin: 0 0 5px; font-size: 14px; font-weight: 550; }.learning-path li p { margin: 0; color: var(--on-water-3); font-size: 12px; line-height: 1.8; text-wrap: pretty; }
+.home-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; width: min(1440px, 100%); margin: auto; padding: 20px 5% 26px; color: var(--on-water-3); font-size: 11px; line-height: 1.8; }.home-footer p { margin: 0; }
 
-   纵深靠四层叠加,不是一条渐变:
-     ① sea-depth  水面透光 + 水体渐变 + 四周暗角
-     ② sea-caustics 焦散光斑
-     ③ sea-rays   斜向光柱
-     ④ sea-snow   悬浮微粒(近大远小) + sea-bubble 上浮气泡
-   水体的层次语言已抽到 components/WaterBackground.vue,全站共用;
-   本页只保留入场相关的帘幕与水幕。
-   另有 .home-page::after 一层胶片颗粒,压住渐变的"数字感"。
-   ============================================================ */
-.home-page {
-  position: relative;
-  min-height: 100%;
-  color: var(--deep-text);
-  background: var(--deep-bottom);
+@media (max-width: 1180px) {
+  .hero-note { display: none; }
+  .home-content { padding-inline: 4%; }
+  .knowledge-card { padding-inline: 25px; }
+  .knowledge-card .card-heading h2 { font-size: 25px; }
+  .knowledge-card .card-heading p { font-size: 14px; }
+  .knowledge-card .module-icon { width: 54px; height: 54px; }
+  .ai-card { padding-left: 67px; }
+  .ai-card .card-heading { gap: 10px; }
+  .ai-card .card-heading h2 { font-size: 23px; }
+  .ai-card .module-icon { width: 48px; height: 48px; }
+  .card-arrow { top: 24px; right: 22px; width: 32px; height: 32px; }
+  .file-formats { gap: 7px; margin-right: 25%; }
+  .file-formats > span { min-width: 48px; padding-inline: 8px; }
+  .book-stack { right: 24px; width: 25%; height: 158px; }
+  .small-card { padding-inline: 16px; }
+  .small-card .card-heading { gap: 8px; }
+  .small-card .card-heading h2 { font-size: 18px; }
+  .small-card .module-icon { width: 40px; height: 40px; border-radius: 13px; }
+  .small-card .module-icon .el-icon { font-size: 23px; }
+  .secondary-cards { gap: 14px; }
+  .art-note { right: -9px; padding-inline: 10px; }
 }
-
-/* 内容抬到场景层之上(场景是 z-index:0 的定位元素,默认会盖住静态流内内容) */
-/* 内容抬到场景层之上(场景是 z-index:0 的定位元素,默认会盖住静态流内内容)。
-   用显式 .sink 类而不是列标签名:顶栏现在是 components/PublicHeader.vue 组件,
-   列 `.home-page > .topbar` 会静默失效。 */
-.home-page > .sink {
-  position: relative;
-  z-index: 1;
+@media (max-width: 900px) {
+  .hero { padding-top: 34px; }
+  .primary-cards { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 0; }
+  .knowledge-card { --card-tilt: 0deg; min-height: 272px; margin: 0; padding: 28px; }
+  .knowledge-card .card-heading h2 { font-size: 28px; }
+  .knowledge-card .card-heading p { font-size: 16px; }
+  .knowledge-card .module-icon { width: 60px; height: 60px; }
+  .book-stack { width: 25%; height: 166px; right: 36px; bottom: 21px; }
+  .file-formats { margin-top: 34px; margin-bottom: 22px; }
+  .file-formats > span { min-width: 60px; }
+  .ai-card { --card-tilt: 0deg; min-height: 0; padding: 28px; }
+  .ai-card .card-heading h2 { font-size: 25px; }
+  .ai-card .module-icon { width: 54px; height: 54px; }
+  .chat-preview { max-width: 100%; }
+  .chat-answer { margin-left: 30px; }
+  .secondary-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 22px; }
+  .small-card { --card-tilt: 0deg; margin-top: 0; padding: 24px; min-height: 250px; }
+  .small-card .card-heading { gap: 14px; }
+  .small-card .card-heading h2 { font-size: 22px; }
+  .small-card .module-icon { width: 50px; height: 50px; }
+  .art-note { right: 0; }
+  .module-art { max-width: 270px; width: 100%; margin-inline: auto; }
+  .learning-path { padding-top: 44px; }
+  .learning-path ol { gap: 18px; }
 }
-
-/* 胶片颗粒:固定在视口、不吃事件;只作用于本页,不进入内页 */
-.home-page::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  opacity: .035;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-/* 入场帘幕:参考站的"门禁淡出揭开场景"那一下,这里改为水幕上提(不挡交互、不锁滚动)。
-   z-index 在颗粒层之上,揭开后即随 intro 一起移除。 */
-.sea-veil {
-  --motion-dur: .62s;
-  position: fixed;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  background: linear-gradient(180deg, var(--deep-bottom), var(--deep-top));
-  animation: veilLift var(--motion-dur) var(--ease-out-quart) forwards;
-}
-@keyframes veilLift {
-  from { opacity: 1; transform: none; }
-  to   { opacity: 0; transform: translateY(-2.5%); }
-}
-
-/* 滚动揭示:隐藏态只在 .reveal-armed(由 JS 挂上)之内生效,
-   所以脚本失效或减少动态效果时内容不会被藏住。 */
-.reveal-armed .reveal {
-  opacity: 0;
-  transform: translateY(18px);
-}
-.reveal-armed .reveal.is-revealed {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity var(--dur-reveal) var(--ease-out-quart),
-    transform var(--dur-reveal) var(--ease-out-cubic);
-  transition-delay: calc(var(--reveal-i, 0) * 70ms);
-}
-
-/* 入场水幕:一次性,随内容下潜而淡出 */
-.sea-wash {
-  --motion-dur: 1.6s;
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  background: linear-gradient(180deg,
-    rgba(150, 236, 240, .17) 0%,
-    rgba(150, 236, 240, .06) 40%,
-    rgba(150, 236, 240, 0) 72%);
-  animation: seaSink var(--motion-dur) cubic-bezier(.32, .72, 0, 1) backwards;
-}
-@keyframes seaSink {
-  from { transform: translateY(-7%) scale(1.06); opacity: 1; }
-  to   { transform: none; opacity: 0; }
-}
-
-/* ========== 首屏 ========== */
-.hero {
-  max-width: 1200px;
-  margin: auto;
-  padding: 48px 28px 72px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
-  align-items: center;
-  gap: 64px;
-}
-.hero-copy h1 {
-  font-size: clamp(34px, 3.8vw, 50px);
-  line-height: 1.28;
-  margin: 0;
-  color: var(--deep-text);
-  text-wrap: balance;
-  text-shadow: 0 2px 26px rgba(0, 0, 0, .35);
-  animation: rise .6s cubic-bezier(.16, 1, .3, 1) both;
-}
-.hero-description {
-  color: var(--deep-text-2);
-  line-height: 1.85;
-  font-size: 16px;
-  margin: 22px 0 30px;
-  max-width: 460px;
-  animation: rise .6s cubic-bezier(.16, 1, .3, 1) .08s both;
-}
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  animation: rise .6s cubic-bezier(.16, 1, .3, 1) .16s both;
-}
-.hero-actions .el-icon { margin-left: 6px; }
-.hero-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: -4px 0 28px;
-  animation: rise .6s cubic-bezier(.16, 1, .3, 1) .12s both;
-}
-.hero-badges .badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  color: var(--deep-text-2);
-  background: var(--deep-surface);
-  border: 1px solid var(--deep-line);
-  border-radius: 999px;
-  padding: 6px 13px;
-}
-.hero-badges .el-icon { color: var(--deep-glow); }
-/* 材质交给全局的 .on-water(深色玻璃):本页只声明文字色,
-   否则本地规则会与全局规则同权重、谁生效取决于打包顺序。 */
-.ghost-btn { color: var(--on-water); }
-
-/* —— 签名:真实回答卡片(水下玻璃) ——
-   全页唯一"决定性动作"就在这里:玻璃不止 backdrop-blur,还要有自上而下的内光渐变
-   和 1px 上边缘高光,才有边缘折射的实体感。其余卡片刻意做安静,让这一块立住。 */
-.hero-visual { animation: rise .7s cubic-bezier(.16, 1, .3, 1) .12s both; }
-.answer-card {
-  position: relative;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .05) 48%, rgba(255, 255, 255, .025)),
-    rgba(9, 38, 50, .52);
-  border: 1px solid rgba(255, 255, 255, .18);
-  border-radius: var(--radius-card);
-  box-shadow: 0 26px 60px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .26);
-  backdrop-filter: blur(16px) saturate(135%);
-  padding: 26px 26px 22px;
-}
-.answer-q {
-  display: inline-block;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--deep-glow);
-  background: rgba(95, 208, 216, .14);
-  border-radius: 999px;
-  padding: 6px 14px;
-}
-.answer-body {
-  margin-top: 16px;
-  font-size: 15px;
-  line-height: 1.85;
-  color: var(--deep-text);
-}
-.answer-cites { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.cite-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  color: var(--deep-text-2);
-  background: rgba(255, 255, 255, .06);
-  border: 1px solid var(--deep-line);
-  border-radius: 6px;
-  padding: 4px 9px;
-}
-.answer-source {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--deep-line);
-  color: var(--deep-text-3);
-  font-size: 12.5px;
-}
-/* 语义状态点(表示回答有依据),不是装饰点;不加外发光 */
-.source-dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--deep-glow);
-}
-
-@keyframes rise {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: none; }
-}
-
-/* ========== 平台特点轮播 ========== */
-.showcase {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 12px 28px 72px;
-}
-.feature-carousel { margin-top: 34px; }
-.feature-carousel :deep(.el-carousel__container) { height: 320px; }
-.feature-carousel :deep(.el-carousel__item) {
-  border-radius: var(--radius-card);
-}
-.slide {
-  height: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  gap: 36px;
-  align-items: center;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .035) 48%, rgba(255, 255, 255, .02)),
-    rgba(9, 38, 50, .42);
-  border: 1px solid var(--deep-line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--deep-shadow), inset 0 1px 0 rgba(255, 255, 255, .18);
-  padding: 36px 40px;
-  overflow: hidden;
-}
-.slide-icon {
-  width: 58px;
-  height: 58px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-card);
-  background: rgba(95, 208, 216, .14);
-  color: var(--deep-glow);
-  margin: 0 0 18px;
-}
-.slide-title { margin: 0 0 10px; font-size: 22px; color: var(--deep-text); }
-.slide-desc { margin: 0; color: var(--deep-text-2); line-height: 1.85; font-size: 14.5px; text-wrap: pretty; }
-.slide-points { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; padding: 0; margin: 20px 0 0; }
-.slide-points li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
-  color: var(--deep-text-2);
-  background: rgba(255, 255, 255, .06);
-  border: 1px solid var(--deep-line);
-  border-radius: 999px;
-  padding: 5px 13px;
-}
-.slide-points .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--deep-glow); }
-.slide-visual {
-  position: relative;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(135deg, rgba(95, 208, 216, .15), rgba(255, 255, 255, .02));
-  border-radius: var(--radius-card);
-  overflow: hidden;
-}
-.visual-card {
-  position: relative;
-  z-index: 2;
-  width: 118px;
-  height: 118px;
-  border-radius: 26px;
-  display: grid;
-  place-items: center;
-  background: rgba(255, 255, 255, .08);
-  color: var(--deep-glow);
-  box-shadow: var(--deep-shadow), inset 0 1px 0 rgba(255, 255, 255, .16);
-  border: 1px solid var(--deep-line);
-}
-.orb { position: absolute; border-radius: 50%; }
-/* 光斑缓慢漂浮:静态的装饰圆会显得"贴"在卡上,漂起来才像在水里(参考站的 float-drift) */
-.orb-a { width: 160px; height: 160px; right: -40px; top: -40px; background: rgba(95, 208, 216, .17); animation: ma-float-drift 9s var(--ease-in-out-circ) infinite; }
-.orb-b { width: 120px; height: 120px; left: -30px; bottom: -30px; background: rgba(150, 236, 240, .11); animation: ma-float-drift 11s var(--ease-in-out-circ) infinite reverse; }
-
-/* 轮播指示器 / 箭头 融入深海主题 */
-.feature-carousel :deep(.el-carousel__indicators) { padding-bottom: 4px; }
-.feature-carousel :deep(.el-carousel__button) { background: var(--deep-line); opacity: .9; border-radius: 999px; }
-.feature-carousel :deep(.el-carousel__indicator.is-active .el-carousel__button) { background: var(--deep-glow); opacity: 1; }
-.feature-carousel :deep(.el-carousel__arrow) {
-  background: rgba(255, 255, 255, .10);
-  color: var(--deep-text);
-  box-shadow: none;
-  border: 1px solid var(--deep-line);
-}
-.feature-carousel :deep(.el-carousel__arrow:hover) { background: rgba(255, 255, 255, .18); color: var(--deep-glow); }
-
-/* ========== 平台模块 bento ========== */
-/* 刻意不再给这一段单独铺一层更暗的水色底 + 顶边线:
-   那等于在连续水体里横切一刀,让页面读起来像"三个各自成景的海"。
-   现在全页共用同一个固定水体(sea-scene),分段只靠间距与标题。 */
-.features {
-  padding: 84px 28px;
-}
-/* 区块标题左对齐而非居中:VARIANCE 8 下居中会让整页节奏过于对称。
-   注意中文排版不能用 ch 做宽度上限:ch 是数字 "0" 的宽度,一个汉字约 2ch,
-   22ch 只有约 11 个汉字宽,会把标题挤成"核心模 / 块"这种单字成行。用 em。 */
-.section-head { max-width: 1040px; margin: 0 auto 40px; text-align: left; }
-.section-head h2 {
-  font-size: clamp(23px, 2.3vw, 29px);
-  margin: 0;
-  max-width: 24em;
-  text-wrap: balance;
-  color: var(--deep-text);
-}
-.section-head p { color: var(--deep-text-2); margin: 14px 0 0; line-height: 1.8; max-width: 34em; }
-
-.bento {
-  max-width: 1040px;
-  margin: 0 auto;
-  display: grid;
-  /* minmax(0, 1fr) 而不是 1fr:1fr 等于 minmax(auto, 1fr),列宽无法压到内容最小宽度以下,
-     一旦某列出现长不可断内容就会把网格撑破。minmax(0, 1fr) 才能真正等分且不溢出。 */
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-.cell {
-  position: relative;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .085), rgba(255, 255, 255, .03) 44%, rgba(255, 255, 255, .018)),
-    rgba(255, 255, 255, .035);
-  border: 1px solid var(--deep-line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--deep-shadow), inset 0 1px 0 rgba(255, 255, 255, .13);
-  padding: 24px;
-  transition:
-    transform .3s cubic-bezier(.16, 1, .3, 1),
-    border-color .3s cubic-bezier(.16, 1, .3, 1),
-    box-shadow .3s cubic-bezier(.16, 1, .3, 1);
-}
-.cell:hover {
-  transform: translateY(-3px);
-  border-color: rgba(95, 208, 216, .42);
-  box-shadow: 0 20px 44px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .22);
-}
-.cell h3 { margin: 0 0 9px; font-size: 16.5px; color: var(--deep-text); }
-/* 中文窄栏里 text-wrap: pretty 能避免"节/奏。"这类单字尾行 */
-.cell p { color: var(--deep-text-2); line-height: 1.75; font-size: 13.5px; margin: 0; text-wrap: pretty; }
-.cell-wide { grid-column: span 2; display: flex; flex-direction: column; }.mini-cites { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 18px; }
-.cell-tint { background: rgba(95, 208, 216, .13); border-color: rgba(95, 208, 216, .32); }
-.cell-tint h3 { color: var(--deep-glow); }
-/* 不用纯黑:纯黑叠色会让纵深塌掉,改用偏青的深海色。
-   也不要压太暗——太暗会在水里读成一个"洞",而不是一块更深的玻璃。 */
-.cell-deep {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015) 50%, rgba(255, 255, 255, .01)),
-    rgba(4, 24, 32, .46);
-  border-color: rgba(255, 255, 255, .11);
-}
-.cell-band {
-  /* 1 / -1 而不是 span 3:span 3 在列数少于 3 的断点下会**隐式新建一列**,
-     把原有列挤到只剩一百来像素(中文就会变成一字一行)。1 / -1 永远占满当前列数。 */
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 20px 24px;
-  background: rgba(95, 208, 216, .10);
-  border-color: rgba(95, 208, 216, .26);
-}
-.cell-band h3 { margin: 0 0 4px; color: var(--deep-glow); }
-.cell-band p { margin: 0; }
-.band-note {
-  flex: none;
-  color: var(--deep-text-2);
-  font-size: 13px;
-  border-left: 1px solid var(--deep-line);
-  padding-left: 24px;
-}
-
-/* ========== 学习路径 ========== */
-.path {
-  max-width: 1040px;
-  margin: auto;
-  padding: 84px 28px 96px;
-}
-.path-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 40px;
-  counter-reset: step;
-}
-.path-steps li {
-  position: relative;
-  padding-top: 26px;
-  border-top: 2px solid var(--deep-line);
-}
-.path-steps li::before {
-  content: '';
-  position: absolute;
-  top: -2px;
-  left: 0;
-  width: 56px;
-  height: 2px;
-  background: var(--deep-glow);
-}
-.step-num {
-  display: block;
-  font-size: 34px;
-  font-weight: 800;
-  color: var(--deep-glow);
-  line-height: 1;
-  margin-bottom: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.step-body h3 { margin: 0 0 8px; font-size: 16.5px; color: var(--deep-text); }
-.step-body p { color: var(--deep-text-2); margin: 0; line-height: 1.75; font-size: 14px; }
-
-footer {
-  text-align: center;
-  padding: 24px;
-  color: var(--deep-text-3);
-  font-size: 13px;
-  border-top: 1px solid var(--deep-line);
-}
-footer p { margin: 0; }
-footer .footer-note { margin-top: 8px; font-size: 12px; opacity: .85; }
-
-/* 系统要求减少透明度时,毛玻璃退回实色底,保证可读——该规则已在 styles.css
-   里统一声明(连同工作面的同类回退),此处不再重复一份。 */
-
-/* ========== 首次直达首页的入场:沉入海底 · 模块气泡上浮 ========== */
-/* .intro-play 仅由 utils/entryIntro.js 判定为"通过网址直达首页"时加上;
-   站内切页回首页不带该类,因此不重播。全部只动 transform / opacity。
-   时长与延迟统一由 --motion-dur / --motion-delay 承载,
-   以便 styles.css 的 reduced-motion 豁免规则把它们还原。 */
-
-/* 内容整体下沉:从略高处落定,伴随轻微的水色变暗 */
-.intro-play > .sink {
-  --motion-dur: 1.05s;
-  animation: sinkIn var(--motion-dur) cubic-bezier(.32, .72, 0, 1) backwards;
-}
-@keyframes sinkIn {
-  from { transform: translateY(-16px); opacity: .72; }
-  to   { transform: none; opacity: 1; }
-}
-
-/* 模块如气泡上浮:越过一点点再落定,带轻微横向摆动 */
-.intro-play .cell,
-.intro-play .path-steps li,
-.intro-play .slide {
-  --motion-dur: .78s;
-  --motion-delay: 0s;
-  will-change: transform, opacity;
-  animation: bubbleUp var(--motion-dur) cubic-bezier(.16, 1, .3, 1)
-             var(--motion-delay) backwards;
-}
-@keyframes bubbleUp {
-  0%   { opacity: 0; transform: translateY(34px) translateX(-5px) scale(.975); }
-  58%  { opacity: 1; transform: translateY(-4px) translateX(3px) scale(1); }
-  100% { opacity: 1; transform: none; }
-}
-
-/* 错落:按阅读顺序约 50ms 递进,不是一起弹出 */
-.intro-play .slide                      { --motion-delay: .16s; }
-.intro-play .cell:nth-child(1)          { --motion-delay: .22s; }
-.intro-play .cell:nth-child(2)          { --motion-delay: .27s; }
-.intro-play .cell:nth-child(3)          { --motion-delay: .32s; }
-.intro-play .cell:nth-child(4)          { --motion-delay: .37s; }
-.intro-play .cell:nth-child(5)          { --motion-delay: .42s; }
-.intro-play .cell:nth-child(6)          { --motion-delay: .47s; }
-.intro-play .path-steps li:nth-child(1) { --motion-delay: .40s; }
-.intro-play .path-steps li:nth-child(2) { --motion-delay: .46s; }
-.intro-play .path-steps li:nth-child(3) { --motion-delay: .52s; }
-
-/* ========== 响应式 ========== */
-/* 断点只有两档,但每条规则都必须保证"不产生隐式列、不被内容撑破",
-   所以全用 minmax(0, 1fr),跨列一律用 1 / -1 或显式回退。 */
-@media (max-width: 960px) {
-  .hero { grid-template-columns: minmax(0, 1fr); gap: 44px; padding-top: 40px; }
-  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cell-wide { grid-column: 1 / -1; }
-  .path-steps { grid-template-columns: minmax(0, 1fr); gap: 30px; }
-  .feature-carousel :deep(.el-carousel__container) { height: 440px !important; }
-  .slide { grid-template-columns: minmax(0, 1fr); padding: 28px 24px; gap: 22px; }
-  .slide-visual { min-height: 130px; }
-}
-@media (max-width: 640px) {
-  .hero { padding: 32px 20px 60px; }
-  .bento { grid-template-columns: minmax(0, 1fr); }
-  .cell-wide { grid-column: auto; }
-  .cell-band { grid-column: auto; flex-direction: column; align-items: flex-start; gap: 12px; }
-  .band-note { border-left: none; padding-left: 0; border-top: 1px solid var(--deep-line); padding-top: 12px; }
+@media (max-width: 540px) {
+  .home-content { padding-inline: 20px; }
+  .hero { padding: 30px 0 24px; }
+  .hero h1 { max-width: 12em; font-size: 28px; line-height: 1.45; }
+  .hero-description { max-width: 19em; font-size: 15px; }
+  .guest-note { max-width: 23em; }
+  .knowledge-card { padding: 24px 20px; min-height: 308px; border-radius: 18px; }
+  .knowledge-card .card-heading { align-items: flex-start; gap: 12px; padding-right: 25px; }
+  .knowledge-card .card-heading h2 { font-size: 23px; }
+  .knowledge-card .card-heading p { font-size: 13px; max-width: 11em; }
+  .knowledge-card .module-icon { width: 44px; height: 44px; border-radius: 14px; }
+  .knowledge-card .module-icon .el-icon { font-size: 25px; }
+  .card-arrow { top: 24px; right: 17px; width: 29px; height: 29px; }
+  .file-formats { margin: 26px 0 22px; gap: 7px; }
+  .file-formats > span { min-width: 48px; padding: 8px; }
+  .book-stack { width: 80px; height: 105px; right: 24px; bottom: 22px; }
+  .book-front { padding: 10px; }
+  .book-front span { font-size: 10px; }
+  .knowledge-card .card-enter { margin-top: 20px; }
+  .ai-card { padding: 24px 20px; border-radius: 18px; }
+  .ai-card .card-heading { gap: 12px; padding-right: 22px; align-items: flex-start; }
+  .ai-card .card-heading h2 { font-size: 23px; }
+  .ai-card .card-heading p { font-size: 12px; max-width: 14em; }
+  .ai-card .module-icon { width: 44px; height: 44px; border-radius: 14px; }
+  .ai-card .module-icon .el-icon { font-size: 25px; }
+  .chat-preview { margin-top: 18px; }
+  .chat-answer { margin-left: 13px; }
+  .secondary-cards { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 18px; }
+  .small-card { padding: 22px; min-height: 232px; border-radius: 18px; }
+  .small-card .card-heading h2 { font-size: 22px; }
+  .small-card .card-heading p { font-size: 13px; }
+  .module-art { max-width: 290px; height: 105px; }
+  .task-sheet { height: 102px; }
+  .exam-sheet { height: 112px; }
+  .learning-path { padding: 36px 0 20px; }
+  .learning-path ol { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .path-heading { margin-bottom: 18px; gap: 7px; }
+  .home-footer { padding-inline: 20px; }
+  .module-card:hover { transform: none; }
 }
 </style>

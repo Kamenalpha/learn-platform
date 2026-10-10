@@ -1,12 +1,15 @@
 <template>
-  <div class="chat-wrap">
+  <div class="chat-wrap" data-page-surface>
     <!-- 左侧会话列表 -->
     <div class="session-panel water-deck">
-      <el-button type="primary" style="width: 100%" @click="newSession">+ 新建对话</el-button>
+      <h3 class="session-heading">最近对话</h3>
+      <el-button type="primary" class="new-session" @click="newSession">+ 新建对话</el-button>
       <div
         v-for="s in sessions"
         :key="s.sessionId"
-        class="session-item"
+        class="session-item ui-fx"
+        role="button" tabindex="0" :aria-label="'打开对话：' + (s.lastQuestion || '新对话')"
+        @keydown.enter.self="openSession(s.sessionId)" @keydown.space.self.prevent="openSession(s.sessionId)"
         :class="{ active: s.sessionId === sessionId }"
         @click="openSession(s.sessionId)"
       >
@@ -17,12 +20,13 @@
 
     <!-- 右侧消息区 -->
     <div class="chat-main water-deck">
+      <header class="chat-toolbar"><h2>知识问答</h2><p>基于你的课程资料回答，并提供可追溯的来源。</p></header>
       <div ref="msgListRef" class="msg-list">
         <div v-if="messages.length === 0" class="empty-tip">
-          <h3>你好,我是多学科智能学习助手 👋</h3>
-          <p>可以问我课程知识点,例如:</p>
+          <h3>从一个问题开始</h3>
+          <p>选择下方问题，或输入你想弄清楚的课程知识点。</p>
           <el-space wrap>
-            <el-tag v-for="q in sampleQuestions" :key="q" class="sample" @click="quickAsk(q)">{{ q }}</el-tag>
+            <el-button v-for="q in sampleQuestions" :key="q" class="sample" plain @click="quickAsk(q)">{{ q }}</el-button>
           </el-space>
         </div>
         <div v-for="(m, i) in messages" :key="i" class="msg-row" :class="m.role">
@@ -35,7 +39,8 @@
               <template v-else>
                 <template v-for="(seg, k) in splitCitations(m.content, m.references?.length || 0)" :key="k">
                   <span v-if="seg.type === 'text'">{{ seg.value }}</span>
-                  <el-tag v-else size="small" class="cite-chip" @click="openCitation(i, seg.n)">{{ seg.n }}</el-tag>
+                  <el-tag v-else size="small" class="cite-chip" role="button" tabindex="0" :aria-label="'查看引用 ' + seg.n"
+                          @click="openCitation(i, seg.n)" @keydown.enter="openCitation(i, seg.n)" @keydown.space.prevent="openCitation(i, seg.n)">{{ seg.n }}</el-tag>
                 </template>
                 <span v-if="m.pending" class="ma-wait" aria-hidden="true"><i></i><i></i><i></i></span>
               </template>
@@ -49,6 +54,8 @@
                 v-for="(r, j) in m.references"
                 :key="j"
                 class="source-card"
+                role="button" tabindex="0" :aria-label="'查看来源：' + r.docTitle"
+                @keydown.enter="openCitation(i, j + 1)" @keydown.space.prevent="openCitation(i, j + 1)"
                 @click="openCitation(i, j + 1)"
               >
                 [{{ j + 1 }}] {{ r.docTitle }}{{ r.page ? ' · 第' + r.page + '页' : '' }}
@@ -68,8 +75,8 @@
           placeholder="输入你的问题,Ctrl+Enter 发送"
           @keydown.ctrl.enter.prevent="send"
         />
-        <el-button type="primary" :loading="asking" style="height: 66px; width: 90px" @click="send">
-          发 送
+        <el-button type="primary" :loading="asking" class="send-button" @click="send">
+          发送
         </el-button>
       </div>
     </div>
@@ -228,45 +235,37 @@ onMounted(() => {
 <style scoped>
 .chat-wrap {
   display: flex;
-  gap: 12px;
-  height: calc(100vh - 104px);
+  gap: 24px;
+  height: calc(100dvh - 128px);
+  min-height: 560px;
+  min-width: 0;
 }
 
 /* 窄屏:会话面板是固定 230px,不改成纵向堆叠的话消息区只剩几十像素
    (320px 实测 .chat-main 被压到 12px、问候语宽度为 0、折成 17 行)。 */
-@media (max-width: 900px) {
-  .chat-wrap {
-    flex-direction: column;
-    height: auto;
-    min-height: calc(100vh - 104px);
-    gap: 10px;
-  }
-  .session-panel {
-    width: 100%;
-    max-height: 30vh;
-  }
-  .chat-main { min-height: 62vh; }
-}
-
 /* 会话列表与消息区都是"工作面":走全站统一的 .water-deck 语汇(styles.css),
    本页只管尺寸与内部节奏。 */
 .session-panel {
-  width: 230px;
-  padding: 12px;
+  width: 260px;
+  padding: 20px;
   overflow-y: auto;
   flex-shrink: 0;
 }
+.session-heading { margin: 4px 0 20px; font-size: 17px; }
+.new-session { width: 100%; margin-bottom: 12px; }
 
 .session-item {
-  padding: 8px 10px;
-  border-radius: 6px;
+  padding: 14px 12px;
+  border-radius: 12px;
   cursor: pointer;
-  margin-top: 8px;
+  margin-top: 6px;
+  border: 1px solid transparent;
 }
 
 .session-item:hover,
 .session-item.active {
   background: var(--accent-wash);
+  border-color: var(--accent-line);
 }
 
 .session-title {
@@ -296,18 +295,33 @@ onMounted(() => {
 .msg-list {
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding: 28px;
+  min-height: 0;
 }
 
 .empty-tip {
-  text-align: center;
-  color: var(--mist);
-  margin-top: 80px;
+  color: var(--ink-2);
+  margin: 42px auto;
+  max-width: 640px;
 }
+.chat-toolbar { padding: 24px 28px 20px; border-bottom: 1px solid var(--line); }
+.chat-toolbar h2 { margin: 0 0 6px; font-size: 20px; }
+.chat-toolbar p { margin: 0; color: var(--ink-3); font-size: 13px; line-height: 1.7; }
+.empty-tip h3 { margin: 0 0 16px; font-size: 26px; color: var(--paper); }
+.empty-tip p { line-height: 1.8; margin-bottom: 28px; }
+.empty-tip :deep(.el-space) { display: grid; width: 100%; }
+.empty-tip :deep(.el-space__item) { min-width: 0; }
 
 .sample {
-  cursor: pointer;
+  height: auto;
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 14px 18px;
+  line-height: 1.7;
 }
+.sample :deep(span) { min-width: 0; overflow-wrap: anywhere; }
 
 /* 等待指示:三根相位错开的波形条(参考站的 sound-wave/bars-wave 词汇)。
    取代原先一根闪烁光标——同样是"在动",但波形条能表达"正在生成"的连续性,
@@ -353,7 +367,22 @@ onMounted(() => {
 .input-bar {
   display: flex;
   gap: 10px;
-  padding: 12px;
+  padding: 20px 24px;
   border-top: 1px solid var(--line);
+}
+.input-bar .el-textarea { min-width: 0; }
+.send-button { min-height: 74px; width: 90px; flex-shrink: 0; }
+@media (max-width: 900px) {
+  .chat-wrap { flex-direction: column; height: auto; min-height: calc(100dvh - 128px); gap: 20px; }
+  .session-panel { width: 100%; max-height: 260px; }
+  .chat-main { flex: none; height: calc(100dvh - 180px); min-height: 480px; }
+}
+@media (max-width: 560px) {
+  .chat-toolbar, .msg-list { padding: 20px; }
+  .input-bar { padding: 16px; flex-wrap: wrap; }
+  .send-button { min-height: 40px; width: 100%; }
+  .empty-tip { margin: 24px auto; }
+  .empty-tip h3 { font-size: 23px; }
+  .bubble { max-width: 94%; }
 }
 </style>

@@ -1,24 +1,26 @@
 <template>
-  <div class="page-card">
-    <div class="head">
-      <span class="title">课程设计项目辅导</span>
+  <div class="user-page" data-page-surface>
+    <header class="page-heading">
+      <div><h2>项目辅导</h2><p>从项目需求到技术方案、任务清单和阶段计划。</p></div>
       <el-button type="primary" :icon="Plus" @click="openCreate">新建项目</el-button>
-    </div>
+    </header>
 
-    <el-row :gutter="12" v-loading="loading">
+    <el-row :gutter="20" v-loading="loading">
       <el-col :xs="24" :sm="12" :md="8" v-for="p in projects" :key="p.projectId">
-        <div class="proj-card" @click="openDetail(p)">
-          <div class="proj-title">{{ p.projectTitle }}</div>
+        <div class="proj-card water-deck ui-fx" role="button" tabindex="0" :aria-label="'打开项目：' + p.projectTitle"
+             @click="openDetail(p)" @keydown.enter.self="openDetail(p)" @keydown.space.self.prevent="openDetail(p)">
+          <h3 class="proj-title">{{ p.projectTitle }}</h3>
           <div class="proj-req">{{ p.requirement || '未填写需求' }}</div>
-          <div class="proj-time">{{ formatTime(p.createTime) }}</div>
-          <el-button size="small" type="danger" text @click.stop="removeProject(p)">删除</el-button>
+          <div class="proj-footer"><span class="proj-time">{{ formatTime(p.createTime) }}</span>
+            <el-button size="small" type="danger" text @click.stop="removeProject(p)">删除</el-button>
+          </div>
         </div>
       </el-col>
     </el-row>
     <el-empty v-if="!loading && projects.length === 0" description="暂无项目,点击右上角新建" />
 
     <!-- 新建 -->
-    <el-dialog v-model="createVisible" title="新建项目辅导" width="560px">
+    <el-dialog v-model="createVisible" title="新建项目辅导" width="min(560px, 92vw)">
       <el-form label-width="90px">
         <el-form-item label="项目题目"><el-input v-model="form.projectTitle" placeholder="如:校园二手交易平台" /></el-form-item>
         <el-form-item label="需求">
@@ -32,7 +34,7 @@
     </el-dialog>
 
     <!-- 详情 -->
-    <el-drawer v-model="detailVisible" :title="current?.projectTitle || ''" size="60%">
+    <el-drawer v-model="detailVisible" :title="current?.projectTitle || ''" size="min(800px, 92vw)">
       <div v-if="current" class="proj-detail">
         <div class="sub-title">技术方案</div>
         <div class="pre-wrap">{{ current.techSolution }}</div>
@@ -110,48 +112,39 @@ onMounted(load)
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.title {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-/* 项目卡:同 StudyPlan 的次级容器语汇(有底色 + 强调色悬停) */
 .proj-card {
-  background: var(--well);
-  border: 1px solid var(--well-line);
-  border-radius: 8px;
-  padding: 14px;
-  margin-bottom: 12px;
+  min-height: 220px;
+  padding: 24px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
   cursor: pointer;
-  transition: border-color var(--dur) var(--ease-out-quart),
-              background var(--dur) var(--ease-out-quart),
-              box-shadow var(--dur) var(--ease-out-quart);
 }
 
 .proj-card:hover {
-  background: var(--accent-wash);
   border-color: var(--accent-line);
-  box-shadow: 0 6px 18px rgba(6, 32, 42, 0.12);
+  transform: translateY(-4px);
 }
 
 .proj-title {
-  font-weight: 600;
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .proj-req {
   color: var(--mist);
   font-size: 13px;
-  margin: 8px 0;
-  max-height: 40px;
+  margin: 16px 0 22px;
+  line-height: 1.75;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
   overflow: hidden;
 }
+.proj-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
 
 .proj-time {
   color: var(--mist);
@@ -160,6 +153,11 @@ onMounted(load)
 
 .proj-detail .sub-title {
   font-weight: 600;
-  margin: 14px 0 6px;
+  margin: 28px 0 12px;
+  font-size: 17px;
 }
+.proj-detail { line-height: 1.85; overflow-wrap: anywhere; }
+.proj-detail ul { padding-left: 22px; }
+.proj-detail li { padding: 5px 0; }
+@media (max-width: 560px) { .proj-card { min-height: 200px; padding: 20px; } }
 </style>

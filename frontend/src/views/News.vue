@@ -1,7 +1,5 @@
 <template>
-  <div class="news-page">
-    <!-- 全站统一的水体背景(见 components/WaterBackground.vue) -->
-    <WaterBackground />
+  <div class="news-page" data-page-surface>
     <PublicHeader class="sink" active="/news" />
 
     <main class="sink">
@@ -36,7 +34,9 @@
         </div>
 
         <div class="news-list">
-          <article v-for="item in items" :key="item.newsId || item.title" class="news-card water-deck" @click="openDetail(item)">
+          <article v-for="item in items" :key="item.newsId || item.title" class="news-card water-deck ui-fx" role="button" tabindex="0"
+                   :aria-label="'阅读资讯：' + item.title" @click="openDetail(item)"
+                   @keydown.enter.self="openDetail(item)" @keydown.space.self.prevent="openDetail(item)">
             <div class="news-main">
               <h3>
                 {{ item.title }}
@@ -69,7 +69,7 @@
     </footer>
 
     <!-- 站内阅读弹窗:正文已抓取入库,显著标注出处 -->
-    <el-dialog v-model="detailVisible" width="680px" top="6vh" :title="detail?.title || '资讯详情'">
+    <el-dialog v-model="detailVisible" width="min(740px, 92vw)" top="6vh" :title="detail?.title || '资讯详情'">
       <template v-if="detail">
         <div class="detail-meta">
           <span class="source-name"><el-icon><Link /></el-icon>来源：{{ detail.sourceName }}</span>
@@ -96,7 +96,6 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { InfoFilled, Link, Loading, Right, TopRight } from '@element-plus/icons-vue'
 import { api } from '../api'
-import WaterBackground from '../components/WaterBackground.vue'
 import PublicHeader from '../components/PublicHeader.vue'
 import { useUserStore } from '../store/user'
 
@@ -200,7 +199,7 @@ main { flex: 1; }
 /* 内容抬到场景层之上(场景是 fixed + z-index:0,默认会盖住静态流内内容) */
 .news-page > .sink { position: relative; z-index: 1; }
 
-.news-hero { max-width: 1200px; margin: auto; padding: 56px 28px 34px; }
+.news-hero { max-width: 1200px; margin: auto; padding: 72px 28px 40px; }
 .news-hero h1 { margin: 0; font-size: clamp(28px, 3.2vw, 40px); color: var(--on-water); line-height: 1.3; }
 .news-hero > span { display: block; margin: 16px 0 0; color: var(--on-water-2); font-size: 15px; line-height: 1.85; max-width: 720px; }
 .fetch-btn { margin-left: 10px; }
@@ -234,24 +233,28 @@ main { flex: 1; }
 .filter-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 22px; }
 .filter-row :deep(.el-button.on-water) { color: var(--on-water-2); }
 
-.news-list { display: flex; flex-direction: column; gap: 12px; }
+.news-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
 /* 卡片走全站统一的工作面语汇(.water-deck,见 styles.css),本页只补布局与悬停。 */
 .news-card {
-  padding: 20px 22px;
+  min-width: 0;
+  padding: 28px;
   transition: border-color var(--dur) var(--ease-out-quart), transform var(--dur) var(--ease-out-quart);
 }
 .news-card:hover { border-color: var(--accent-line); transform: translateY(-2px); }
 .news-card { cursor: pointer; }
-.news-main h3 { margin: 0; font-size: 16.5px; line-height: 1.55; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.news-card:first-child { grid-column: 1 / -1; padding: 34px; }
+.news-card:first-child .news-main h3 { font-size: 24px; }
+.news-main h3 { margin: 0; font-size: 20px; line-height: 1.6; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }
 .news-main h3 a { color: var(--paper); text-decoration: none; }
 .news-main h3 a:hover { color: var(--accent-strong); }
 .news-main h3 span { color: var(--paper); }
-.news-main p { margin: 9px 0 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.8; }
+.news-main p { margin: 16px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.85; overflow-wrap: anywhere; }
 .news-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 13px; color: var(--ink-3); font-size: 12.5px; }
 .source-name { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); }
 .origin-link { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; color: var(--accent-strong); text-decoration: none; }
 .origin-link:hover { text-decoration: underline; }
 .loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 34px 0; color: var(--on-water-3); }
+.news-list > .loading, .news-list > .el-empty { grid-column: 1 / -1; }
 .more-row { display: flex; justify-content: center; margin-top: 24px; }
 
 /* 站内阅读弹窗 */
@@ -289,6 +292,9 @@ main { flex: 1; }
   .news-hero { padding: 36px 20px 24px; }
   .copyright-banner { padding: 0 20px; }
   .news-body { padding: 8px 20px 48px; }
+  .news-list { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .news-card, .news-card:first-child { padding: 24px; }
+  .news-card:first-child .news-main h3 { font-size: 21px; }
   .origin-link { margin-left: 0; }
 }
 </style>

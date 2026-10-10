@@ -1,50 +1,46 @@
-/**
- * 动态效果开关(全站唯一判定点)。
- *
- * 默认行为(brief 要求):**跟随系统** —— `prefers-reduced-motion: reduce` 时,
- * 关闭全部粒子与转场。
- *
- * 但本项目有一个已记录的例外事实:需求方自己机器的系统动画是关闭的
- * (见 [[RAG项目-首页动效与点击反馈]]),严格合规会让他**一个特效都看不到**。
- * 所以额外给一个**显式覆盖**:
- *   · 网址加 `?motion=on`  → 强制开启动态效果,并记住(localStorage)
- *   · 网址加 `?motion=off` → 强制关闭,并记住
- *   · 清掉 localStorage 的 motionFx 键 → 回到"跟随系统"
- * 覆盖只在用户**主动写**的情况下生效,不是默认——默认仍然是合规的。
- *
- * 落地方式:开启动态时给 <html> 打 `fx-on`,styles.css 的 reduced-motion 规则写成
- * `html:not(.fx-on)`,于是 CSS 动画与 JS 粒子/转场由同一个开关控制,不会两套判断。
- */
 const KEY = 'motionFx'
+let fallback = 'system'
+const media = typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
 
-export const systemReduce = typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-function readPref() {
-  if (typeof window === 'undefined') return null
+export function motionPreference() {
+  const query = new URLSearchParams(window.location.search).get('motion')
+  if (query === 'on' || query === 'off') {
+    fallback = query
+    try { localStorage.setItem(KEY, query) } catch { /* URL 偏好不依赖存储可用性。 */ }
+    return query
+  }
   try {
-    // 网址参数优先,且写回本地(便于刷新后保持)
-    const q = new URLSearchParams(window.location.search).get('motion')
-    if (q === 'on' || q === 'off') {
-      window.localStorage.setItem(KEY, q)
-      return q
-    }
-    return window.localStorage.getItem(KEY)
-  } catch (e) {
-    return null
+    const stored = localStorage.getItem(KEY)
+    return stored === 'on' || stored === 'off' ? stored : 'system'
+  } catch {
+    return fallback
   }
 }
 
-/** 动态效果是否开启:默认跟随系统,可被显式覆盖。 */
 export function motionEnabled() {
-  const pref = readPref()
-  if (pref) return pref === 'on'
-  return !systemReduce
+  const pref = motionPreference()
+  return pref === 'system' ? !media?.matches : pref === 'on'
 }
 
-/** 把开关写到 <html class="fx-on">:CSS 与 JS 共用这一个判定。 */
 export function applyMotionFlag() {
-  if (typeof document === 'undefined') return
   document.documentElement.classList.toggle('fx-on', motionEnabled())
+  window.dispatchEvent(new Event('motionchange'))
 }
+
+// 显式控制可恢复为跟随系统，CSS 与 Canvas/转场用同一个状态。
+export function setMotionPreference(pref) {
+  if (!['on', 'off', 'system'].includes(pref)) return
+  fallback = pref
+  try {
+    if (pref === 'system') localStorage.removeItem(KEY)
+    else localStorage.setItem(KEY, pref)
+  } catch { /* 无存储时本次会话仍可切换。 */ }
+  try {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('motion')
+    window.history.replaceState(window.history.state, '', url)
+  } catch { /* 禁止修改历史的嵌入环境仍可使用当前偏好。 */ }
+  applyMotionFlag()
+}
+
+media?.addEventListener('change', applyMotionFlag)
