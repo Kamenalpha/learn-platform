@@ -8,6 +8,7 @@ import com.rag.edu.mapper.KnowledgeNewsMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.w3c.dom.Document;
@@ -16,7 +17,9 @@ import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
 import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.InputStream;
 import java.io.StringReader;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -59,6 +62,9 @@ public class NewsService {
     /** 正文最大字符数,防止异常长文占库 */
     private static final int MAX_CONTENT_LEN = 20000;
 
+    private static final int MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+    private static final int MAX_REDIRECTS = 3;
+
     /** 原文页正文容器选择器(按优先级),均未命中则退化为 body 文本 */
     private static final String[] ARTICLE_SELECTORS = {
             "article", "div.p_mainnew", "div.article-content", "div.article__content",
@@ -73,7 +79,7 @@ public class NewsService {
     private final KnowledgeNewsMapper newsMapper;
 
     private final HttpClient http = HttpClient.newBuilder()
-            .followRedirects(HttpClient.Redirect.NORMAL)
+            .followRedirects(HttpClient.Redirect.NEVER)
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
@@ -95,12 +101,19 @@ public class NewsService {
     /** 抓取全部资讯源并去重入库,返回本次新增条数(单个源失败不影响其它源) */
     public synchronized int fetchAndSave() {
         int added = 0;
+        int succeeded = 0;
         for (String[] feed : parseFeeds()) {
             try {
-                added += fetchFeed(feed);
+                int count = fetchFeed(feed);
+                added += count;
+                succeeded++;
+                log.info("[资讯] 来源处理完成: {}，新增 {} 条", feed[0], count);
             } catch (Exception e) {
                 log.warn("[资讯] 抓取源失败,已跳过:{} - {}", feed[0], e.getMessage());
             }
+        }
+        if (succeeded == 0) {
+            throw new IllegalStateException("没有成功抓取的资讯源，请检查源配置、网络与数据库");
         }
         return added;
     }
@@ -127,19 +140,10 @@ public class NewsService {
     }
 
     private int fetchFeed(String[] feed) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(feed[2]))
-                .timeout(Duration.ofSeconds(20))
-                .header("User-Agent", "Mozilla/5.0 (compatible; LearnPlatform-RAG/1.0; graduation-project)")
-                .header("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml, */*")
-                .GET()
-                .build();
-        HttpResponse<String> resp = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (resp.statusCode() != 200) {
-            throw new IllegalStateException("HTTP " + resp.statusCode());
-        }
+        String xml = download(feed[2], 20, "application/rss+xml, application/atom+xml, application/xml, text/xml, */*");
         int added = 0;
         int contentFetched = 0;
-        for (KnowledgeNews item : parseFeed(feed, resp.body())) {
+        for (KnowledgeNews item : parseFeed(feed, xml)) {
             Long exists = newsMapper.selectCount(new LambdaQueryWrapper<KnowledgeNews>()
                     .eq(KnowledgeNews::getSourceUrl, item.getSourceUrl()));
             if (exists != null && exists > 0) {
@@ -156,8 +160,13 @@ public class NewsService {
             item.setSummary(truncate(item.getSummary(), 1000));
             item.setSourceUrl(truncate(item.getSourceUrl(), 760));
             item.setContent(truncate(item.getContent(), MAX_CONTENT_LEN));
-            newsMapper.insert(item);
-            added++;
+            try {
+                newsMapper.insert(item);
+                added++;
+            } catch (DuplicateKeyException e) {
+                // 同一数据库的其他抓取进程可能抢先入库，跳过该条后继续处理其余资讯。
+                log.debug("[资讯] 重复链接，已跳过: {}", item.getSourceUrl());
+            }
         }
         return added;
     }
@@ -171,6 +180,10 @@ public class NewsService {
         dbf.setXIncludeAware(false);
         dbf.setExpandEntityReferences(false);
         Document doc = dbf.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
+        String root = doc.getDocumentElement().getTagName();
+        if (!"rss".equals(root) && !"feed".equals(root) && !"rdf:RDF".equals(root)) {
+            throw new IllegalStateException("资讯源不是 RSS/Atom 文档");
+        }
 
         List<KnowledgeNews> list = new ArrayList<>();
         NodeList nodes = doc.getElementsByTagName("item");
@@ -182,6 +195,11 @@ public class NewsService {
             String title = textOf(el, "title");
             String link = linkOf(el);
             if (title.isBlank() || link.isBlank()) {
+                continue;
+            }
+            try {
+                if (!isHttpUri(URI.create(link.trim()))) continue;
+            } catch (IllegalArgumentException e) {
                 continue;
             }
             String summary = stripHtml(firstNonBlank(
@@ -209,8 +227,13 @@ public class NewsService {
         List<String[]> feeds = new ArrayList<>();
         for (String raw : rssFeeds.split(",")) {
             String[] parts = raw.trim().split("\\|");
-            if (parts.length == 3 && !parts[2].isBlank()) {
-                feeds.add(new String[]{parts[0].trim(), parts[1].trim(), parts[2].trim()});
+            if (parts.length == 3 && !parts[0].isBlank() && !parts[1].isBlank() && !parts[2].isBlank()) {
+                try {
+                    if (isHttpUri(URI.create(parts[2].trim()))) {
+                        feeds.add(new String[]{parts[0].trim(), parts[1].trim(), parts[2].trim()});
+                    }
+                } catch (IllegalArgumentException ignored) {
+                }
             }
         }
         return feeds;
@@ -279,21 +302,9 @@ public class NewsService {
 
     /** 抓取原文页并抽取正文纯文本;任何失败返回空串(退化为纯链接模式) */
     private String fetchArticleText(String url) {
-        if (url == null || !url.startsWith("http")) {
-            return "";
-        }
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(10))
-                    .header("User-Agent", "Mozilla/5.0 (compatible; LearnPlatform-RAG/1.0; graduation-project)")
-                    .header("Accept", "text/html,application/xhtml+xml,*/*")
-                    .GET()
-                    .build();
-            HttpResponse<String> resp = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (resp.statusCode() != 200) {
-                return "";
-            }
-            org.jsoup.nodes.Document doc = Jsoup.parse(resp.body(), url);
+            String html = download(url, 10, "text/html,application/xhtml+xml,*/*");
+            org.jsoup.nodes.Document doc = Jsoup.parse(html, url);
             doc.select("script,style,noscript,nav,header,footer,aside,iframe,form,svg,div.comment,section.comment").remove();
             org.jsoup.nodes.Element best = null;
             for (String selector : ARTICLE_SELECTORS) {
@@ -312,6 +323,61 @@ public class NewsService {
         } catch (Exception e) {
             log.debug("[资讯] 原文正文抓取失败,退化为链接模式: {} - {}", url, e.getMessage());
             return "";
+        }
+    }
+
+    /** RSS 与原文共用下载边界，每次重定向都重新校验，正文大小在读入内存前受限。 */
+    private String download(String url, int timeoutSeconds, String accept) throws Exception {
+        URI uri = URI.create(url);
+        for (int redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+            requirePublicFeedHost(uri);
+            HttpRequest request = HttpRequest.newBuilder(uri)
+                    .timeout(Duration.ofSeconds(timeoutSeconds))
+                    .header("User-Agent", "Mozilla/5.0 (compatible; LearnPlatform-RAG/1.0; graduation-project)")
+                    .header("Accept", accept).GET().build();
+            HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            try (InputStream body = response.body()) {
+                int status = response.statusCode();
+                if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+                    if (redirects == MAX_REDIRECTS) throw new IllegalStateException("资讯源重定向次数超限");
+                    uri = uri.resolve(response.headers().firstValue("Location")
+                            .orElseThrow(() -> new IllegalStateException("资讯源重定向缺少 Location")));
+                    continue;
+                }
+                if (status != 200) throw new IllegalStateException("HTTP " + status);
+                byte[] bytes = body.readNBytes(MAX_RESPONSE_BYTES + 1);
+                if (bytes.length > MAX_RESPONSE_BYTES) throw new IllegalStateException("资讯响应超过 2 MiB");
+                return new String(bytes, StandardCharsets.UTF_8);
+            }
+        }
+        throw new IllegalStateException("资讯源重定向次数超限");
+    }
+
+    private boolean isHttpUri(URI uri) {
+        return ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                && uri.getHost() != null && uri.getRawUserInfo() == null;
+    }
+
+    private String feedHost(String host) {
+        String normalized = host.toLowerCase(Locale.ROOT);
+        return normalized.startsWith("www.") ? normalized.substring(4) : normalized;
+    }
+
+    private void requirePublicFeedHost(URI uri) throws Exception {
+        if (!isHttpUri(uri)) throw new IllegalArgumentException("资讯地址必须是无用户凭据的 HTTP(S) 地址");
+        boolean allowed = parseFeeds().stream()
+                .anyMatch(feed -> feedHost(URI.create(feed[2]).getHost()).equals(feedHost(uri.getHost())));
+        if (!allowed) throw new IllegalArgumentException("资讯下载目标不在已配置源主机中");
+        // ponytail: HttpClient 会独立解析 DNS；仅使用可信源主机，生产出口仍须阻断内网以防 DNS rebinding。
+        for (InetAddress address : InetAddress.getAllByName(uri.getHost())) {
+            byte[] bytes = address.getAddress();
+            boolean reserved = bytes.length == 4 && ((bytes[0] & 255) == 0 || (bytes[0] & 255) >= 224
+                    || (bytes[0] & 255) == 100 && (bytes[1] & 255) >= 64 && (bytes[1] & 255) <= 127)
+                    || bytes.length == 16 && (bytes[0] & 254) == 252;
+            if (reserved || address.isAnyLocalAddress() || address.isLoopbackAddress()
+                    || address.isLinkLocalAddress() || address.isSiteLocalAddress() || address.isMulticastAddress()) {
+                throw new IllegalArgumentException("资讯下载拒绝本地、内网或保留地址");
+            }
         }
     }
 
@@ -338,7 +404,7 @@ public class NewsService {
     /** 为缺失正文的存量资讯补抓正文(管理员手动触发),单次最多 50 条,返回补抓成功条数 */
     public synchronized int backfillContent() {
         List<KnowledgeNews> missing = newsMapper.selectList(new LambdaQueryWrapper<KnowledgeNews>()
-                .isNull(KnowledgeNews::getContent)
+                .and(w -> w.isNull(KnowledgeNews::getContent).or().eq(KnowledgeNews::getContent, ""))
                 .orderByDesc(KnowledgeNews::getFetchedAt)
                 .last("LIMIT 50"));
         int filled = 0;

@@ -1,0 +1,10 @@
+[Unit]
+Description=Fetch RAG news daily at 09:00 Hong Kong time
+
+[Timer]
+OnCalendar=*-*-* 09:00:00 Asia/Hong_Kong
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

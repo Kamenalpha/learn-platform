@@ -1,0 +1,26 @@
+name: rag
+services:
+  mysql:
+    extends:
+      file: compose.yaml
+      service: mysql
+  news-worker:
+    image: rag-backend:${RAG_RELEASE:?设置发布版本}
+    entrypoint: ["java", "-Dloader.main=com.rag.news.NewsWorkerApplication", "-cp", "/app/app.jar", "org.springframework.boot.loader.launch.PropertiesLauncher"]
+    restart: "no"
+    mem_limit: 256m
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: learn_platform
+      DB_USER: rag_news
+      DB_PASSWORD: ${NEWS_DB_PASSWORD:?设置资讯专用数据库密码}
+      DB_SSL_MODE: DISABLED
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 2
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx128m -XX:MaxMetaspaceSize=96m -Dfile.encoding=UTF-8
+      TZ: Asia/Hong_Kong
+      NEWS_RSS_FEEDS: ${NEWS_RSS_FEEDS:-知乎每日精选|综合|https://www.zhihu.com/rss,Solidot|科技|https://www.solidot.org/index.rss,少数派|数字生活|https://sspai.com/feed,36氪|商业科技|https://36kr.com/feed,阮一峰的网络日志|科技|https://www.ruanyifeng.com/blog/atom.xml}
+    depends_on:
+      mysql:
+        condition: service_healthy

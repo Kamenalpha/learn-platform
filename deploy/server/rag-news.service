@@ -1,0 +1,13 @@
+[Unit]
+Description=RAG RSS news fetch
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/rag/news-current
+ExecStartPre=/usr/bin/docker compose --env-file /etc/rag/news.env -f deploy/server/compose.news.yaml up -d --no-build --pull never --wait --wait-timeout 180 mysql
+ExecStart=/usr/bin/docker compose --env-file /etc/rag/news.env -f deploy/server/compose.news.yaml run --rm --no-deps --name rag-news-worker news-worker
+ExecStopPost=-/usr/bin/docker stop --time 10 rag-news-worker
+TimeoutStartSec=15min
