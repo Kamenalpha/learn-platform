@@ -18,6 +18,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import org.springframework.core.ParameterizedTypeReference;
 
@@ -42,7 +43,9 @@ public class ExamPracticeService {
      * 守卫失效会把「AI 失败」当「答错」写入错题本,或把占位文案当真实诊断写进学习画像。
      */
     private static final String AI_FAIL_PREFIX = "AI评分失败";
-    private static final String AI_FAIL_COMMENT = AI_FAIL_PREFIX + ",待人工复核";
+    private static final String AI_FAIL_COMMENT = AI_FAIL_PREFIX + ",可重试评分";
+    // ponytail:固定30分钟容忍模型慢应答,每题续租;进程中断后到期可恢复,更短恢复需配置供应商超时。
+    private static final int GRADING_LEASE_MINUTES = 30;
 
     private final ChatClient chatClient;
     private final ExamSourceMapper sourceMapper;
@@ -58,6 +61,7 @@ public class ExamPracticeService {
     private final CourseAccessService courseAccessService;
     private final QuotaService quotaService;
     private final ReviewService reviewService;
+    private final TransactionTemplate transactions;
 
     public ExamPracticeService(ChatModel chatModel, ExamSourceMapper sourceMapper,
                                QuestionMapper questionMapper, PaperMapper paperMapper,
@@ -65,7 +69,7 @@ public class ExamPracticeService {
                                ExamAnswerMapper examAnswerMapper, MistakeMapper mistakeMapper,
                                KnowledgePointMapper knowledgePointMapper, AiDiagnosisMapper aiDiagnosisMapper,
                                StudyLogService studyLogService, CourseAccessService courseAccessService,
-                               QuotaService quotaService, ReviewService reviewService) {
+                               QuotaService quotaService, ReviewService reviewService, TransactionTemplate transactions) {
         this.chatClient = ChatClient.builder(chatModel).build();
         this.sourceMapper = sourceMapper;
         this.questionMapper = questionMapper;
@@ -80,12 +84,20 @@ public class ExamPracticeService {
         this.courseAccessService = courseAccessService;
         this.quotaService = quotaService;
         this.reviewService = reviewService;
+        this.transactions = transactions;
     }
 
-    @Transactional
     public Map<String, Object> generate(Long userId, GenerateReq req) {
+        if (req == null) {
+            throw new BizException("出题参数不能为空");
+        }
         quotaService.checkQuota(userId, QuotaService.GENERATE);
         int sourceType = req.sourceType() == null ? 0 : req.sourceType();
+        if ((sourceType != 0 && sourceType != 2)
+                || (req.difficulty() != null && (req.difficulty() < 1 || req.difficulty() > 3))
+                || (req.qtypes() != null && req.qtypes().stream().anyMatch(t -> t == null || t < 0 || t > 4))) {
+            throw new BizException("出题出处、题型或难度不合法");
+        }
         if (sourceType != 1) {
             courseAccessService.requireManagedCourse(req.courseId(), userId);
             if (req.resourceId() != null) {
@@ -105,7 +117,8 @@ public class ExamPracticeService {
 
         String prompt = """
                 你是命题助手。请根据下面的【学习材料】生成 %d 道题目,题型为:%s,难度%d(1简单2中等3难)。
-                要求:选择题必须提供选项;答案格式——选择题填字母(单选"A",多选"A,B");判断题填"对"或"错";填空/简答填参考答案文本;每题附解析。
+                要求:题型编号0单选1多选2判断3填空4简答;选择题选项按A、B顺序以"A.内容"形式提供;
+                答案格式——选择题填字母(单选"A",多选"A,B");判断题填"对"或"错";填空/简答填参考答案文本;每题附解析。
                 学习材料:
                 %s
                 """.formatted(count, qtypes, difficulty, material);
@@ -122,49 +135,48 @@ public class ExamPracticeService {
             throw new BizException("生成题目为空,请重试");
         }
         quotaService.record(userId, QuotaService.GENERATE);
-
-        List<Question> questions = new ArrayList<>();
-        for (GeneratedQuestion item : items) {
-            if (item == null || item.stem() == null || item.stem().isBlank()) {
-                continue;
+        validateGenerated(items, count);
+        return transactions.execute(status -> {
+            List<Question> questions = new ArrayList<>();
+            for (GeneratedQuestion item : items) {
+                Question q = new Question();
+                q.setOwnerId(userId);
+                q.setResourceId(req.resourceId());
+                q.setQtype(item.qtype() == null ? 0 : item.qtype());
+                q.setStem(item.stem());
+                q.setOptions(serializeOptions(item.options()));
+                q.setAnswer(item.answer() == null ? "" : item.answer());
+                q.setAnalysis(item.analysis() == null ? "" : item.analysis());
+                q.setDifficulty(item.difficulty() == null ? difficulty : item.difficulty());
+                q.setSourceType(req.sourceType() == null ? 0 : req.sourceType());
+                questionMapper.insert(q);
+                questions.add(q);
             }
-            Question q = new Question();
-            q.setOwnerId(userId);
-            q.setResourceId(req.resourceId());
-            q.setQtype(item.qtype() == null ? 0 : item.qtype());
-            q.setStem(item.stem());
-            q.setOptions(serializeOptions(item.options()));
-            q.setAnswer(item.answer() == null ? "" : item.answer());
-            q.setAnalysis(item.analysis() == null ? "" : item.analysis());
-            q.setDifficulty(item.difficulty() == null ? difficulty : item.difficulty());
-            q.setSourceType(req.sourceType() == null ? 0 : req.sourceType());
-            questionMapper.insert(q);
-            questions.add(q);
-        }
-        if (questions.isEmpty()) {
-            throw new BizException("生成题目为空,请重试");
-        }
+            if (questions.isEmpty()) {
+                throw new BizException("生成题目为空,请重试");
+            }
 
-        // 自动组卷
-        Paper paper = new Paper();
-        paper.setUserId(userId);
-        paper.setTitle("自动试卷 · " + LocalDateTime.now().toLocalDate());
-        paper.setSourceType(req.sourceType() == null ? 0 : req.sourceType());
-        paper.setDifficulty(difficulty);
-        paper.setTotalScore(questions.size() * 10);
-        paper.setDurationMin(30);
-        paperMapper.insert(paper);
-        int order = 0;
-        for (Question q : questions) {
-            PaperQuestion pq = new PaperQuestion();
-            pq.setPaperId(paper.getPaperId());
-            pq.setQuestionId(q.getQuestionId());
-            pq.setScore(10);
-            pq.setOrderNum(order++);
-            paperQuestionMapper.insert(pq);
-        }
-        return Map.of("paperId", paper.getPaperId(), "title", paper.getTitle(),
-                "questions", questions.stream().map(this::toVO).toList());
+            // 自动组卷
+            Paper paper = new Paper();
+            paper.setUserId(userId);
+            paper.setTitle("自动试卷 · " + LocalDateTime.now().toLocalDate());
+            paper.setSourceType(req.sourceType() == null ? 0 : req.sourceType());
+            paper.setDifficulty(difficulty);
+            paper.setTotalScore(questions.size() * 10);
+            paper.setDurationMin(30);
+            paperMapper.insert(paper);
+            int order = 0;
+            for (Question q : questions) {
+                PaperQuestion pq = new PaperQuestion();
+                pq.setPaperId(paper.getPaperId());
+                pq.setQuestionId(q.getQuestionId());
+                pq.setScore(10);
+                pq.setOrderNum(order++);
+                paperQuestionMapper.insert(pq);
+            }
+            return Map.of("paperId", paper.getPaperId(), "title", paper.getTitle(),
+                    "questions", questions.stream().map(this::toVO).toList());
+        });
     }
 
     public Map<String, Object> paperDetail(Long paperId, Long userId) {
@@ -205,40 +217,39 @@ public class ExamPracticeService {
                         .filter(Objects::nonNull).map(this::toVO).toList());
     }
 
-    /** 交卷并判分(客观题自动 + 主观题AI评分),错题入错题本 */
-    @Transactional
+    /** 交卷先短事务保存原作答,模型评分在事务外;最终结果与复习回流再原子落库。 */
     public Map<String, Object> grade(Long userId, GradeReq req) {
         if (req == null || req.examId() == null) {
             throw new BizException("考试记录ID不能为空");
         }
-        ExamRecord exam = examRecordMapper.selectById(req.examId());
-        if (exam == null || !Objects.equals(exam.getUserId(), userId)) {
-            throw new BizException(404, "考试记录不存在");
-        }
+        ExamRecord exam = requireOwnedExam(req.examId(), userId);
         if (!Objects.equals(exam.getStatus(), 0)) {
-            throw new BizException(exam.getStatus() != null && exam.getStatus() == 2
-                    ? "考试已截止" : "考试已交卷,请勿重复提交");
+            throw new BizException(Objects.equals(exam.getStatus(), 2) ? "考试已截止"
+                    : "考试已交卷,请勿重复提交");
         }
         Paper paper = requireOwnedPaper(exam.getPaperId(), userId);
         List<PaperQuestion> pqs = loadPaperQuestions(paper.getPaperId());
-        Map<Long, PaperQuestion> scoreMap = new HashMap<>();
+        Set<Long> questionIds = new HashSet<>();
         for (PaperQuestion pq : pqs) {
-            scoreMap.put(pq.getQuestionId(), pq);
+            questionIds.add(pq.getQuestionId());
         }
-
         Map<Long, String> submitted = new HashMap<>();
         for (GradeItem item : req.answers() == null ? List.<GradeItem>of() : req.answers()) {
             if (item == null || item.questionId() == null) {
                 throw new BizException("作答题目ID不能为空");
             }
-            if (!scoreMap.containsKey(item.questionId())) {
+            if (!questionIds.contains(item.questionId())) {
                 throw new BizException("提交内容包含不属于该试卷的题目");
             }
-            if (submitted.putIfAbsent(item.questionId(), item.userAnswer()) != null) {
+            if (submitted.containsKey(item.questionId())) {
                 throw new BizException("同一道题不能重复提交");
             }
+            String answer = item.userAnswer() == null ? "" : item.userAnswer();
+            if (answer.length() > 10000) {
+                throw new BizException("单题作答不能超过10000字");
+            }
+            submitted.put(item.questionId(), answer);
         }
-
         LocalDateTime endedAt = LocalDateTime.now();
         int durationMin = paper.getDurationMin() == null ? 0 : paper.getDurationMin();
         if (exam.getStartTime() == null) {
@@ -246,105 +257,174 @@ public class ExamPracticeService {
         }
         LocalDateTime deadline = durationMin > 0 ? exam.getStartTime().plusMinutes(durationMin) : null;
         if (deadline != null && endedAt.isAfter(deadline)) {
-            claimExam(exam.getExamId(), userId, 2, deadline);
+            if (claimExam(exam.getExamId(), userId, 2, deadline) == 0) {
+                throw new BizException("考试已交卷,请勿重复提交");
+            }
             return map("examId", exam.getExamId(), "status", "expired", "message", "考试已截止",
                     "startTime", exam.getStartTime(), "endTime", deadline);
         }
-        if (claimExam(exam.getExamId(), userId, 1, endedAt) == 0) {
-            throw new BizException("考试已交卷,请勿重复提交");
+        for (PaperQuestion pq : pqs) {
+            if (questionMapper.selectById(pq.getQuestionId()) == null) {
+                throw new BizException("试卷题目已缺失,请重新生成试卷");
+            }
         }
+        String token = UUID.randomUUID().toString();
+        List<ExamAnswer> answers = transactions.execute(status -> {
+            if (examRecordMapper.beginGrading(exam.getExamId(), userId, endedAt, token,
+                    endedAt.plusMinutes(GRADING_LEASE_MINUTES)) == 0) {
+                throw new BizException("考试已交卷,请勿重复提交");
+            }
+            List<ExamAnswer> saved = new ArrayList<>();
+            for (PaperQuestion pq : pqs) {
+                ExamAnswer ea = new ExamAnswer();
+                ea.setExamId(exam.getExamId());
+                ea.setQuestionId(pq.getQuestionId());
+                ea.setUserAnswer(submitted.getOrDefault(pq.getQuestionId(), ""));
+                examAnswerMapper.insert(ea);
+                saved.add(ea);
+            }
+            long seconds = Math.max(0, Duration.between(exam.getStartTime(), endedAt).toSeconds());
+            studyLogService.logStudy(userId, 1, null, (int) Math.min(Integer.MAX_VALUE, seconds));
+            return saved;
+        });
+        exam.setEndTime(endedAt);
+        return gradeSaved(userId, exam, token, answers, pqs);
+    }
 
-        List<Map<String, Object>> itemResults = new ArrayList<>();
+    /** 只重评已保存的未评分作答,失败/崩溃恢复不能换答案或重复回流成功的题。 */
+    public Map<String, Object> retryGrading(Long userId, Long examId) {
+        ExamRecord exam = requireOwnedExam(examId, userId);
+        LocalDateTime now = LocalDateTime.now();
+        String token = UUID.randomUUID().toString();
+        if (examRecordMapper.resumeGrading(examId, userId, token,
+                now.plusMinutes(GRADING_LEASE_MINUTES), now) == 0) {
+            throw new BizException("当前没有可重试的评分,或评分仍在进行中");
+        }
+        try {
+            List<ExamAnswer> answers = examAnswerMapper.selectList(new LambdaQueryWrapper<ExamAnswer>()
+                    .eq(ExamAnswer::getExamId, examId));
+            return gradeSaved(userId, exam, token, answers, loadPaperQuestions(exam.getPaperId()));
+        } catch (RuntimeException e) {
+            examRecordMapper.releaseGrading(examId, userId, token);
+            throw e;
+        }
+    }
+
+    private Map<String, Object> gradeSaved(Long userId, ExamRecord exam, String token,
+                                          List<ExamAnswer> answers, List<PaperQuestion> pqs) {
+        try {
+            for (ExamAnswer ea : answers) {
+                if (ea.getIsCorrect() != null || ea.getAiScore() != null) {
+                    continue;
+                }
+                Question q = questionMapper.selectById(ea.getQuestionId());
+                if (q == null) {
+                    throw new BizException("试卷题目已缺失,无法恢复评分");
+                }
+                if (q.getQtype() != null && q.getQtype() >= 0 && q.getQtype() <= 2) {
+                    boolean correct = q.getAnswer() != null && !q.getAnswer().isBlank()
+                            && normalize(q.getQtype(), q.getAnswer()).equals(normalize(q.getQtype(), ea.getUserAnswer()));
+                    ea.setIsCorrect(correct ? 1 : 0);
+                } else {
+                    quotaService.checkQuota(userId, QuotaService.GRADE);
+                    AiGradeResult grade = aiGrade(userId, q, ea.getUserAnswer());
+                    ea.setAiScore(grade == null ? null : grade.score());
+                    ea.setAiComment(grade == null ? AI_FAIL_COMMENT : grade.comment());
+                }
+                // 逐题短事务保存成功结果及其唯一一次回流,后续额度/服务失败不会丢掉已评题。
+                transactions.executeWithoutResult(status -> {
+                    if (examRecordMapper.renewGrading(exam.getExamId(), userId, token,
+                            LocalDateTime.now().plusMinutes(GRADING_LEASE_MINUTES)) == 0) {
+                        throw new BizException("评分已由其他请求接管,请刷新结果");
+                    }
+                    examAnswerMapper.updateById(ea);
+                    if (ea.getIsCorrect() != null) {
+                        if (q.getAnswer() != null && !q.getAnswer().isBlank()) {
+                            reviewService.onGraded(userId, q.getQuestionId(), ea.getIsCorrect() == 1, LocalDateTime.now());
+                        }
+                    } else if (ea.getAiScore() != null) {
+                        reviewService.onGraded(userId, q.getQuestionId(), ea.getAiScore() >= 60, LocalDateTime.now());
+                        recordAiDiagnosis(userId, q, ea);
+                    }
+                });
+            }
+            Map<String, Object> result = resultOf(exam, answers, pqs);
+            double score = (double) result.get("score");
+            transactions.executeWithoutResult(status -> {
+                // 先锁住并校验评分租约,失效的旧工作者不能写结果或推进复习状态。
+                if (examRecordMapper.finishGrading(exam.getExamId(), userId, token, score) == 0) {
+                    throw new BizException("评分已由其他请求接管,请刷新结果");
+                }
+            });
+            return result;
+        } catch (RuntimeException e) {
+            // 原作答已持久化,释放租约让恢复接口可以立即重试;绝不退回可修改作答的status=0。
+            examRecordMapper.releaseGrading(exam.getExamId(), userId, token);
+            throw e;
+        }
+    }
+
+    public Map<String, Object> examResult(Long examId, Long userId) {
+        ExamRecord exam = requireOwnedExam(examId, userId);
+        if (!Objects.equals(exam.getStatus(), 1)) {
+            boolean retry = Objects.equals(exam.getStatus(), 3)
+                    && (exam.getGradingUntil() == null || !exam.getGradingUntil().isAfter(LocalDateTime.now()));
+            return map("examId", examId, "status", Objects.equals(exam.getStatus(), 3) ? "grading"
+                            : Objects.equals(exam.getStatus(), 2) ? "expired" : "in_progress",
+                    "startTime", exam.getStartTime(), "endTime", exam.getEndTime(), "canRetry", retry);
+        }
+        List<ExamAnswer> answers = examAnswerMapper.selectList(new LambdaQueryWrapper<ExamAnswer>()
+                .eq(ExamAnswer::getExamId, examId));
+        return resultOf(exam, answers, loadPaperQuestions(exam.getPaperId()));
+    }
+
+    private Map<String, Object> resultOf(ExamRecord exam, List<ExamAnswer> answers, List<PaperQuestion> pqs) {
+        Map<Long, ExamAnswer> byQuestion = new HashMap<>();
+        answers.forEach(a -> byQuestion.put(a.getQuestionId(), a));
+        List<Map<String, Object>> items = new ArrayList<>();
         double total = 0, got = 0;
-        boolean gradeQuotaChecked = false;
-        for (int pqIndex = 0; pqIndex < pqs.size(); pqIndex++) {
-            PaperQuestion pq = pqs.get(pqIndex);
-            int order = pqIndex + 1; // pqs 已按 orderNum 升序,下标即 1 基题号
+        boolean canRetry = false;
+        for (int i = 0; i < pqs.size(); i++) {
+            PaperQuestion pq = pqs.get(i);
             Question q = questionMapper.selectById(pq.getQuestionId());
-            if (q == null) {
+            ExamAnswer ea = byQuestion.get(pq.getQuestionId());
+            if (q == null || ea == null) {
                 continue;
             }
-            int score = pq.getScore() == null ? 10 : pq.getScore();
-            total += score;
-            String userAnswer = submitted.getOrDefault(q.getQuestionId(), "");
-            ExamAnswer ea = new ExamAnswer();
-            ea.setExamId(exam.getExamId());
-            ea.setQuestionId(q.getQuestionId());
-            ea.setUserAnswer(userAnswer);
-
-            if (q.getQtype() != null && q.getQtype() <= 2) {
-                boolean correct = normalize(q.getAnswer()).equals(normalize(userAnswer));
-                ea.setIsCorrect(correct ? 1 : 0);
-                if (correct) {
-                    got += score;
-                }
-                // 判分回流统一收口:答错入队、答对推进或毕业,统一由复习调度裁决
-                reviewService.onGraded(userId, q.getQuestionId(), correct, endedAt);
-                // 逐题作答报告:透出题号/题干/选项/作答/参考答案/解析,供结果页渲染(判分逻辑不变)
-                itemResults.add(map(
-                        "order", order,
-                        "questionId", q.getQuestionId(),
-                        "qtype", q.getQtype(),
-                        "stem", q.getStem(),
-                        "options", parseOptions(q.getOptions()),
-                        "userAnswer", userAnswer,
-                        "correctAnswer", q.getAnswer(),
-                        "analysis", q.getAnalysis(),
-                        "correct", correct,
-                        "score", correct ? score : 0));
+            int full = pq.getScore() == null ? 10 : pq.getScore();
+            total += full;
+            boolean subjective = q.getQtype() == null || q.getQtype() > 2 || q.getQtype() < 0;
+            boolean failed = subjective && ea.getAiScore() == null;
+            boolean correct = subjective ? !failed && ea.getAiScore() >= 60 : Objects.equals(ea.getIsCorrect(), 1);
+            Object score;
+            if (subjective) {
+                score = full * (failed ? 0 : ea.getAiScore()) / 100.0;
             } else {
-                if (!gradeQuotaChecked) {
-                    quotaService.checkQuota(userId, QuotaService.GRADE);
-                    gradeQuotaChecked = true;
-                }
-                Map<String, Object> grade = aiGrade(userId, q, userAnswer);
-                Object s = grade.get("score");
-                double sub = s == null ? 0 : Double.parseDouble(s.toString());
-                ea.setAiScore(sub);
-                ea.setAiComment(String.valueOf(grade.get("comment")));
-                got += score * sub / 100.0;
-                // AI 评分失败(aiGrade 降级:score=0、comment 见 AI_FAIL_COMMENT)是"无结论",不是答错:
-                // 既不写入错题本,也不推进或重置复习调度状态。真实低分(交白卷、AI 正常判低分)仍照常回流。
-                boolean aiFailed = ea.getAiComment() != null && ea.getAiComment().startsWith(AI_FAIL_PREFIX);
-                if (!aiFailed) {
-                    reviewService.onGraded(userId, q.getQuestionId(), sub >= 60, endedAt);
-                }
-                // 主观题额外透出 AI 评语与 AI 得分(来自 ea,降级语义不变:失败仍为 AI_FAIL_COMMENT/0)
-                itemResults.add(map(
-                        "order", order,
-                        "questionId", q.getQuestionId(),
-                        "qtype", q.getQtype(),
-                        "stem", q.getStem(),
-                        "options", parseOptions(q.getOptions()),
-                        "userAnswer", userAnswer,
-                        "correctAnswer", q.getAnswer(),
-                        "analysis", q.getAnalysis(),
-                        "correct", sub >= 60,
-                        // correct 保留"未通过判定"语义以维持总计分口径与既有测试一致;AI 判分失败这种
-                        // "无结论"状态由 aiFailed 单独表达,UI 据此显示「待复核」而非「错」。
-                        "aiFailed", aiFailed,
-                        "score", score * sub / 100.0,
-                        "aiComment", ea.getAiComment(),
-                        "aiScore", ea.getAiScore()));
+                score = correct ? full : 0;
             }
-            examAnswerMapper.insert(ea);
-            if (ea.getAiComment() != null) {
-                recordAiDiagnosis(userId, q, ea);
+            got += ((Number) score).doubleValue();
+            Map<String, Object> item = map("order", i + 1, "questionId", q.getQuestionId(), "qtype", q.getQtype(),
+                    "stem", q.getStem(), "options", parseOptions(q.getOptions()), "userAnswer", ea.getUserAnswer(),
+                    "correctAnswer", q.getAnswer(), "analysis", q.getAnalysis(), "correct", correct, "score", score);
+            if (subjective) {
+                item.put("aiFailed", failed);
+                item.put("aiComment", ea.getAiComment());
+                item.put("aiScore", ea.getAiScore());
+                canRetry |= failed;
             }
+            items.add(item);
         }
-        double finalScore = Math.round(got * 10) / 10.0;
-        examRecordMapper.updateScore(exam.getExamId(), finalScore);
+        return map("examId", exam.getExamId(), "status", "submitted", "score", Math.round(got * 10) / 10.0,
+                "total", total, "startTime", exam.getStartTime(), "endTime", exam.getEndTime(), "items", items,
+                "canRetry", canRetry);
+    }
 
-        // 埋点:使用服务端记录的真实考试时长,供学习画像统计。
-        try {
-            long actualSeconds = Math.max(0, Duration.between(exam.getStartTime(), endedAt).toSeconds());
-            studyLogService.logStudy(userId, 1, null, (int) Math.min(Integer.MAX_VALUE, actualSeconds));
-        } catch (Exception e) {
-            log.warn("埋点记录失败: {}", e.getMessage());
+    private ExamRecord requireOwnedExam(Long examId, Long userId) {
+        ExamRecord exam = examId == null ? null : examRecordMapper.selectById(examId);
+        if (exam == null || !Objects.equals(exam.getUserId(), userId)) {
+            throw new BizException(404, "考试记录不存在");
         }
-
-        return map("examId", exam.getExamId(), "status", "submitted", "score", finalScore,
-                "total", total, "startTime", exam.getStartTime(), "endTime", endedAt, "items", itemResults);
+        return exam;
     }
 
     private int claimExam(Long examId, Long userId, int status, LocalDateTime endTime) {
@@ -386,7 +466,7 @@ public class ExamPracticeService {
                 .eq(PaperQuestion::getPaperId, paperId).orderByAsc(PaperQuestion::getOrderNum));
     }
 
-    private Map<String, Object> aiGrade(Long userId, Question q, String userAnswer) {
+    private AiGradeResult aiGrade(Long userId, Question q, String userAnswer) {
         String prompt = """
                 你是阅卷老师。请给下面学生的作答打分(0-100,含小数),并给一句评语。
                 题目:%s  参考答案:%s  学生答案:%s
@@ -394,11 +474,15 @@ public class ExamPracticeService {
         try {
             AiGradeResult result = chatClient.prompt().user(prompt).call().entity(AiGradeResult.class);
             quotaService.record(userId, QuotaService.GRADE);
-            return map("score", result == null ? 0 : result.score(),
-                    "comment", result == null ? "" : result.comment());
+            if (result == null || result.score() == null || !Double.isFinite(result.score())
+                    || result.score() < 0 || result.score() > 100
+                    || result.comment() == null || result.comment().isBlank()) {
+                throw new IllegalArgumentException("AI评分结果缺失或超出范围");
+            }
+            return result;
         } catch (Exception e) {
             log.warn("{}: {}", AI_FAIL_COMMENT, e.getMessage());
-            return map("score", 0, "comment", AI_FAIL_COMMENT);
+            return null;
         }
     }
 
@@ -452,7 +536,6 @@ public class ExamPracticeService {
      * 错题变式训练:取原题+该生最近一次错误作答+解析,生成同考点变式题并自动组成轻量练习卷
      * (sourceType=3 变式训练,不限时)。变式题以原题为锚,不走知识库检索。
      */
-    @Transactional
     public Map<String, Object> generateVariants(Long userId, Long mistakeId) {
         Mistake mistake = mistakeMapper.selectById(mistakeId);
         if (mistake == null || !Objects.equals(mistake.getUserId(), userId)) {
@@ -472,7 +555,7 @@ public class ExamPracticeService {
         String prompt = """
                 你是命题助手。下面是一道学生做错的【原题】和他的【错误作答】。请围绕同一考点生成 3 道变式题:
                 改变数字/情境/问法,但考点、题型和难度与原题保持一致,不得重复原题。
-                要求:选择题必须提供选项;答案格式——选择题填字母(单选"A",多选"A,B");判断题填"对"或"错";
+                要求:选择题选项按A、B顺序以"A.内容"形式提供;答案格式——选择题填字母(单选"A",多选"A,B");判断题填"对"或"错";
                 填空/简答填参考答案文本;每题附解析,解析需针对学生原来的错误点讲解。
                 原题(题型%d,难度%d):%s
                 选项:%s
@@ -487,49 +570,55 @@ public class ExamPracticeService {
                 kpName == null ? "未标注" : kpName,
                 lastWrongAnswer == null ? "无记录" : lastWrongAnswer);
 
+        quotaService.checkQuota(userId, QuotaService.GENERATE);
         List<GeneratedQuestion> items = requestVariants(prompt);
-        List<Question> questions = new ArrayList<>();
-        for (GeneratedQuestion item : items == null ? List.<GeneratedQuestion>of() : items) {
-            if (item == null || item.stem() == null || item.stem().isBlank()) {
-                continue;
+        quotaService.record(userId, QuotaService.GENERATE);
+        validateGenerated(items, 3);
+        String paperTitle = "变式训练 · " + (kpName != null ? kpName : truncate(origin.getStem(), 16));
+        return transactions.execute(status -> {
+            List<Question> questions = new ArrayList<>();
+            for (GeneratedQuestion item : items == null ? List.<GeneratedQuestion>of() : items) {
+                if (item == null || item.stem() == null || item.stem().isBlank()) {
+                    continue;
+                }
+                Question q = new Question();
+                q.setOwnerId(userId);
+                q.setResourceId(origin.getResourceId());
+                q.setKpId(origin.getKpId());
+                q.setQtype(item.qtype() == null ? origin.getQtype() : item.qtype());
+                q.setStem(item.stem());
+                q.setOptions(serializeOptions(item.options()));
+                q.setAnswer(item.answer() == null ? "" : item.answer());
+                q.setAnalysis(item.analysis() == null ? "" : item.analysis());
+                q.setDifficulty(item.difficulty() == null ? origin.getDifficulty() : item.difficulty());
+                q.setSourceType(SOURCE_VARIANT);
+                questionMapper.insert(q);
+                questions.add(q);
             }
-            Question q = new Question();
-            q.setOwnerId(userId);
-            q.setResourceId(origin.getResourceId());
-            q.setKpId(origin.getKpId());
-            q.setQtype(item.qtype() == null ? origin.getQtype() : item.qtype());
-            q.setStem(item.stem());
-            q.setOptions(serializeOptions(item.options()));
-            q.setAnswer(item.answer() == null ? "" : item.answer());
-            q.setAnalysis(item.analysis() == null ? "" : item.analysis());
-            q.setDifficulty(item.difficulty() == null ? origin.getDifficulty() : item.difficulty());
-            q.setSourceType(SOURCE_VARIANT);
-            questionMapper.insert(q);
-            questions.add(q);
-        }
-        if (questions.isEmpty()) {
-            throw new BizException("变式题生成失败,请重试");
-        }
+            if (questions.isEmpty()) {
+                throw new BizException("变式题生成失败,请重试");
+            }
 
-        Paper paper = new Paper();
-        paper.setUserId(userId);
-        paper.setTitle("变式训练 · " + (kpName != null ? kpName : truncate(origin.getStem(), 16)));
-        paper.setSourceType(SOURCE_VARIANT);
-        paper.setDifficulty(origin.getDifficulty());
-        paper.setTotalScore(questions.size() * 10);
-        paper.setDurationMin(0);
-        paperMapper.insert(paper);
-        int order = 0;
-        for (Question q : questions) {
-            PaperQuestion pq = new PaperQuestion();
-            pq.setPaperId(paper.getPaperId());
-            pq.setQuestionId(q.getQuestionId());
-            pq.setScore(10);
-            pq.setOrderNum(order++);
-            paperQuestionMapper.insert(pq);
-        }
-        return map("paperId", paper.getPaperId(), "title", paper.getTitle(),
-                "questions", questions.stream().map(this::toVO).toList());
+            Paper paper = new Paper();
+            paper.setUserId(userId);
+            paper.setTitle(paperTitle);
+            paper.setSourceType(SOURCE_VARIANT);
+            paper.setDifficulty(origin.getDifficulty());
+            paper.setTotalScore(questions.size() * 10);
+            paper.setDurationMin(0);
+            paperMapper.insert(paper);
+            int order = 0;
+            for (Question q : questions) {
+                PaperQuestion pq = new PaperQuestion();
+                pq.setPaperId(paper.getPaperId());
+                pq.setQuestionId(q.getQuestionId());
+                pq.setScore(10);
+                pq.setOrderNum(order++);
+                paperQuestionMapper.insert(pq);
+            }
+            return map("paperId", paper.getPaperId(), "title", paper.getTitle(),
+                    "questions", questions.stream().map(this::toVO).toList());
+        });
     }
 
     /** 结构化输出生成变式题(LLM 调用收口,便于单测覆写) */
@@ -618,8 +707,42 @@ public class ExamPracticeService {
         return sb.length() > 0 ? sb.substring(0, sb.length() - 1) : "单选、多选、判断、填空、简答";
     }
 
-    private String normalize(String s) {
-        return s == null ? "" : s.replaceAll("\\s+", "").toLowerCase();
+    private String normalize(Integer qtype, String s) {
+        String value = s == null ? "" : s.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        return Objects.equals(qtype, 1) ? String.join(",", new TreeSet<>(Arrays.asList(value.split("[,，、]")))) : value;
+    }
+
+    private void validateGenerated(List<GeneratedQuestion> items, int maxCount) {
+        if (items == null || items.isEmpty() || items.size() > maxCount) {
+            throw new BizException("生成题目数量不合法,请重试");
+        }
+        for (GeneratedQuestion item : items) {
+            if (item == null || item.stem() == null || item.stem().isBlank() || item.stem().length() > 10000
+                    || item.qtype() == null || item.qtype() < 0 || item.qtype() > 4
+                    || item.answer() == null || item.answer().isBlank()
+                    || (item.difficulty() != null && (item.difficulty() < 1 || item.difficulty() > 3))) {
+                throw new BizException("生成题目缺少有效题型或参考答案,请重试");
+            }
+            if (item.qtype() <= 1) {
+                List<String> options = item.options();
+                if (options == null || options.size() < 2 || options.size() > 26
+                        || options.stream().anyMatch(o -> o == null || o.isBlank())) {
+                    throw new BizException("生成选择题缺少有效选项,请重试");
+                }
+                for (int i = 0; i < options.size(); i++) {
+                    if (!options.get(i).strip().matches("(?i)" + (char) ('A' + i) + "[.、:：)）\\s].+")) {
+                        throw new BizException("生成选择题的选项编号不合法,请重试");
+                    }
+                }
+                String answer = normalize(item.qtype(), item.answer());
+                if (!answer.matches(item.qtype() == 0 ? "[A-Z]" : "[A-Z](,[A-Z])*")
+                        || Arrays.stream(answer.split(",")).anyMatch(a -> a.charAt(0) - 'A' >= options.size())) {
+                    throw new BizException("生成选择题的答案与选项不匹配,请重试");
+                }
+            } else if (item.qtype() == 2 && !Set.of("对", "错").contains(item.answer().strip())) {
+                throw new BizException("生成判断题的答案不合法,请重试");
+            }
+        }
     }
 
     /** 构建 Map<String,Object>(避免 Map.of 混合类型泛型不变性问题) */

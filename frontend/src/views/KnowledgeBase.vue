@@ -140,7 +140,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Upload, ArrowLeft, ArrowRight, Collection, Document, Share } from '@element-plus/icons-vue'
 import { api } from '../api'
@@ -159,7 +159,7 @@ const resources = ref([])
 const resLoading = ref(false)
 const chapterTree = ref([])
 const newChapterName = ref('')
-const loadedKps = ref(new Map()) // chapterId -> kpList(两态)
+let courseVersion = 0
 
 const uploadVisible = ref(false)
 const uploadTitle = ref('')
@@ -197,15 +197,21 @@ const onSubjectChange = () => {
 }
 
 const openCourse = async (c) => {
+  closeCourse()
   selectedCourse.value = c
   await loadCourseDetail()
 }
 
 const closeCourse = () => {
+  courseVersion++
   selectedCourse.value = null
   resources.value = []
   chapterTree.value = []
-  loadedKps.value = new Map()
+  resLoading.value = false
+  newChapterName.value = ''
+  previewVisible.value = false
+  currentDoc.value = null
+  chunks.value = []
 }
 
 const loadCourseDetail = async () => {
@@ -213,32 +219,61 @@ const loadCourseDetail = async () => {
 }
 
 const loadResources = async () => {
+  const courseId = selectedCourse.value?.course_id
+  const version = courseVersion
+  if (!courseId) return
   resLoading.value = true
   try {
-    resources.value = await api.listDocs(selectedCourse.value?.course_id)
+    const docs = await api.listDocs(courseId)
+    if (version === courseVersion) resources.value = docs
   } finally {
-    resLoading.value = false
+    if (version === courseVersion) resLoading.value = false
   }
 }
 
 const loadChapters = async () => {
-  const list = await api.listChapters(selectedCourse.value.course_id)
-  chapterTree.value = list
-    .filter((c) => !c.parentId)
-    .map((c) => ({
+  const courseId = selectedCourse.value?.course_id
+  const version = courseVersion
+  if (!courseId) return
+  const list = await api.listChapters(courseId)
+  if (version !== courseVersion) return
+  const nodes = new Map(list.map((c) => [c.chapterId, {
       key: 'ch-' + c.chapterId,
       label: c.chapterName || ('章节' + c.chapterId),
       chapter: c,
       children: []
-    }))
+    }]))
+  const roots = []
+  for (const c of list) {
+    const node = nodes.get(c.chapterId)
+    const parent = nodes.get(c.parentId)
+    if (parent && parent !== node) parent.children.push(node)
+    else roots.push(node)
+  }
+  chapterTree.value = roots
+  // 使用已有知识点 API；每次课程加载只读一次各章节，失败仍保留章节树。
+  await Promise.all(list.map(async (c) => {
+    try {
+      const points = await api.listKnowledgePoints(c.chapterId)
+      if (version !== courseVersion) return
+      nodes.get(c.chapterId).children.push(...points.map((kp) => ({
+        key: 'kp-' + kp.kpId, label: kp.kpName || ('知识点' + kp.kpId), knowledgePoint: kp
+      })))
+    } catch { /* request 已提示；保留可读章节 */ }
+  }))
+  if (version === courseVersion) chapterTree.value = [...roots]
 }
 
 const addChapter = async () => {
+  const courseId = selectedCourse.value?.course_id
+  const version = courseVersion
+  if (!courseId) return
   if (!newChapterName.value.trim()) {
     ElMessage.warning('请输入章节名')
     return
   }
-  await api.addChapter({ courseId: selectedCourse.value.course_id, chapterName: newChapterName.value.trim() })
+  await api.addChapter({ courseId, chapterName: newChapterName.value.trim() })
+  if (version !== courseVersion) return
   newChapterName.value = ''
   ElMessage.success('章节已添加')
   await loadChapters()
@@ -251,7 +286,7 @@ const openCourseDialog = (course) => {
     inputPlaceholder: '如:高等数学(第一章)'
   }).then(async ({ value }) => {
     if (!value.trim()) return
-    await api.addCourse({
+    await (course ? api.updateCourse : api.addCourse)({
       courseId: course ? course.course_id : undefined,
       subjectId: Number(activeSubject.value),
       courseName: value.trim()
@@ -266,7 +301,7 @@ const removeCourse = (c) => {
     .then(async () => {
       await api.deleteCourse(c.course_id)
       ElMessage.success('已删除')
-      closeCourse()
+      if (selectedCourse.value?.course_id === c.course_id) closeCourse()
       await loadCourses()
     }).catch(() => {})
 }
@@ -280,6 +315,7 @@ const onFileChange = (e) => {
 }
 
 const doUpload = async () => {
+  if (uploading.value) return
   const courseId = uploadCourseId.value || selectedCourse.value?.course_id
   if (!courseId) {
     ElMessage.warning('请选择所属课程')
@@ -309,11 +345,15 @@ const doUpload = async () => {
 
 // 预览 / 原文件 / 重解析 / 删除
 const preview = async (row) => {
+  const version = courseVersion
   currentDoc.value = row
+  chunks.value = []
   const detail = await api.docDetail(row.resourceId)
+  if (version !== courseVersion || currentDoc.value?.resourceId !== row.resourceId) return
   chunks.value = detail.chunks
   previewVisible.value = true
 }
+onBeforeUnmount(closeCourse)
 
 const openFile = async (row) => {
   try {
@@ -381,6 +421,8 @@ const courseVisButtonType = computed(() => {
 
 const toggleCoursePublic = async () => {
   const c = selectedCourse.value
+  const version = courseVersion
+  if (!c) return
   const goPublic = Number(c.visibility) !== 1
   if (goPublic) {
     try {
@@ -398,6 +440,7 @@ const toggleCoursePublic = async () => {
   })
   ElMessage.success(goPublic ? '已提交公开申请,待管理员审核' : '已设为私有')
   await loadCourses()
+  if (version !== courseVersion) return
   const fresh = courses.value.find((x) => x.course_id === c.course_id)
   if (fresh) {
     selectedCourse.value = fresh

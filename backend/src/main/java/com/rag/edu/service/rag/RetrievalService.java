@@ -3,6 +3,7 @@ package com.rag.edu.service.rag;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rag.edu.common.BizException;
+import com.rag.edu.entity.DocResource;
 import com.rag.edu.dto.KbDtos.KbConfig;
 import com.rag.edu.mapper.DocChunkMapper;
 import com.rag.edu.service.CourseAccessService;
@@ -64,6 +65,9 @@ public class RetrievalService {
         }
         int topK = cfg.topK() == null ? 5 : cfg.topK();
         double threshold = cfg.similarityThreshold() == null ? 0.5 : cfg.similarityThreshold();
+        if (topK < 1 || topK > LEG_LIMIT || !Double.isFinite(threshold) || threshold < 0 || threshold > 1) {
+            throw new BizException("检索Top-K需为1-20,相似度阈值需为0-1");
+        }
         boolean rerank = Boolean.TRUE.equals(cfg.rerankEnabled())
                 && props.getRerankApiKey() != null && !props.getRerankApiKey().isBlank();
 
@@ -125,75 +129,23 @@ public class RetrievalService {
         return finalDocs.stream().limit(topK).map(RankedDoc::toDocument).toList();
     }
 
-    /** 调试接口:返回每一阶段的中间结果(关键词分/向量分/融合分/重排分) */
+    /** 调试使用同一次生产检索,保留实际Top-K、失败及降级语义。 */
     public List<Map<String, Object>> debug(String query, List<Long> courseIds, Long userId, KbConfig cfg) {
-        return retrieveDebug(query, courseIds, userId, cfg);
-    }
-
-    private List<Map<String, Object>> retrieveDebug(String query, List<Long> courseIds, Long userId, KbConfig cfg) {
-        if (courseIds == null || courseIds.isEmpty()) {
-            return List.of();
-        }
-        double threshold = cfg.similarityThreshold() == null ? 0.5 : cfg.similarityThreshold();
-        boolean rerank = Boolean.TRUE.equals(cfg.rerankEnabled())
-                && props.getRerankApiKey() != null && !props.getRerankApiKey().isBlank();
-
-        List<Document> vectorHits = List.of();
-        try {
-            String expr = "courseId in ['" + courseIds.stream()
-                    .map(String::valueOf).collect(java.util.stream.Collectors.joining("', '")) + "']";
-            vectorHits = vectorStore.similaritySearch(SearchRequest.builder()
-                    .query(query).topK(LEG_LIMIT).similarityThreshold(threshold)
-                    .filterExpression(expr).build());
-        } catch (Exception e) {
-            log.warn("调试:向量检索失败 {}", e.getMessage());
-        }
-        List<Map<String, Object>> keywordRows;
-        try {
-            keywordRows = chunkMapper.keywordSearch(query, courseIds, LEG_LIMIT);
-        } catch (Exception e) {
-            keywordRows = List.of();
-        }
-
-        List<Document> vectorOk = filterAllowed(vectorHits, userId);
-        List<KeywordHit> keywordOk = new ArrayList<>();
-        for (Map<String, Object> row : keywordRows) {
-            Long docId = toLong(row.get("resourceId"));
-            if (docId != null && courseAccessService.canReadResource(docId, userId)) {
-                keywordOk.add(new KeywordHit(docId, toLong(row.get("chunkId")), str(row.get("docTitle")),
-                        toInt(row.get("pageNum")), str(row.get("vectorId")),
-                        str(row.get("content")), toDouble(row.get("kwScore"))));
-            }
-        }
-
-        Map<String, RankedDoc> fused = new LinkedHashMap<>();
-        rankInto(fused, vectorOk.stream().map(d -> (Rankable) VectorRank.of(d)).toList());
-        rankInto(fused, keywordOk.stream().map(k -> (Rankable) k).toList());
-        List<RankedDoc> ordered = new ArrayList<>(fused.values());
-        ordered.sort((a, b) -> Double.compare(b.rrfScore(), a.rrfScore()));
-
-        List<RankedDoc> finalDocs = ordered;
-        if (rerank && !ordered.isEmpty()) {
-            List<RankedDoc> reranked = rerank(query, ordered, ordered.size());
-            if (reranked != null) {
-                finalDocs = reranked;
-            }
-        }
         List<Map<String, Object>> out = new ArrayList<>();
-        int rank = 1;
-        for (RankedDoc doc : finalDocs) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("rank", rank++);
-            m.put("chunkId", doc.chunkId());
-            m.put("docId", doc.docId());
-            m.put("docTitle", doc.docTitle());
-            m.put("page", doc.page());
-            m.put("snippet", abbreviate(doc.text(), 160));
-            m.put("vectorScore", doc.vectorScore() == null ? null : round3(doc.vectorScore()));
-            m.put("keywordScore", doc.keywordScore() == null ? null : round3(doc.keywordScore()));
-            m.put("rrfScore", round3(doc.rrfScore()));
-            m.put("rerankScore", doc.rerankScore() == null ? null : round3(doc.rerankScore()));
-            out.add(m);
+        for (Document doc : retrieve(query, courseIds, userId, cfg)) {
+            Map<String, Object> meta = doc.getMetadata();
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("rank", out.size() + 1);
+            row.put("chunkId", meta.get("chunkId"));
+            row.put("docId", meta.get("docId"));
+            row.put("docTitle", meta.get("docTitle"));
+            row.put("page", meta.get("page"));
+            row.put("snippet", abbreviate(doc.getText(), 160));
+            row.put("vectorScore", meta.get("vectorScore"));
+            row.put("keywordScore", meta.get("keywordScore"));
+            row.put("rrfScore", meta.get("rrfScore"));
+            row.put("rerankScore", meta.get("rerankScore"));
+            out.add(row);
         }
         return out;
     }
@@ -248,7 +200,7 @@ public class RetrievalService {
                     out.add(docs.get(idx).withRerank(score));
                 }
             }
-            return out;
+            return out.isEmpty() ? null : out;
         } catch (Exception e) {
             log.warn("重排调用失败,降级为融合顺序: {}", e.getMessage());
             return null;
@@ -261,7 +213,18 @@ public class RetrievalService {
         }
         return hits.stream().filter(hit -> {
             Long docId = toLong(hit.getMetadata().get("docId"));
-            return docId != null && courseAccessService.canReadResource(docId, userId);
+            if (docId == null) {
+                return false;
+            }
+            try {
+                DocResource resource = courseAccessService.requireReadableResource(docId, userId);
+                String generation = hit.getMetadata().get("generation") == null ? null
+                        : hit.getMetadata().get("generation").toString();
+                return resource != null && Objects.equals(resource.getParseStatus(), 1)
+                        && Objects.equals(resource.getVectorGeneration(), generation);
+            } catch (BizException e) {
+                return false;
+            }
         }).toList();
     }
 
@@ -359,6 +322,12 @@ public class RetrievalService {
             }
             if (chunkId != null) {
                 meta.put("chunkId", chunkId);
+            }
+            if (vectorScore != null) {
+                meta.put("vectorScore", vectorScore);
+            }
+            if (keywordScore != null) {
+                meta.put("keywordScore", keywordScore);
             }
             meta.put("rrfScore", rrfScore);
             if (rerankScore != null) {

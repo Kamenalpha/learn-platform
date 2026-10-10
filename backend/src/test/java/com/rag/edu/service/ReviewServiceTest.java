@@ -237,12 +237,13 @@ class ReviewServiceTest {
     @Test
     void onGradedCorrectOnExistingMistakeAdvancesSchedule() {
         Mistake m = due(10L, 1L, 100L, 1, 1);
+        m.setNextReviewTime(NOW.minusMinutes(1));
         when(mistakeMapper.selectOne(any())).thenReturn(m);
         when(reviewLogMapper.selectList(any())).thenReturn(List.of());
 
         service.onGraded(1L, 100L, true, NOW);
 
-        verify(mistakeMapper).applySchedule(eq(10L), eq(1L), eq(3), eq(2), any(), eq(0), eq(NOW));
+        verify(mistakeMapper).claimReview(eq(10L), eq(1L), eq(1), eq(1), eq(3), eq(2), any(), eq(0), eq(NOW));
         verify(mistakeMapper, never()).upsertWrong(any(), any(), any(), any());
     }
 
@@ -256,7 +257,7 @@ class ReviewServiceTest {
         // 再错即拉回队列:mastered 归 0、档位归零(wrong_count 由 SQL 自增)
         verify(mistakeMapper).upsertWrong(eq(1L), eq(100L), eq(NOW),
                 eq(NOW.plusMinutes(ReviewScheduler.RETRY_DELAY_MINUTES)));
-        verify(mistakeMapper, never()).applySchedule(any(), any(), anyInt(), anyInt(), any(), anyInt(), any());
+        verify(mistakeMapper, never()).claimReview(any(), any(), anyInt(), anyInt(), anyInt(), anyInt(), any(), anyInt(), any());
     }
 
     @Test
@@ -270,7 +271,17 @@ class ReviewServiceTest {
         service.onGraded(1L, 100L, true, NOW);
 
         // 已掌握后再答对:仍记一次作答历史,但不得因掌握度回落把已达成状态撤销
-        verify(mistakeMapper, never()).applySchedule(any(), any(), anyInt(), anyInt(), any(), anyInt(), any());
+        verify(mistakeMapper, never()).claimReview(any(), any(), anyInt(), anyInt(), anyInt(), anyInt(), any(), anyInt(), any());
+        verify(reviewLogMapper).insert(any(ReviewLog.class));
+    }
+
+    @Test
+    void correctExamBeforeDueOnlyLogsPerformanceAndCannotRushGraduation() {
+        Mistake m = due(10L, 1L, 100L, ReviewScheduler.MAX_STAGE, 4);
+        m.setNextReviewTime(NOW.plusDays(60));
+        when(mistakeMapper.selectOne(any())).thenReturn(m);
+        service.onGraded(1L, 100L, true, NOW);
+        verify(mistakeMapper, never()).claimReview(any(), any(), anyInt(), anyInt(), anyInt(), anyInt(), any(), anyInt(), any());
         verify(reviewLogMapper).insert(any(ReviewLog.class));
     }
 

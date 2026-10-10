@@ -2,6 +2,7 @@ package com.rag.edu.service.rag;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rag.edu.dto.ChatDtos.Source;
+import com.rag.edu.dto.KbDtos.KbConfig;
 import com.rag.edu.dto.AssistantDtos.AssistantVO;
 import com.rag.edu.entity.DocChunk;
 import com.rag.edu.mapper.DocChunkMapper;
@@ -10,6 +11,10 @@ import com.rag.edu.service.CourseAccessService;
 import com.rag.edu.service.KbConfigService;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -98,6 +103,34 @@ class ChatServiceTest {
                         .build()));
 
         assertEquals(99L, ctx.sources().get(0).chunkId());
+    }
+
+    @Test
+    void unavailableRedisHistoryStillAnswersFromRetrievedKnowledge() {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        when(redis.opsForList()).thenThrow(new IllegalStateException("Redis unavailable"));
+        KbConfigService configService = mock(KbConfigService.class);
+        KbConfig config = new KbConfig(5, 0.5, 500, 50, "", false);
+        when(configService.get()).thenReturn(config);
+        RetrievalService retrieval = mock(RetrievalService.class);
+        when(retrieval.retrieve("什么是进程", List.of(10L), 1L, config)).thenReturn(List.of(
+                Document.builder().text("进程是运行中的程序")
+                        .metadata(Map.of("docId", 2L, "docTitle", "讲义")).build()));
+        ChatModel model = mock(ChatModel.class);
+        when(model.call(any(Prompt.class))).thenAnswer(inv -> {
+            String prompt = inv.getArgument(0, Prompt.class).getContents();
+            assertTrue(prompt.contains("进程是运行中的程序"));
+            assertFalse(prompt.contains("【对话历史】"));
+            return new ChatResponse(List.of(new Generation(new AssistantMessage("依据讲义回答 [1]"))));
+        });
+        ChatService chat = new ChatService(model, configService, retrieval, redis,
+                mock(QaRecordMapper.class), mock(DocChunkMapper.class), new ObjectMapper(),
+                mock(CourseAccessService.class), mock(com.rag.edu.service.QuotaService.class));
+
+        var answer = chat.ask(1L, "session", "什么是进程", List.of(10L), null);
+
+        assertEquals("依据讲义回答 [1]", answer.answer());
+        assertEquals(2L, answer.references().get(0).docId());
     }
 
     private static ChatService newChatService(DocChunkMapper chunkMapper) {

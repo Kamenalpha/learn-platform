@@ -112,7 +112,7 @@ public class PublicController {
     public Result<Map<String, Object>> docPreview(@PathVariable Long resourceId) {
         DocResource doc;
         try {
-            doc = courseAccessService.requireReadableResource(resourceId, null);
+            doc = courseAccessService.requirePublicResource(resourceId);
         } catch (BizException e) {
             throw new BizException(404, "教材不存在或未公开");
         }

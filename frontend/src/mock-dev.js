@@ -252,6 +252,7 @@ const questionBank = {
 }
 const papers = new Map()
 const exams = []
+const examResults = new Map()
 const mistakes = reviewItems.map((item, i) => ({ ...item, ...reviewAnswers[item.mistakeId], courseId: i + 1, questionId: i + 1, nextReviewTime: null }))
 const likedPosts = new Set()
 let nextId = 1000
@@ -474,14 +475,28 @@ async function route(method, url, params, body, headers) {
         analysis: q.analysis, wrongCount: 1, status: 'due', stage: 0, nextReviewTime: null })
       return { order: i + 1, questionId: q.questionId, qtype: q.qtype, stem: q.stem, options: q.options,
         userAnswer, correctAnswer: q.answer, analysis: q.analysis, correct, score: correct ? 10 : 0,
-        ...(q.qtype > 2 ? { aiFailed: true, aiScore: 0, aiComment: '演示模式未调用模型，请对照参考答案自评。' } : {}) }
+        ...(q.qtype > 2 ? { correct: null, aiFailed: true, aiScore: null, aiComment: '演示模式未调用模型，请对照参考答案自评。' } : {}) }
     })
     exam.status = 1
     exam.score = items.reduce((sum, item) => sum + item.score, 0)
-    return { examId: exam.examId, status: 'submitted', score: exam.score, total: questions.length * 10,
+    const result = { examId: exam.examId, status: 'submitted', canRetry: items.some((item) => item.aiFailed), score: exam.score, total: questions.length * 10,
       startTime: exam.startTime, endTime: exam.endTime, items }
+    examResults.set(exam.examId, result)
+    return result
   }
   if (url === '/exam/exams') return exams
+  if (/^\/exam\/exams\/\d+(\/retry)?$/.test(url)) {
+    const exam = exams.find((e) => e.examId === Number(url.split('/')[3]))
+    if (!exam) throw new Error('考试不存在')
+    const result = examResults.get(exam.examId)
+    if (url.endsWith('/retry') && method === 'post') {
+      if (!result?.canRetry) throw new Error('当前没有可重试评分')
+      // 演示仅重用已保存的结果；未接入模型时不会伪造评分成功。
+      return result
+    }
+    return result || { examId: exam.examId, status: exam.status === 2 ? 'expired' : 'in_progress',
+      startTime: exam.startTime, endTime: exam.endTime, canRetry: false }
+  }
   if (url === '/exam/mistakes') return mistakes
   if (/^\/exam\/mistakes\/\d+\/master$/.test(url) && method === 'post') {
     const index = mistakes.findIndex((m) => m.mistakeId === Number(url.split('/')[3]))
@@ -503,6 +518,12 @@ async function route(method, url, params, body, headers) {
   if (url === '/admin/stats/qa-trend') return trend
   if (url === '/admin/stats/docs-by-course') return docsByCourse
   if (url === '/admin/stats/qa-logs') return qaLogs
+  if (url === '/admin/stats/ai-usage') {
+    const today = new Date()
+    // 演示未调用模型、未记真实额度；空用量仍遵循 StatsService 的完整返回契约。
+    return { month: String(today.getFullYear()) + String(today.getMonth() + 1).padStart(2, '0'),
+      byAction: [], topUsers: [], recent: [] }
+  }
   if (url === '/admin/users') return users
   return null
 }

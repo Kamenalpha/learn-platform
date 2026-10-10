@@ -45,6 +45,10 @@
                 <span v-if="m.pending" class="ma-wait" aria-hidden="true"><i></i><i></i><i></i></span>
               </template>
             </div>
+            <div v-if="m.error" class="stream-error" role="alert">
+              {{ m.error }}
+              <el-button v-if="m.question" link type="primary" :disabled="asking" @click="quickAsk(m.question)">重试</el-button>
+            </div>
             <template v-if="m.role === 'assistant' && m.references?.length">
               <el-divider style="margin: 8px 0" />
               <div style="font-size: 12px; color: var(--mist); margin-bottom: 4px">
@@ -87,7 +91,7 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { nextTick, onMounted, onBeforeUnmount, reactive, ref } from 'vue'
 import CitationDrawer from '../components/CitationDrawer.vue'
 import { splitCitations } from '../utils/citations'
 import { api } from '../api'
@@ -101,6 +105,15 @@ const msgListRef = ref(null)
 const citeVisible = ref(false)
 const citeSources = ref([])
 const citeIndex = ref(0)
+let activeRequest = null
+let sessionVersion = 0
+const cancelRequest = () => {
+  sessionVersion++
+  activeRequest?.abort()
+  activeRequest = null
+  asking.value = false
+  citeVisible.value = false
+}
 
 const sampleQuestions = [
   '什么是进程?进程和程序有什么区别?',
@@ -109,14 +122,18 @@ const sampleQuestions = [
 ]
 
 const newSession = () => {
+  cancelRequest()
   sessionId.value = crypto.randomUUID()
   messages.value = []
 }
 
 const openSession = async (id) => {
+  cancelRequest()
+  const version = sessionVersion
   sessionId.value = id
-  const records = await api.history(id)
   messages.value = []
+  const records = await api.history(id)
+  if (version !== sessionVersion) return
   for (const r of records) {
     messages.value.push({ role: 'user', content: r.question })
     messages.value.push({
@@ -143,53 +160,72 @@ const send = async () => {
   messages.value.push({ role: 'user', content: question })
   asking.value = true
   // 流式消息:pending 期间气泡显示占位/闪烁光标,完成后转为普通消息
-  const msg = reactive({ role: 'assistant', content: '', references: null, recordId: null, elapsedMs: null, pending: true })
+  const msg = reactive({ role: 'assistant', question, content: '', references: null, recordId: null, elapsedMs: null, pending: true, error: '' })
   messages.value.push(msg)
   scrollBottom()
-  let streamed = false // 是否已收到至少一段回答(决定是否回退同步接口)
+  const context = sessionId.value
+  const version = sessionVersion
+  const controller = new AbortController()
+  activeRequest = controller
+  let completed = false
+  let outcome = null
   try {
-    await api.askStream(
-      { sessionId: sessionId.value, question },
+    outcome = await api.askStream(
+      { sessionId: context, question },
       (type, data) => {
+        if (version !== sessionVersion || completed) return
         if (type === 'refs') {
           msg.references = typeof data === 'string' ? parseRef(data) : data
         } else if (type === 'delta') {
-          streamed = true
           msg.content += data || ''
           scrollBottom()
         } else if (type === 'done') {
           try {
             const d = typeof data === 'string' ? JSON.parse(data) : data
+            if (!d || !Number.isFinite(d.recordId)) return
+            completed = true
+            msg.error = ''
             msg.recordId = d.recordId
             msg.elapsedMs = d.elapsedMs
             // 拒答(知识库暂无相关内容)时上下文未被采用,撤下先前推送的引用来源
             if (d.refused) msg.references = []
           } catch (e) {
-            // done 数据异常不阻塞收尾
+            msg.error = '回答完成信息无效，请重试'
           }
         } else if (type === 'error') {
-          if (!msg.content) msg.content = data || '回答生成失败,请稍后重试'
+          msg.error = (typeof data === 'string' ? data : data?.message) || '回答生成失败，请重试'
+          msg.references = []
+          citeVisible.value = false
         }
-      }
+      }, controller.signal
     )
   } catch (e) {
-    // fetch 层异常且一无所获 → 回退同步接口(流式失败时后端未落库,不会重复记录)
+    msg.error = e.message || '回答生成失败，请重试'
   }
-  if (!streamed && !msg.content) {
+  if (version !== sessionVersion) return
+  if (!completed && !msg.content && outcome?.fallbackAllowed) {
     try {
-      const resp = await api.ask({ sessionId: sessionId.value, question })
+      const resp = await api.ask({ sessionId: context, question })
+      if (version !== sessionVersion) return
       msg.content = resp.answer
       msg.references = resp.references
       msg.recordId = resp.recordId
       msg.elapsedMs = resp.elapsedMs
+      completed = true
+      msg.error = ''
     } catch (e2) {
-      // request 拦截器已统一 toast
-      if (!msg.content) msg.content = '回答生成失败,请稍后重试'
+      msg.error = e2.message || '回答生成失败，请重试'
     }
+  }
+  if (version !== sessionVersion) return
+  if (!completed) {
+    msg.error = msg.content ? '回答已中断，以上内容未确认完成，请重试。' : (msg.error || '未收到完整回答，请重试')
+    msg.references = []
   }
   msg.pending = false
   asking.value = false
-  loadSessions()
+  activeRequest = null
+  if (completed) loadSessions()
   scrollBottom()
 }
 
@@ -230,9 +266,11 @@ onMounted(() => {
   newSession()
   loadSessions()
 })
+onBeforeUnmount(cancelRequest)
 </script>
 
 <style scoped>
+.stream-error { margin-top: 8px; color: var(--el-color-danger); font-size: 13px; }
 .chat-wrap {
   display: flex;
   gap: 24px;

@@ -235,7 +235,13 @@ public class ChatService {
         if (historyTurns == 0) {
             return "";
         }
-        List<String> list = redis.opsForList().range(historyKey(userId, sessionId), -historyTurns * 2L, -1);
+        List<String> list;
+        try {
+            list = redis.opsForList().range(historyKey(userId, sessionId), -historyTurns * 2L, -1);
+        } catch (RuntimeException e) {
+            log.warn("对话历史暂不可用,本次按单轮知识库问答处理 userId={}: {}", userId, e.getMessage());
+            return "";
+        }
         if (list == null || list.isEmpty()) {
             return "";
         }

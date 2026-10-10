@@ -9,6 +9,9 @@ import com.rag.edu.entity.PaperQuestion;
 import com.rag.edu.entity.Question;
 import com.rag.edu.mapper.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -32,7 +35,7 @@ import static org.mockito.Mockito.*;
  */
 class ExamPracticeDegradeRegressionTest {
 
-    private static final String FAIL_COMMENT = "AI评分失败,待人工复核";
+    private static final String FAIL_COMMENT = "AI评分失败,可重试评分";
 
     private final QuestionMapper questionMapper = mock(QuestionMapper.class);
     private final PaperMapper paperMapper = mock(PaperMapper.class);
@@ -49,7 +52,16 @@ class ExamPracticeDegradeRegressionTest {
             mock(ExamSourceMapper.class), questionMapper, paperMapper, paperQuestionMapper,
             examRecordMapper, examAnswerMapper, mistakeMapper,
             knowledgePointMapper, aiDiagnosisMapper, mock(StudyLogService.class),
-            mock(CourseAccessService.class), mock(QuotaService.class), reviewService);
+            mock(CourseAccessService.class), mock(QuotaService.class), reviewService,
+            new TransactionTemplate(mock(PlatformTransactionManager.class)));
+
+    @BeforeEach
+    void gradingClaimsAndFinalWritesSucceed() {
+        when(examRecordMapper.claim(any(), any(), anyInt(), any())).thenReturn(1);
+        when(examRecordMapper.beginGrading(any(), any(), any(), anyString(), any())).thenReturn(1);
+        when(examRecordMapper.finishGrading(any(), any(), anyString(), anyDouble())).thenReturn(1);
+        when(examRecordMapper.renewGrading(any(), any(), anyString(), any())).thenReturn(1);
+    }
 
     @Test
     void allSubjectiveQuestionsAiFailureYieldsZeroScoreAndAllPendingReview() {

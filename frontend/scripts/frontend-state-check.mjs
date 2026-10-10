@@ -1,0 +1,328 @@
+// Run: node --experimental-vm-modules --test scripts/frontend-state-check.mjs
+// Execute actual production modules and compiled SFC setup. Network, DOM and
+// lifecycle registration are substituted; these checks do not claim browser layout coverage.
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
+import { test } from 'node:test'
+import * as Vue from 'vue'
+import * as icons from '@element-plus/icons-vue'
+import axios from 'axios'
+import { createPinia, defineStore, setActivePinia } from 'pinia'
+import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
+import { splitCitations } from '../src/utils/citations.js'
+
+const read = (file) => fs.readFile(new URL('../' + file, import.meta.url), 'utf8')
+const tick = async () => { for (let i = 0; i < 8; i++) await Vue.nextTick() }
+const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
+const synthetic = (context, values) => new vm.SyntheticModule(Object.keys(values), function () {
+  for (const [name, value] of Object.entries(values)) this.setExport(name, value)
+}, { context })
+async function source(file, context, imports) {
+  const module = new vm.SourceTextModule(await read(file), { context, identifier: file })
+  await module.link((name) => { assert(imports[name], 'Unexpected import: ' + name); return synthetic(context, imports[name]) })
+  await module.evaluate()
+  return module.namespace
+}
+async function setup(file, api = {}, options = {}) {
+  const mounted = [], unmounted = []
+  const window = { addEventListener() {}, removeEventListener() {}, innerWidth: 320, innerHeight: 740, ...options.window }
+  let id = 0
+  const context = vm.createContext({ window, console, crypto: { randomUUID: () => 'session-' + ++id }, AbortController,
+    localStorage: { getItem: () => null, setItem() {} }, setInterval, clearInterval,
+    getComputedStyle: () => ({ getPropertyValue: () => '#3d7ea6' }), ...options.globals })
+  const descriptor = parse(await read(file)).descriptor
+  const code = compileScript(descriptor, { id: file }).content
+  const module = new vm.SourceTextModule(code, { context, identifier: file })
+  const vue = { ...Vue, onMounted: (fn) => mounted.push(fn), onBeforeUnmount: (fn) => unmounted.push(fn) }
+  await module.link((name) => synthetic(context,
+    name === 'vue' ? vue : name === '@element-plus/icons-vue' ? icons : name.endsWith('/api') ? { api }
+      : name === 'element-plus' ? { ElMessage: { warning() {}, error() {}, success() {} }, ElMessageBox: options.messageBox || {} }
+        : name.endsWith('/store/user') ? { useUserStore: () => ({ userInfo: { userId: 1 }, token: 'token' }) }
+          : name.endsWith('/utils/citations') ? { splitCitations }
+            : name.endsWith('/utils/motionFx') ? { motionEnabled: () => options.motion !== false, setMotionPreference: options.choose || (() => {}) }
+              : options.imports?.[name] || (name.endsWith('.vue') ? { default: {} } : assert.fail('Unexpected import: ' + name))))
+  await module.evaluate()
+  return { state: module.namespace.default.setup(options.props || {}, { expose() {}, emit() {} }),
+    mount: async () => { await Promise.all(mounted.map((fn) => fn())); await tick() }, dispose: () => unmounted.forEach((fn) => fn()) }
+}
+const frames = (...events) => new Response(events.map(([type, data]) => 'data:' + JSON.stringify({ type, data }) + '\n').join(''),
+  { headers: { 'content-type': 'text/event-stream' } })
+async function streamApi(response) {
+  let asks = 0, expired = 0
+  const context = vm.createContext({ fetch: async () => response(), TextDecoder, console })
+  const { api } = await source('src/api/index.js', context, {
+    '../utils/request': { default: { post: async () => { asks++; return { answer: '同步回答', references: [], recordId: 7, elapsedMs: 10 } } }, expireSession: () => expired++ },
+    '../store/user': { useUserStore: () => ({ token: 'token' }) }
+  })
+  return { api, asks: () => asks, expired: () => expired }
+}
+
+test('SSE仅明确不支持404/405/501可回退，认证/额度/网络错误不重提', async () => {
+  for (const status of [404, 405, 501, 401, 403, 429, 503]) {
+    const app = await streamApi(() => new Response('', { status }))
+    const result = await app.api.askStream({}, () => {})
+    assert.equal(result.completed, false)
+    assert.equal(result.fallbackAllowed, [404, 405, 501].includes(status))
+    assert.equal(app.expired(), status === 401 ? 1 : 0)
+  }
+  for (const code of [401, 429]) {
+    const app = await streamApi(() => new Response(JSON.stringify({ code, message: '业务失败' }), { headers: { 'content-type': 'application/json' } }))
+    const result = await app.api.askStream({}, () => {})
+    assert.equal(result.error.code, code); assert.equal(result.fallbackAllowed, false)
+    assert.equal(app.expired(), code === 401 ? 1 : 0)
+  }
+  const network = await streamApi(() => { throw new TypeError('fetch failed') })
+  assert.equal((await network.api.askStream({}, () => {})).fallbackAllowed, false)
+})
+
+test('实际Chat按done确认完成，断流/错误不把部分文本与引用当完整答案', async () => {
+  for (const [response, complete, text, error, asks] of [
+    [() => frames(['delta', '完成'], ['done', JSON.stringify({ recordId: 1, elapsedMs: 2 })]), true, '完成', false, 0],
+    [() => frames(['refs', '[{"docTitle":"资料"}]'], ['delta', '部分'], ['error', '模型失败']), false, '部分', true, 0],
+    [() => frames(['delta', '断流']), false, '断流', true, 0],
+    [() => frames(['error', '失败']), false, '', true, 0],
+    [() => frames(['delta', '部分'], ['done', '{}']), false, '部分', true, 0],
+    [() => new Response('', { status: 404 }), true, '同步回答', false, 1],
+    [() => new Response('', { status: 429 }), false, '', true, 0]
+  ]) {
+    const network = await streamApi(response)
+    const { state: s } = await setup('src/views/Chat.vue', network.api)
+    s.input.value = '问题'; await s.send()
+    const message = s.messages.value[1]
+    assert.equal(message.content, text); assert.equal(!!message.error, error)
+    assert.equal(message.pending, false); assert.equal(s.asking.value, false)
+    assert.equal(message.recordId != null, complete); assert.equal(network.asks(), asks)
+    if (error) assert.equal(message.references.length, 0)
+  }
+})
+
+test('换会话或卸载中止旧流，历史返回也必须仍属当前会话', async () => {
+  const pending = deferred(), history = deferred(); let signal
+  const app = await setup('src/views/Chat.vue', { askStream: (_data, _event, s) => { signal = s; return pending.promise }, history: () => history.promise })
+  const s = app.state; s.input.value = '问题'; const job = s.send()
+  s.newSession(); assert.equal(signal.aborted, true)
+  pending.resolve({ completed: false }); await job
+  assert.equal(s.messages.value.length, 0); assert.equal(s.asking.value, false)
+  const old = s.openSession('old'); s.newSession(); history.resolve([{ question: '旧问题', answer: '旧回答' }]); await old
+  assert.equal(s.messages.value.length, 0)
+  s.input.value = '再问'; s.send(); app.dispose(); assert.equal(signal.aborted, true); await tick()
+})
+
+test('助手切换后旧回答与finally均不修改新助手会话', async () => {
+  const old = deferred(), current = deferred(); let calls = 0
+  const { state: s } = await setup('src/views/Assistant.vue', { ask: () => (++calls === 1 ? old.promise : current.promise) })
+  s.switchAssistant({ assistantId: 1 }); s.question.value = 'A'; const first = s.send()
+  s.switchAssistant({ assistantId: 2 }); s.question.value = 'B'; const second = s.send(); s.send()
+  assert.equal(calls, 2)
+  old.resolve({ answer: '旧回答' }); await first
+  assert.equal(s.loading.value, true); assert.equal(s.messages.value.length, 1)
+  current.resolve({ answer: '新回答' }); await second
+  assert.equal(s.messages.value[1].content, '新回答'); assert.equal(s.loading.value, false)
+})
+
+test('知识库切换/返回隔离旧课程响应，显示嵌套章节和知识点', async () => {
+  const oldDocs = deferred(), oldChapters = deferred()
+  const { state: s } = await setup('src/views/KnowledgeBase.vue', {
+    listDocs: (id) => id === 1 ? oldDocs.promise : Promise.resolve([{ resourceId: 22, title: 'B资料' }]),
+    listChapters: (id) => id === 1 ? oldChapters.promise : Promise.resolve([
+      { chapterId: 2, chapterName: '父章节', parentId: 0 }, { chapterId: 3, chapterName: '子章节', parentId: 2 }]),
+    listKnowledgePoints: async (id) => id === 3 ? [{ kpId: 9, kpName: '知识点' }] : []
+  })
+  const first = s.openCourse({ course_id: 1 }); await s.openCourse({ course_id: 2 })
+  oldDocs.resolve([{ title: 'A资料' }]); oldChapters.resolve([{ chapterId: 1 }]); await first
+  assert.equal(s.resources.value[0].title, 'B资料')
+  assert.equal(s.chapterTree.value[0].children[0].label, '子章节')
+  assert.equal(s.chapterTree.value[0].children[0].children[0].label, '知识点')
+  s.closeCourse(); assert.equal(s.resources.value.length, 0); assert.equal(s.chapterTree.value.length, 0)
+  const late = deferred(); const app = await setup('src/views/KnowledgeBase.vue', { listDocs: () => late.promise, listChapters: async () => [] })
+  const job = app.state.openCourse({ course_id: 1 }); app.state.closeCourse(); late.resolve([{}]); await job
+  assert.equal(app.state.resources.value.length, 0); assert.equal(app.state.resLoading.value, false)
+})
+
+test('知识库编辑调用已有PUT课程接口，公开操作返回不跳回旧课程', async () => {
+  let creates = 0, updates = 0
+  const pending = deferred()
+  const { state: s } = await setup('src/views/KnowledgeBase.vue', {
+    addCourse: async () => creates++, updateCourse: async () => updates++, listCourses: async () => [],
+    listDocs: async () => [], listChapters: async () => []
+  }, { messageBox: { prompt: async () => ({ value: '课程名' }) } })
+  s.activeSubject.value = '1'; s.openCourseDialog({ course_id: 1, course_name: '旧课程' }); await tick()
+  assert.equal(updates, 1); assert.equal(creates, 0)
+  s.openCourseDialog(); await tick(); assert.equal(creates, 1)
+  const app = await setup('src/views/KnowledgeBase.vue', { updateCourse: () => pending.promise,
+    listCourses: async () => [{ course_id: 1, visibility: 0 }], listDocs: async () => [], listChapters: async () => [] })
+  await app.state.openCourse({ course_id: 1, visibility: 1 })
+  const old = app.state.toggleCoursePublic(); await app.state.openCourse({ course_id: 2 })
+  pending.resolve(); await old; assert.equal(app.state.selectedCourse.value.course_id, 2)
+})
+
+test('实际图谱/管理员图表配置兼容ECharts6按需入口，关闭动效停止布局动画', async () => {
+  const echarts = await import('echarts/core')
+  const charts = await import('echarts/charts')
+  const components = await import('echarts/components')
+  const renderers = await import('echarts/renderers')
+  assert.equal(echarts.version, '6.1.0')
+  const options = [], parameters = []
+  const imports = { 'echarts/core': { ...echarts, init: () => ({ setOption: (option) => options.push(option), resize() {}, dispose() {} }) },
+    'echarts/charts': charts, 'echarts/components': components, 'echarts/renderers': renderers }
+  const graph = await setup('src/views/KnowledgeGraph.vue', {
+    graph: async (...args) => { parameters.push(args); return { nodes: [{ name: 'A', value: 2 }, { name: 'B', value: 1 }], edges: [{ source: 'A', target: 'B', weight: 1 }] } }
+  }, { imports, motion: false })
+  graph.state.courseId.value = 1; graph.state.chartRef.value = {}; await graph.state.renderGraph(false)
+  assert((await read('src/views/KnowledgeGraph.vue')).includes('@click="renderGraph(false)"'))
+  assert.equal(parameters[0][1], false); assert.equal(options[0].animation, false); assert.equal(options[0].series[0].force.layoutAnimation, false)
+  await graph.state.renderGraph(true); assert.equal(parameters[1][1], true)
+  const stats = await setup('src/views/admin/Stats.vue', {
+    statsOverview: async () => ({}), qaTrend: async () => [{ date: '2026-10-10', count: 2 }], docsByCourse: async () => [{ name: 'course', value: 1 }],
+    qaLogs: async () => ({ records: [], total: 0 }), statsAiUsage: async () => ({ byAction: [], topUsers: [], recent: [] })
+  }, { imports, motion: false })
+  await stats.mount()
+  assert.deepEqual(options.map((o) => o.series[0].type), ['graph', 'graph', 'line', 'bar'])
+  echarts.use([renderers.SVGRenderer])
+  for (const option of options) {
+    assert.equal(option.animation, false)
+    const chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 640, height: 480 })
+    try { chart.setOption(option); assert(chart.renderToSVGString().includes('<svg')) } finally { chart.dispose() }
+  }
+  graph.dispose(); stats.dispose()
+})
+
+test('社区发布/回答/评论/点赞/采纳拒绝重复写入并在失败后解锁', async () => {
+  for (const action of ['doCreate', 'answer', 'comment', 'like', 'accept']) {
+    const pending = deferred(); let calls = 0
+    const post = () => Promise.resolve({ post: { post_id: 1 }, answers: [], comments: [] })
+    const write = () => { calls++; return pending.promise }
+    const { state: s } = await setup('src/views/Community.vue', { createPost: write, addAnswer: write, addComment: write, toggleLike: write, acceptAnswer: write, postDetail: post, communityFeed: async () => [] })
+    s.createForm.value.title = '标题'; s.answerContent.value = '回答'; s.commentContent.value = '评论'; s.detail.value = (await post())
+    const first = s[action]({ answer_id: 2 }); const second = s[action]({ answer_id: 2 })
+    assert.equal(calls, 1); pending.reject(new Error('失败'))
+    await assert.rejects(first, /失败/); await second
+    assert.equal(s.creating.value, false); assert.equal(s.detailBusy.value, false)
+  }
+})
+
+test('计划保存/任务写入拒绝重复操作，旧详情不能覆盖新计划', async () => {
+  for (const action of ['savePlan', 'addTask', 'toggleTask', 'removeTask']) {
+    const pending = deferred(); let calls = 0
+    const write = () => { calls++; return pending.promise }
+    const { state: s } = await setup('src/views/StudyPlan.vue', { addPlan: write, addPlanTask: write, togglePlanTask: write, deletePlanTask: write })
+    s.planForm.value.title = '计划'; s.currentPlan.value = { planId: 1 }; s.newTask.value.title = '任务'
+    const first = s[action]({ taskId: 1 }); const second = s[action]({ taskId: 1 })
+    assert.equal(calls, 1); pending.reject(new Error('失败')); await assert.rejects(first, /失败/); await second
+    assert.equal(s.saving.value, false); assert.equal(s.taskBusy.value, false)
+  }
+  const pending = deferred()
+  const { state: s } = await setup('src/views/StudyPlan.vue', { planDetail: (id) => id === 1 ? pending.promise : Promise.resolve({ tasks: [{ title: '新任务' }] }) })
+  const old = s.openPlanDetail({ planId: 1 }); await s.openPlanDetail({ planId: 2 }); pending.resolve({ tasks: [{ title: '旧任务' }] }); await old
+  assert.equal(s.tasks.value[0].title, '新任务')
+})
+
+test('用户缓存安全解析，HTTP200业务401与HTTP401都清理Pinia/存储并跳登录', async () => {
+  const storage = new Map()
+  const localStorage = { getItem: (key) => storage.get(key) || null, setItem: (key, value) => storage.set(key, value), removeItem: (key) => storage.delete(key) }
+  const context = vm.createContext({ localStorage }); setActivePinia(createPinia())
+  const users = await source('src/store/user.js', context, { pinia: { defineStore } })
+  for (const value of ['{broken', '[]', '42', '{"userId":1}', '{"userId":1,"role":99}']) {
+    storage.set('token', 'token'); storage.set('userInfo', value)
+    assert.equal(users.readStoredAuth().token, ''); assert.equal(storage.size, 0)
+  }
+  let replaced = 0
+  const request = (await source('src/utils/request.js', context, {
+    axios: { default: axios }, 'element-plus': { ElMessage: { error() {} } }, '../store/user': { useUserStore: users.useUserStore },
+    '../router': { default: { currentRoute: { value: { path: '/kb' } }, replace: () => replaced++ } }
+  })).default
+  const user = users.useUserStore()
+  for (const http of [false, true]) {
+    user.setLogin('token', { userId: 1, role: 0 })
+    assert.equal(user.isLoggedIn, true)
+    const handler = request.interceptors.response.handlers[0]
+    await assert.rejects(http ? handler.rejected({ response: { status: 401 }, message: '过期' })
+      : handler.fulfilled({ config: {}, data: { code: 401, message: '过期' } }))
+    assert.equal(user.isLoggedIn, false); assert.equal(user.userInfo, null); assert.equal(storage.size, 0)
+  }
+  assert.equal(replaced, 2)
+  localStorage.getItem = () => { throw Error('blocked') }; assert.equal(users.readStoredAuth().token, '')
+})
+
+test('浮窗打开聚焦输入、关闭恢复触发器；菜单仅开启/关闭', async () => {
+  const { state: s } = await setup('src/components/FloatingChat.vue')
+  let inputFocused = 0, restored = 0, selector
+  s.dialogRef.value = { querySelector: (query) => { selector = query; return { focus: () => inputFocused++ } } }
+  s.ballRef.value = { focus: () => restored++ }
+  s.onBallClick(); await tick(); assert.equal(s.open.value, true); assert.equal(inputFocused, 1)
+  assert.equal(selector, 'textarea')
+  s.closeDialog(); await tick(); assert.equal(s.open.value, false); assert.equal(restored, 1)
+  const file = await read('src/components/FloatingChat.vue')
+  assert(file.includes('@keydown.esc.stop.prevent="closeDialog"'))
+  let choice; const { state: m } = await setup('src/components/MotionControl.vue', {}, { motion: false, choose: (value) => { choice = value } })
+  assert.deepEqual(Array.from(m.choices, (item) => item.value), ['on', 'off']); assert.equal(m.enabled.value, false)
+  m.choose('on'); assert.equal(choice, 'on')
+})
+
+test('JS锚点/引用滚动遵循关闭动效，考试历史查看及失败重试采用保存作答', async () => {
+  let settings
+  const context = vm.createContext({})
+  await source('src/router/index.js', context, {
+    'vue-router': { createWebHistory: () => ({}), createRouter: (options) => { settings = options; return { beforeEach() {} } } },
+    'element-plus': { ElMessage: {} }, '../store/user': { useUserStore: () => ({ token: '' }) }, '../utils/motionFx': { motionEnabled: () => false }
+  })
+  assert.equal(settings.scrollBehavior({ hash: '#module' }, {}).behavior, 'auto')
+  const props = Vue.reactive({ modelValue: false, sources: [], activeIndex: 0 })
+  const drawer = await setup('src/components/CitationDrawer.vue', {}, { motion: false, props })
+  let scroll
+  props.modelValue = true; await Vue.nextTick(); drawer.state.itemRefs.value = [{ scrollIntoView: (options) => { scroll = options } }]; await tick()
+  assert.equal(scroll.behavior, 'auto')
+  const pending = deferred(); let submits = 0, retries = 0
+  const { state: s } = await setup('src/views/Exam.vue', {
+    examSubmit: () => { submits++; return pending.promise }, examResult: async (id) => ({ examId: id, status: 'grading', canRetry: true }),
+    examRetry: async (id) => { retries++; return { examId: id, status: 'submitted', canRetry: false, items: [] } }, examList: async () => [], mistakes: async () => []
+  })
+  s.examId.value = 8; s.answering.value = true; const job = s.submit(); s.submit(); assert.equal(submits, 1)
+  pending.reject(Error('quota')); await job
+  assert.equal(s.answering.value, false); assert.equal(s.result.value.examId, 8); assert.equal(s.result.value.status, 'grading')
+  await s.retryGrading(); assert.equal(retries, 1); assert.equal(submits, 1); assert.equal(s.result.value.status, 'submitted')
+  await s.openResult({ examId: 9 }); assert.equal(s.result.value.examId, 9); assert.equal(s.resultVisible.value, true)
+})
+
+test('所有SFC可编译，实际main注册全部Element组件/Loading，图标保留本地import', async () => {
+  const main = await read('src/main.js')
+  const elementPlus = await import('element-plus')
+  const app = Vue.createApp({})
+  app.mount = () => {} // 仅核验实际插件/组件注册，不伪造浏览器挂载或渲染。
+  const context = vm.createContext({})
+  const imports = {
+    vue: { createApp: () => app }, pinia: { createPinia }, 'element-plus': elementPlus,
+    'element-plus/es/locale/lang/zh-cn': { default: { name: 'zh-cn', el: {} } },
+    'element-plus/dist/index.css': {}, './styles.css': {}, './App.vue': { default: {} },
+    './router': { default: { install() {} } }, './utils/waterFx': { installWaterFx() {} }, './utils/motionFx': { applyMotionFlag() {} }
+  }
+  const module = new vm.SourceTextModule(main, { context, identifier: 'src/main.js', initializeImportMeta(meta) { meta.env = { MODE: 'production' } } })
+  await module.link((name) => { assert(imports[name], 'Unexpected main dependency: ' + name); return synthetic(context, imports[name]) })
+  await module.evaluate()
+  assert(app.directive('loading'), 'v-loading must retain its plugin registration')
+  async function walk(dir) {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name)
+      if (entry.isDirectory()) await walk(file)
+      else if (file.endsWith('.vue')) {
+        const text = await fs.readFile(file, 'utf8'); const { descriptor, errors } = parse(text)
+        assert.equal(errors.length, 0, file)
+        const script = compileScript(descriptor, { id: file })
+        const template = compileTemplate({ source: descriptor.template.content, filename: file, id: file, compilerOptions: { bindingMetadata: script.bindings } })
+        assert.equal(template.errors.length, 0, file)
+        for (const match of descriptor.template.content.matchAll(/<(el-[a-z-]+)\b/g)) {
+          const name = match[1].split('-').map((part) => part[0].toUpperCase() + part.slice(1)).join('')
+          assert(app.component(name), file + ': component not actually registered: ' + name)
+        }
+        for (const match of descriptor.template.content.matchAll(/<([A-Z][A-Za-z]+)\b/g)) {
+          if (match[1] in icons) assert(script.bindings[match[1]], file + ': missing icon import ' + match[1])
+        }
+      }
+    }
+  }
+  await walk(fileURLToPath(new URL('../src', import.meta.url)))
+  assert(!main.includes('import * as ElementPlusIconsVue')); assert(!main.includes('app.use(ElementPlus'))
+})

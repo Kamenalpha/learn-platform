@@ -46,6 +46,16 @@ public class ExamController {
         return Result.ok(examPracticeService.listExams(UserContext.userId()));
     }
 
+    @GetMapping("/exams/{examId}")
+    public Result<Map<String, Object>> result(@PathVariable Long examId) {
+        return Result.ok(examPracticeService.examResult(examId, UserContext.userId()));
+    }
+
+    @PostMapping("/exams/{examId}/retry")
+    public Result<Map<String, Object>> retry(@PathVariable Long examId) {
+        return Result.ok(examPracticeService.retryGrading(UserContext.userId(), examId));
+    }
+
     @GetMapping("/mistakes")
     public Result<List<Map<String, Object>>> mistakes() {
         return Result.ok(examPracticeService.mistakes(UserContext.userId()));

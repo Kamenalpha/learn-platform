@@ -3,6 +3,7 @@ package com.rag.edu.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rag.edu.common.BizException;
 import com.rag.edu.dto.QuestionDtos.GeneratedQuestion;
+import com.rag.edu.dto.QuestionDtos.GenerateReq;
 import com.rag.edu.dto.QuestionDtos.GradeItem;
 import com.rag.edu.dto.QuestionDtos.GradeReq;
 import com.rag.edu.entity.ExamAnswer;
@@ -14,6 +15,9 @@ import com.rag.edu.entity.PaperQuestion;
 import com.rag.edu.entity.Question;
 import com.rag.edu.mapper.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -46,11 +50,24 @@ class ExamPracticeServiceTest {
     private final ChatModel chatModel = mock(ChatModel.class);
     /** 判分回流已收口到复习调度:错题本写入/推进不再由本服务直接完成,断言改为验证委派。 */
     private final ReviewService reviewService = mock(ReviewService.class);
+    private final ExamSourceMapper sourceMapper = mock(ExamSourceMapper.class);
+    private final QuotaService quotaService = mock(QuotaService.class);
+    private final StudyLogService studyLogService = mock(StudyLogService.class);
+    private final PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
     private final ExamPracticeService service = new ExamPracticeService(chatModel,
-            mock(ExamSourceMapper.class), questionMapper, paperMapper, paperQuestionMapper,
+            sourceMapper, questionMapper, paperMapper, paperQuestionMapper,
             examRecordMapper, examAnswerMapper, mistakeMapper,
-            knowledgePointMapper, aiDiagnosisMapper, mock(StudyLogService.class),
-            mock(CourseAccessService.class), mock(QuotaService.class), reviewService);
+            knowledgePointMapper, aiDiagnosisMapper, studyLogService,
+            mock(CourseAccessService.class), quotaService, reviewService,
+            new TransactionTemplate(transactionManager));
+
+    @BeforeEach
+    void gradingClaimsAndFinalWritesSucceed() {
+        when(examRecordMapper.claim(any(), any(), anyInt(), any())).thenReturn(1);
+        when(examRecordMapper.beginGrading(any(), any(), any(), anyString(), any())).thenReturn(1);
+        when(examRecordMapper.finishGrading(any(), any(), anyString(), anyDouble())).thenReturn(1);
+        when(examRecordMapper.renewGrading(any(), any(), anyString(), any())).thenReturn(1);
+    }
 
     @Test
     void optionsAreStoredAsJsonArrayAndNullForNonChoice() {
@@ -163,6 +180,8 @@ class ExamPracticeServiceTest {
         assertEquals(5L, savedQuestion.getKpId());
         verify(paperQuestionMapper, times(2)).insert(any(PaperQuestion.class));
         assertEquals(20, savedPaper.getTotalScore());
+        verify(quotaService).checkQuota(1L, QuotaService.GENERATE);
+        verify(quotaService).record(1L, QuotaService.GENERATE);
     }
 
     @Test
@@ -209,7 +228,7 @@ class ExamPracticeServiceTest {
         good.setAiComment("对二阶求导链式法则理解不足,建议复习复合函数求导。");
         ExamAnswer failed = new ExamAnswer();
         failed.setExamAnswerId(12L);
-        failed.setAiComment("AI评分失败,待人工复核");
+        failed.setAiComment("AI评分失败,可重试评分");
 
         service.recordAiDiagnosis(1L, q, good);
         service.recordAiDiagnosis(1L, q, failed);
@@ -274,8 +293,8 @@ class ExamPracticeServiceTest {
         assertEquals("主观解析", subjective.get("analysis"));
         assertEquals(Boolean.FALSE, subjective.get("correct"));
         assertEquals(0.0, (double) subjective.get("score"), 1e-9);
-        assertEquals("AI评分失败,待人工复核", subjective.get("aiComment")); // 失败仍透出
-        assertEquals(0.0, (double) subjective.get("aiScore"), 1e-9);
+        assertEquals("AI评分失败,可重试评分", subjective.get("aiComment")); // 失败仍透出
+        assertNull(subjective.get("aiScore"));
         assertEquals(Boolean.TRUE, subjective.get("aiFailed")); // AI 判分失败 → 前端显示「待复核」而非「错」
 
         // 作答落库与判分副作用:客观对 -> isCorrect=1;主观 AI 评分失败 -> 不入错题本、不写 AI 诊断
@@ -283,7 +302,7 @@ class ExamPracticeServiceTest {
         verify(examAnswerMapper, times(2)).insert(eaCaptor.capture());
         assertEquals(1, eaCaptor.getAllValues().get(0).getIsCorrect());
         assertNull(eaCaptor.getAllValues().get(0).getAiComment());
-        assertEquals("AI评分失败,待人工复核", eaCaptor.getAllValues().get(1).getAiComment());
+        assertEquals("AI评分失败,可重试评分", eaCaptor.getAllValues().get(1).getAiComment());
         // 判分回流:客观题答对走推进(不写错题本),主观题 AI 失败则完全不回流
         verify(reviewService).onGraded(eq(1L), eq(101L), eq(true), any());
         verify(reviewService, never()).onGraded(any(), eq(102L), anyBoolean(), any());
@@ -370,7 +389,7 @@ class ExamPracticeServiceTest {
         List<Map<String, Object>> items = (List<Map<String, Object>>) result.get("items");
         assertNull(items.get(0).get("qtype"));
         assertTrue(items.get(0).containsKey("aiComment")); // 走主观题分支(含 AI 字段)
-        assertEquals("AI评分失败,待人工复核", items.get(0).get("aiComment"));
+        assertEquals("AI评分失败,可重试评分", items.get(0).get("aiComment"));
     }
 
     @Test
@@ -415,7 +434,7 @@ class ExamPracticeServiceTest {
 
         service.grade(1L, new GradeReq(5L, List.of(new GradeItem(601L, "作答"))));
 
-        // 失败降级(score=0、comment="AI评分失败,待人工复核")是"无结论",不得回流复习调度
+        // 失败降级(score=0、comment="AI评分失败,可重试评分")是"无结论",不得回流复习调度
         verify(reviewService, never()).onGraded(any(), any(), anyBoolean(), any());
         // 但作答仍照常落库
         verify(examAnswerMapper, times(1)).insert(any(ExamAnswer.class));
@@ -454,6 +473,167 @@ class ExamPracticeServiceTest {
 
         // 客观题答错仍照常回流(守卫不得误伤客观题路径)
         verify(reviewService).onGraded(eq(1L), eq(603L), eq(false), any());
+    }
+
+    @Test
+    void malformedGeneratedQuestionsAreRejectedBeforeAnyDatabaseWrite() {
+        when(sourceMapper.courseChunks(any(), any(), any(), anyInt()))
+                .thenReturn(List.of(Map.of("content", "已授权的课程资料")));
+        for (String item : List.of(
+                "{\"qtype\":0,\"stem\":\"题干\",\"options\":[\"A.甲\",\"B.乙\"],\"answer\":\"\"}",
+                "{\"qtype\":0,\"stem\":\"题干\",\"answer\":\"A\"}",
+                "{\"qtype\":5,\"stem\":\"题干\",\"answer\":\"A\"}")) {
+            when(chatModel.call(any(Prompt.class))).thenReturn(reflectiveChatResponse("[" + item + "]"));
+            assertThrows(BizException.class, () -> service.generate(1L,
+                    new GenerateReq(2L, null, 0, 1, 1, null)));
+        }
+        verify(questionMapper, never()).insert(any(Question.class));
+        verify(paperMapper, never()).insert(any(Paper.class));
+    }
+
+    @Test
+    void variantsExhaustedQuotaNeverCallPaidModel() {
+        Mistake mistake = new Mistake(); mistake.setMistakeId(7L); mistake.setUserId(1L); mistake.setQuestionId(3L);
+        when(mistakeMapper.selectById(7L)).thenReturn(mistake);
+        when(questionMapper.selectById(3L)).thenReturn(question(3L, 0, "题干", null, "A", "解析"));
+        when(examRecordMapper.selectList(any())).thenReturn(List.of());
+        doThrow(new BizException(429, "额度已用完")).when(quotaService).checkQuota(1L, QuotaService.GENERATE);
+        assertThrows(BizException.class, () -> service.generateVariants(1L, 7L));
+        verify(chatModel, never()).call(any(Prompt.class));
+        verify(questionMapper, never()).insert(any(Question.class));
+    }
+
+    @Test
+    void invalidAiResultsRemainRetryableAndDoNotChangeReviewState() {
+        when(examRecordMapper.selectById(5L)).thenReturn(exam(5L, 1L, 0, LocalDateTime.now()));
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(paperQuestion(401L, 10, 0)));
+        when(questionMapper.selectById(401L)).thenReturn(question(401L, 4, "简答", null, "答案", "解析"));
+        for (String json : List.of("null", "{\"score\":1000,\"comment\":\"ok\"}",
+                "{\"score\":-1,\"comment\":\"ok\"}", "{}", "{\"comment\":\"缺少分数\"}",
+                "{\"score\":null,\"comment\":\"空分数\"}")) {
+            when(chatModel.call(any(Prompt.class))).thenReturn(reflectiveChatResponse(json));
+            Map<String, Object> result = service.grade(1L,
+                    new GradeReq(5L, List.of(new GradeItem(401L, "作答"))));
+            Map<?, ?> item = (Map<?, ?>) ((List<?>) result.get("items")).get(0);
+            assertEquals(true, item.get("aiFailed"));
+            assertNull(item.get("aiScore"));
+            assertEquals(0.0, result.get("score"));
+            assertEquals(true, result.get("canRetry"));
+        }
+        verify(reviewService, never()).onGraded(any(), any(), anyBoolean(), any());
+    }
+
+    @Test
+    void multichoiceIsComparedAsOptionSetAndBlankReferenceCannotAwardPoints() {
+        when(examRecordMapper.selectById(5L)).thenReturn(exam(5L, 1L, 0, LocalDateTime.now()));
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(
+                paperQuestion(401L, 10, 0), paperQuestion(402L, 10, 1)));
+        when(questionMapper.selectById(401L)).thenReturn(question(401L, 1, "多选", null, "B,A", "解析"));
+        when(questionMapper.selectById(402L)).thenReturn(question(402L, 0, "坏题", null, "", "解析"));
+        Map<String, Object> result = service.grade(1L,
+                new GradeReq(5L, List.of(new GradeItem(401L, "A,B"))));
+        assertEquals(10.0, result.get("score"));
+        verify(reviewService).onGraded(eq(1L), eq(401L), eq(true), any());
+        verify(reviewService, never()).onGraded(any(), eq(402L), anyBoolean(), any());
+    }
+
+    @Test
+    void quotaFailureKeepsOriginalAnswersSavedAndReleasesLeaseForRecovery() {
+        when(examRecordMapper.selectById(5L)).thenReturn(exam(5L, 1L, 0, LocalDateTime.now()));
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(paperQuestion(401L, 10, 0)));
+        when(questionMapper.selectById(401L)).thenReturn(question(401L, 4, "简答", null, "答案", "解析"));
+        doThrow(new BizException(429, "额度已用完")).when(quotaService).checkQuota(1L, QuotaService.GRADE);
+        assertThrows(BizException.class, () -> service.grade(1L,
+                new GradeReq(5L, List.of(new GradeItem(401L, "不可丢失的作答")))));
+        ArgumentCaptor<ExamAnswer> saved = ArgumentCaptor.forClass(ExamAnswer.class);
+        verify(examAnswerMapper).insert(saved.capture());
+        assertEquals("不可丢失的作答", saved.getValue().getUserAnswer());
+        verify(examRecordMapper).releaseGrading(eq(5L), eq(1L), anyString());
+        verify(studyLogService).logStudy(eq(1L), eq(1), isNull(), anyInt());
+        verify(chatModel, never()).call(any(Prompt.class));
+        verify(examRecordMapper, never()).finishGrading(any(), any(), anyString(), anyDouble());
+    }
+
+    @Test
+    void retryGradesOnlyPendingAnswersAndDoesNotReplaySuccessfulReview() {
+        ExamRecord submitted = exam(5L, 1L, 1, LocalDateTime.now());
+        submitted.setEndTime(LocalDateTime.now());
+        when(examRecordMapper.selectById(5L)).thenReturn(submitted);
+        when(examRecordMapper.resumeGrading(any(), any(), anyString(), any(), any())).thenReturn(1);
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(
+                paperQuestion(401L, 10, 0), paperQuestion(402L, 10, 1)));
+        when(questionMapper.selectById(401L)).thenReturn(question(401L, 0, "已判", null, "A", "解析"));
+        when(questionMapper.selectById(402L)).thenReturn(question(402L, 4, "待判", null, "答案", "解析"));
+        ExamAnswer good = new ExamAnswer(); good.setQuestionId(401L); good.setUserAnswer("A"); good.setIsCorrect(1);
+        ExamAnswer pending = new ExamAnswer(); pending.setQuestionId(402L); pending.setUserAnswer("原作答");
+        when(examAnswerMapper.selectList(any())).thenReturn(List.of(good, pending));
+        when(chatModel.call(any(Prompt.class))).thenReturn(reflectiveChatResponse("{\"score\":80,\"comment\":\"ok\"}"));
+        Map<String, Object> result = service.retryGrading(1L, 5L);
+        assertEquals(18.0, result.get("score"));
+        assertEquals(false, result.get("canRetry"));
+        verify(reviewService, never()).onGraded(any(), eq(401L), anyBoolean(), any());
+        verify(reviewService).onGraded(eq(1L), eq(402L), eq(true), any());
+        verify(examAnswerMapper, never()).insert(any(ExamAnswer.class));
+        verifyNoInteractions(studyLogService);
+    }
+
+    @Test
+    void interruptedAfterLastQuestionCanFinishWithoutRegradingOrRepeatingReview() {
+        ExamRecord pendingCompletion = exam(5L, 1L, 3, LocalDateTime.now());
+        pendingCompletion.setEndTime(LocalDateTime.now());
+        pendingCompletion.setGradingUntil(LocalDateTime.now().minusMinutes(1));
+        when(examRecordMapper.selectById(5L)).thenReturn(pendingCompletion);
+        when(examRecordMapper.resumeGrading(any(), any(), anyString(), any(), any())).thenReturn(1);
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(paperQuestion(401L, 10, 0)));
+        when(questionMapper.selectById(401L)).thenReturn(question(401L, 0, "已判题", null, "A", "解析"));
+        ExamAnswer good = new ExamAnswer(); good.setQuestionId(401L); good.setIsCorrect(1); good.setUserAnswer("A");
+        when(examAnswerMapper.selectList(any())).thenReturn(List.of(good));
+        assertEquals(true, service.examResult(5L, 1L).get("canRetry"));
+        assertEquals(10.0, service.retryGrading(1L, 5L).get("score"));
+        verify(examRecordMapper).finishGrading(eq(5L), eq(1L), anyString(), eq(10.0));
+        verify(chatModel, never()).call(any(Prompt.class));
+        verify(reviewService, never()).onGraded(any(), any(), anyBoolean(), any());
+    }
+
+    @Test
+    void gradingLeaseLossPreventsReviewWritesAndResultBeforeCompletionHidesAnswers() {
+        ExamRecord active = exam(5L, 1L, 0, LocalDateTime.now());
+        when(examRecordMapper.selectById(5L)).thenReturn(active);
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(paperQuestion(401L, 10, 0)));
+        when(questionMapper.selectById(401L)).thenReturn(question(401L, 0, "单选", null, "A", "秘密答案"));
+        when(examRecordMapper.renewGrading(any(), any(), anyString(), any())).thenReturn(0);
+        assertThrows(BizException.class, () -> service.grade(1L,
+                new GradeReq(5L, List.of(new GradeItem(401L, "A")))));
+        verify(reviewService, never()).onGraded(any(), any(), anyBoolean(), any());
+        verify(examAnswerMapper, never()).updateById(any(ExamAnswer.class));
+        active.setStatus(3);
+        assertFalse(service.examResult(5L, 1L).containsKey("items"));
+        active.setUserId(2L);
+        assertThrows(BizException.class, () -> service.examResult(5L, 1L));
+    }
+
+    @Test
+    void llmRunsAfterSubmissionTransactionHasCommitted() {
+        java.util.concurrent.atomic.AtomicBoolean inTransaction = new java.util.concurrent.atomic.AtomicBoolean();
+        when(transactionManager.getTransaction(any())).thenAnswer(inv -> {
+            inTransaction.set(true);
+            return mock(org.springframework.transaction.TransactionStatus.class);
+        });
+        doAnswer(inv -> { inTransaction.set(false); return null; }).when(transactionManager).commit(any());
+        when(examRecordMapper.selectById(5L)).thenReturn(exam(5L, 1L, 0, LocalDateTime.now()));
+        when(paperMapper.selectById(2L)).thenReturn(paper(2L, 1L, 30));
+        when(paperQuestionMapper.selectList(any())).thenReturn(List.of(paperQuestion(401L, 10, 0)));
+        when(questionMapper.selectById(401L)).thenReturn(question(401L, 4, "简答", null, "答案", "解析"));
+        when(chatModel.call(any(Prompt.class))).thenAnswer(inv -> {
+            assertFalse(inTransaction.get(), "付费模型调用不能占用数据库事务");
+            return reflectiveChatResponse("{\"score\":80,\"comment\":\"ok\"}");
+        });
+        service.grade(1L, new GradeReq(5L, List.of(new GradeItem(401L, "作答"))));
+        assertFalse(inTransaction.get());
     }
 
     /** 构造一个返回固定文本内容的 ChatResponse,供主观题 AI 评分路径使用 */

@@ -33,7 +33,7 @@ public class QuestionDtos {
     }
 
     /** 主观题 AI 评分结构化输出 */
-    public record AiGradeResult(double score, String comment) {
+    public record AiGradeResult(Double score, String comment) {
     }
 
     /** 某道题作答 */

@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { useUserStore } from '../store/user'
+import { motionEnabled } from '../utils/motionFx'
 
 const routes = [
   { path: '/', name: 'Home', component: () => import('../views/Home.vue') },
@@ -39,7 +41,7 @@ const router = createRouter({
   // 顺带把普通跳转后的滚动位置复位到顶部(原先不会复位,是另一个小毛病)。
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) return savedPosition
-    if (to.hash) return { el: to.hash, behavior: 'smooth' }
+    if (to.hash) return { el: to.hash, behavior: motionEnabled() ? 'smooth' : 'auto' }
     return { top: 0 }
   }
 })
@@ -48,7 +50,7 @@ const router = createRouter({
 const GUEST_PATHS = new Set(['/', '/explore', '/news', '/login'])
 
 router.beforeEach((to) => {
-  const token = localStorage.getItem('token')
+  const { token, userInfo } = useUserStore()
   if (!GUEST_PATHS.has(to.path) && !token) {
     return '/login'
   }
@@ -56,12 +58,6 @@ router.beforeEach((to) => {
     return '/kb'
   }
   if (to.meta.admin) {
-    let userInfo = null
-    try {
-      userInfo = JSON.parse(localStorage.getItem('userInfo') || 'null')
-    } catch (e) {
-      userInfo = null
-    }
     if (userInfo?.role !== 1) {
       ElMessage.error('该页面仅管理员可访问')
       return '/kb'

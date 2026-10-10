@@ -6,6 +6,9 @@ import com.rag.edu.dto.KbDtos.KbConfig;
 import com.rag.edu.mapper.DocChunkMapper;
 import com.rag.edu.service.CourseAccessService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import com.rag.edu.entity.DocResource;
+import com.rag.edu.common.BizException;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -17,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
 
 class RetrievalServiceTest {
 
@@ -28,6 +32,19 @@ class RetrievalServiceTest {
             new RetrievalService(vectorStore, chunkMapper, access, props, new ObjectMapper());
 
     private static final KbConfig CFG = new KbConfig(5, 0.5, null, null, null, false);
+
+    @BeforeEach
+    void readableLegacyResourcesAreActive() {
+        when(access.requireReadableResource(anyLong(), anyLong())).thenAnswer(inv -> {
+            if (!access.canReadResource(inv.getArgument(0), inv.getArgument(1))) {
+                throw new BizException(403, "无权访问");
+            }
+            DocResource resource = new DocResource();
+            resource.setResourceId(inv.getArgument(0));
+            resource.setParseStatus(1);
+            return resource;
+        });
+    }
 
     @Test
     void fusesVectorAndKeywordHitsAndKeepsChunkMetadata() {
@@ -116,6 +133,33 @@ class RetrievalServiceTest {
 
         assertEquals(1, hits.size());
         assertEquals("无页码分块内容", hits.get(0).getText());
+    }
+
+    @Test
+    void stagingAndObsoleteVectorGenerationsAreNeverRetrievable() {
+        DocResource resource = new DocResource(); resource.setParseStatus(1); resource.setVectorGeneration("current");
+        // 不执行@BeforeEach的旧answer:该answer先查canReadResource,未覆盖前会抛权限异常。
+        doReturn(resource).when(access).requireReadableResource(1L, 7L);
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(
+                Document.builder().text("过期内容").metadata(Map.of("docId", 1L, "generation", "obsolete")).build(),
+                Document.builder().text("待切换内容").metadata(Map.of("docId", 1L, "generation", "staging")).build(),
+                Document.builder().text("活动内容").metadata(Map.of("docId", 1L, "generation", "current")).build(),
+                Document.builder().text("越权活动内容").metadata(Map.of("docId", 2L, "generation", "current")).build()));
+        List<Document> hits = service.retrieve("问题", List.of(10L), 7L, CFG);
+        assertEquals(1, hits.size());
+        assertEquals("活动内容", hits.get(0).getText());
+    }
+
+    @Test
+    void debugHasExactlyTheSameVectorFailurePolicyAndTopKAsProduction() {
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenThrow(new RuntimeException("chroma down"));
+        assertThrows(BizException.class, () -> service.debug("问题", List.of(10L), 7L, CFG));
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(
+                Document.builder().text("内容A").metadata(Map.of("docId", 1L, "vectorId", "a")).build(),
+                Document.builder().text("内容B").metadata(Map.of("docId", 1L, "vectorId", "b")).build()));
+        when(access.canReadResource(1L, 7L)).thenReturn(true);
+        assertEquals(1, service.debug("问题", List.of(10L), 7L,
+                new KbConfig(1, 0.5, null, null, null, false)).size());
     }
 
     private static Map<String, Object> keywordRow(Long resourceId, Long chunkId, String title,

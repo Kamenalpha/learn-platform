@@ -8,7 +8,7 @@
         </el-select>
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" :loading="loading" @click="renderGraph">生成知识图谱</el-button>
+        <el-button type="primary" :loading="loading" @click="renderGraph(false)">生成知识图谱</el-button>
         <el-button :loading="refreshing" @click="renderGraph(true)">强制重建</el-button>
       </el-form-item>
     </el-form>
@@ -28,8 +28,14 @@
 <script setup>
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import * as echarts from 'echarts'
+import * as echarts from 'echarts/core'
+import { GraphChart } from 'echarts/charts'
+import { TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
 import { api } from '../api'
+import { motionEnabled } from '../utils/motionFx'
+
+echarts.use([GraphChart, TooltipComponent, CanvasRenderer])
 
 const courses = ref([])
 const courseId = ref(null)
@@ -38,16 +44,20 @@ const refreshing = ref(false)
 const hasData = ref(false)
 const chartRef = ref(null)
 let chart = null
+let disposed = false
 
 const renderGraph = async (refresh = false) => {
+  if (loading.value) return
   if (!courseId.value) {
     ElMessage.warning('请选择课程')
     return
   }
   loading.value = true
   refreshing.value = refresh
+  const id = courseId.value
   try {
-    const data = await api.graph(courseId.value, refresh)
+    const data = await api.graph(id, refresh)
+    if (disposed || id !== courseId.value) return
     if (!data.nodes?.length) {
       ElMessage.warning('未抽取到知识点')
       return
@@ -55,6 +65,7 @@ const renderGraph = async (refresh = false) => {
     hasData.value = true
     const colors = getComputedStyle(chartRef.value)
     const option = {
+      animation: motionEnabled(),
       tooltip: {},
       // Canvas 不继承 CSS 变量，读取工作面色值保证图谱与页面保持同一对比关系。
       series: [
@@ -65,7 +76,7 @@ const renderGraph = async (refresh = false) => {
           label: { show: true, fontSize: 12, color: colors.getPropertyValue('--ink').trim() },
           edgeSymbol: ['none', 'none'],
           edgeLabel: { show: false },
-          force: { repulsion: 260, edgeLength: 90 },
+          force: { repulsion: 260, edgeLength: 90, layoutAnimation: motionEnabled() },
           lineStyle: { color: colors.getPropertyValue('--accent-line').trim(), width: 1, curveness: 0.1 },
           itemStyle: { color: colors.getPropertyValue('--accent').trim(), borderColor: colors.getPropertyValue('--surface').trim(), borderWidth: 1 },
           emphasis: { focus: 'adjacency', itemStyle: { color: colors.getPropertyValue('--accent-strong').trim() } },
@@ -101,6 +112,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  disposed = true
   window.removeEventListener('resize', onResize)
   if (chart) chart.dispose()
 })

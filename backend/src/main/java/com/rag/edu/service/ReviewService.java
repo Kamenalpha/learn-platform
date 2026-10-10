@@ -148,19 +148,21 @@ public class ReviewService {
             writeLog(m, ReviewLog.SOURCE_EXAM, false, gradedAt);
             return;
         }
-        writeLog(m, ReviewLog.SOURCE_EXAM, correct, gradedAt);
         if (correct) {
-            if (Objects.equals(m.getMastered(), 1)) {
-                return; // 已掌握的题再答对不重排,避免掌握度回落时把已达成状态撤销
+            if (!Objects.equals(m.getMastered(), 1)
+                    && (m.getNextReviewTime() == null || !m.getNextReviewTime().isAfter(gradedAt))) {
+                ReviewScheduler.State current = stateOf(m);
+                ReviewScheduler.State next = scheduleOnCorrect(m, current, gradedAt);
+                // 考试与自评共用到期/期望状态条件,未到期的练习只记表现,不刷间隔档位。
+                mistakeMapper.claimReview(m.getMistakeId(), userId, current.stage(), current.streak(),
+                        next.stage(), next.streak(), next.nextReviewTime(), next.mastered() ? 1 : 0, gradedAt);
             }
-            ReviewScheduler.State next = scheduleOnCorrect(m, stateOf(m), gradedAt);
-            mistakeMapper.applySchedule(m.getMistakeId(), userId, next.stage(), next.streak(),
-                    next.nextReviewTime(), next.mastered() ? 1 : 0, gradedAt);
         } else {
             // upsertWrong 同时完成 wrong_count+1 与"再错即拉回队列"(mastered 归 0)
             mistakeMapper.upsertWrong(userId, questionId, gradedAt,
                     gradedAt.plusMinutes(ReviewScheduler.RETRY_DELAY_MINUTES));
         }
+        writeLog(m, ReviewLog.SOURCE_EXAM, correct, gradedAt);
     }
 
     /**

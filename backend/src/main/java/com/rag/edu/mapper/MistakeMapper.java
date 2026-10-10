@@ -32,23 +32,6 @@ public interface MistakeMapper extends BaseMapper<Mistake> {
                     @Param("now") LocalDateTime now, @Param("nextReviewTime") LocalDateTime nextReviewTime);
 
     /**
-     * 按 mistake_id 写回调度状态。
-     * 用显式 UPDATE 而非 {@code updateById}:后者默认跳过 null 字段,
-     * 而毕业时正需要把 next_review_time 写成 null。
-     */
-    @Update("""
-            UPDATE mistake
-               SET review_stage = #{stage}, streak = #{streak},
-                   next_review_time = #{nextReviewTime}, last_review_time = #{now},
-                   mastered = #{mastered}
-             WHERE mistake_id = #{mistakeId} AND user_id = #{userId}
-            """)
-    int applySchedule(@Param("mistakeId") Long mistakeId, @Param("userId") Long userId,
-                      @Param("stage") int stage, @Param("streak") int streak,
-                      @Param("nextReviewTime") LocalDateTime nextReviewTime,
-                      @Param("mastered") int mastered, @Param("now") LocalDateTime now);
-
-    /**
      * 手动标记已掌握:带 user_id 条件的原子更新,返回 0 表示错题不存在或不属于该用户。
      * 同时清空 next_review_time——已掌握的题不应再出现在到期队列。
      */

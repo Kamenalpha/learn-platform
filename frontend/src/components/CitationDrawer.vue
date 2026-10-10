@@ -36,6 +36,7 @@ import { nextTick, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api } from '../api'
 import { useUserStore } from '../store/user'
+import { motionEnabled } from '../utils/motionFx'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -59,7 +60,7 @@ watch(
       itemRefs.value = []
       nextTick(() => {
         const el = itemRefs.value[props.activeIndex] || itemRefs.value[0]
-        if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        if (el) el.scrollIntoView({ block: 'center', behavior: motionEnabled() ? 'smooth' : 'auto' })
       })
     }
   }

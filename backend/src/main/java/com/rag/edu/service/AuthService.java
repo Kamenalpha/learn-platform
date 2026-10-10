@@ -35,6 +35,7 @@ public class AuthService {
         user.setPassword(passwordEncoder.encode(req.password()));
         user.setNickname(req.nickname() == null || req.nickname().isBlank() ? req.username() : req.nickname());
         user.setRole(0); // 自主注册默认学生角色
+        user.setStatus(1);
         userMapper.insert(user);
     }
 
@@ -44,8 +45,11 @@ public class AuthService {
         if (user == null || !passwordEncoder.matches(req.password(), user.getPassword())) {
             throw new BizException("用户名或密码错误");
         }
+        if (!Integer.valueOf(1).equals(user.getStatus())) {
+            throw new BizException(403, "账号已停用");
+        }
         LoginUser lu = new LoginUser(user.getUserId(), user.getUsername(), user.getRole());
-        return new LoginResp(jwtUtil.createToken(lu), user.getUserId(), user.getUsername(),
+        return new LoginResp(jwtUtil.createToken(lu, user.getPassword()), user.getUserId(), user.getUsername(),
                 user.getNickname(), user.getRole());
     }
 }

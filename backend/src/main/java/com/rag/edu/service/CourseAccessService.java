@@ -60,6 +60,15 @@ public class CourseAccessService {
         if (isAdmin() || userId != null && userId.equals(resource.getUserId())) {
             return resource;
         }
+        return requirePublicResource(resource);
+    }
+
+    /** 游客试读始终只认公开审核状态,不使用当前线程的登录身份。 */
+    public DocResource requirePublicResource(Long resourceId) {
+        return requirePublicResource(requireResource(resourceId));
+    }
+
+    private DocResource requirePublicResource(DocResource resource) {
         Course course = courseMapper.selectById(resource.getCourseId());
         if (!isPublic(resource) || course == null || !isPublic(course)) {
             throw new BizException(403, "无权访问该资料");

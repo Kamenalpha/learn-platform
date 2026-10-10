@@ -27,8 +27,12 @@ public class ExamRecord {
 
     private Double score;
 
-    /** 0进行中 1已交卷 2已截止 */
+    /** 0进行中 1已交卷 2已截止 3评分中(作答已保存,可恢复评分) */
     private Integer status;
+
+    private String gradingToken;
+
+    private LocalDateTime gradingUntil;
 
     private LocalDateTime createTime;
 }

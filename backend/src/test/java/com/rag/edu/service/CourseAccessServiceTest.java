@@ -91,6 +91,21 @@ class CourseAccessServiceTest {
     }
 
     @Test
+    void publicPreviewIgnoresAdminIdentityAndRequiresBothApprovals() {
+        UserContext.set(new LoginUser(99L, "admin", 1));
+        DocResource resource = resource(20L, 1L, 10L, 0, 0);
+        when(resourceMapper.selectById(20L)).thenReturn(resource);
+        when(courseMapper.selectById(10L)).thenReturn(course(10L, 1L, 1, 1));
+        assertThrows(BizException.class, () -> access.requirePublicResource(20L));
+        resource.setVisibility(1);
+        resource.setAuditStatus(1);
+        when(courseMapper.selectById(10L)).thenReturn(course(10L, 1L, 1, 0));
+        assertThrows(BizException.class, () -> access.requirePublicResource(20L));
+        when(courseMapper.selectById(10L)).thenReturn(course(10L, 1L, 1, 1));
+        assertEquals(resource, access.requirePublicResource(20L));
+    }
+
+    @Test
     void assistantDetailIsLimitedToItsOwner() {
         AssistantMapper assistantMapper = mock(AssistantMapper.class);
         Assistant assistant = new Assistant();

@@ -1,6 +1,7 @@
 package com.rag.edu.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.rag.edu.common.BizException;
 import com.rag.edu.common.Result;
 import com.rag.edu.entity.Course;
@@ -107,36 +108,32 @@ public class AdminAuditController {
     /** 课程审核决定:action=approve 通过 / reject 驳回 */
     @PostMapping("/course/{courseId}")
     public Result<Void> decideCourse(@PathVariable Long courseId, @RequestParam String action) {
-        Course course = courseMapper.selectById(courseId);
-        if (course == null || course.getVisibility() == null || course.getVisibility() != 1) {
+        if (courseMapper.update(null, new LambdaUpdateWrapper<Course>()
+                .eq(Course::getCourseId, courseId).eq(Course::getVisibility, 1)
+                .set(Course::getAuditStatus, decide(action))) == 0) {
             throw new BizException(404, "课程不存在或未申请公开");
         }
-        course.setAuditStatus(decide(action));
-        courseMapper.updateById(course);
         return Result.ok();
     }
 
     /** 教材审核决定:action=approve 通过 / reject 驳回 */
     @PostMapping("/resource/{resourceId}")
     public Result<Void> decideResource(@PathVariable Long resourceId, @RequestParam String action) {
-        DocResource resource = docResourceMapper.selectById(resourceId);
-        if (resource == null || resource.getVisibility() == null || resource.getVisibility() != 1) {
+        if (docResourceMapper.update(null, new LambdaUpdateWrapper<DocResource>()
+                .eq(DocResource::getResourceId, resourceId).eq(DocResource::getVisibility, 1)
+                .set(DocResource::getAuditStatus, decide(action))) == 0) {
             throw new BizException(404, "教材不存在或未申请公开");
         }
-        resource.setAuditStatus(decide(action));
-        docResourceMapper.updateById(resource);
         return Result.ok();
     }
 
     /** 社区帖审核决定:action=approve 通过后对他人在 feed 可见 / reject 驳回 */
     @PostMapping("/post/{postId}")
     public Result<Void> decidePost(@PathVariable Long postId, @RequestParam String action) {
-        Post post = postMapper.selectById(postId);
-        if (post == null) {
+        if (postMapper.update(null, new LambdaUpdateWrapper<Post>()
+                .eq(Post::getPostId, postId).set(Post::getAuditStatus, decide(action))) == 0) {
             throw new BizException(404, "帖子不存在");
         }
-        post.setAuditStatus(decide(action));
-        postMapper.updateById(post);
         return Result.ok();
     }
 

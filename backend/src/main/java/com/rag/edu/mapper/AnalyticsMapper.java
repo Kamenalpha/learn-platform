@@ -40,7 +40,7 @@ public interface AnalyticsMapper {
             SELECT COALESCE(NULLIF(kp.kp_name, ''), '未归类') AS name, COUNT(*) AS cnt
             FROM mistake m JOIN question q ON q.question_id = m.question_id
             LEFT JOIN knowledge_point kp ON kp.kp_id = q.kp_id
-            WHERE m.user_id = #{userId}
+            WHERE m.user_id = #{userId} AND m.mastered = 0
             GROUP BY kp.kp_id, kp.kp_name ORDER BY cnt DESC LIMIT 5
             """)
     List<Map<String, Object>> weakPoints(@Param("userId") Long userId);

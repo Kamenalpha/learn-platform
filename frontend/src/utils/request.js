@@ -1,6 +1,12 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '../router'
+import { useUserStore } from '../store/user'
+
+export const expireSession = () => {
+  useUserStore().logout()
+  if (router.currentRoute.value.path !== '/login') router.replace('/login')
+}
 
 const request = axios.create({
   baseURL: '/api',
@@ -8,7 +14,7 @@ const request = axios.create({
 })
 
 request.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token')
+  const token = useUserStore().token
   if (token) {
     config.headers.Authorization = 'Bearer ' + token
   }
@@ -24,16 +30,15 @@ request.interceptors.response.use(
     const res = response.data
     if (res.code !== 0) {
       if (res.code === 401) {
-        localStorage.removeItem('token')
-        localStorage.removeItem('userInfo')
-        router.push('/login')
+        expireSession()
       }
       ElMessage.error(res.message || '请求失败')
-      return Promise.reject(new Error(res.message || '请求失败'))
+      return Promise.reject(Object.assign(new Error(res.message || '请求失败'), { code: res.code }))
     }
     return res.data
   },
   (error) => {
+    if (error.response?.status === 401) expireSession()
     ElMessage.error(error.message || '网络异常')
     return Promise.reject(error)
   }

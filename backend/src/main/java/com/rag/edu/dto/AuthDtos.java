@@ -21,4 +21,9 @@ public class AuthDtos {
 
     public record LoginResp(String token, Long userId, String username, String nickname, Integer role) {
     }
+
+    public record PasswordReq(
+            @NotBlank(message = "密码不能为空")
+            @Size(min = 12, max = 72, message = "新密码长度12-72位") String password) {
+    }
 }

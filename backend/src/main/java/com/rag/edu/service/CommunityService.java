@@ -35,10 +35,7 @@ public class CommunityService {
     }
 
     public Map<String, Object> detail(Long postId) {
-        Post post = postMapper.selectById(postId);
-        if (post == null) {
-            throw new BizException(404, "帖子不存在");
-        }
+        Post post = requireReadablePost(postId, UserContext.userId());
         postMapper.addView(postId);
         post.setViewCount(post.getViewCount() == null ? 1 : post.getViewCount() + 1);
         return Map.of("post", post,
@@ -59,10 +56,7 @@ public class CommunityService {
     }
 
     public Answer addAnswer(Long postId, Long userId, String content) {
-        Post post = postMapper.selectById(postId);
-        if (post == null) {
-            throw new BizException(404, "帖子不存在");
-        }
+        requireReadablePost(postId, userId);
         Answer a = new Answer();
         a.setPostId(postId);
         a.setUserId(userId);
@@ -93,9 +87,12 @@ public class CommunityService {
     }
 
     public Comment addComment(Long postId, Long answerId, Long userId, String content) {
-        Post post = postMapper.selectById(postId);
-        if (post == null) {
-            throw new BizException(404, "帖子不存在");
+        Post post = requireReadablePost(postId, userId);
+        if (answerId != null) {
+            Answer answer = answerMapper.selectById(answerId);
+            if (answer == null || !postId.equals(answer.getPostId())) {
+                throw new BizException(404, "回答不存在于该帖子");
+            }
         }
         Comment c = new Comment();
         c.setPostId(postId);
@@ -110,10 +107,7 @@ public class CommunityService {
 
     /** 点赞/取消点赞 */
     public boolean toggleLike(Long postId, Long userId) {
-        Post post = postMapper.selectById(postId);
-        if (post == null) {
-            throw new BizException(404, "帖子不存在");
-        }
+        Post post = requireReadablePost(postId, userId);
         PostLike existing = likeMapper.selectOne(new LambdaQueryWrapper<PostLike>()
                 .eq(PostLike::getUserId, userId).eq(PostLike::getPostId, postId).last("LIMIT 1"));
         if (existing != null) {
@@ -160,5 +154,14 @@ public class CommunityService {
         LoginUser u = UserContext.get();
         boolean admin = u != null && u.getRole() != null && u.getRole() == 1;
         return admin || (ownerId != null && ownerId.equals(userId));
+    }
+
+    private Post requireReadablePost(Long postId, Long userId) {
+        Post post = postMapper.selectById(postId);
+        if (post == null || (!Integer.valueOf(1).equals(post.getAuditStatus())
+                && !isOwnerOrAdmin(post.getUserId(), userId))) {
+            throw new BizException(404, "帖子不存在或尚未通过审核");
+        }
+        return post;
     }
 }

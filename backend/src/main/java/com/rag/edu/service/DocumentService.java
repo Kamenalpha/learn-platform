@@ -15,6 +15,7 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -40,6 +41,7 @@ public class DocumentService {
     private final IngestService ingestService;
     private final RagProperties props;
     private final CourseAccessService courseAccessService;
+    private final TransactionTemplate transactions;
 
     /** 上传资料并自动触发解析入库,返回资料信息 */
     public DocResource upload(MultipartFile file, Long courseId, Long uploaderId) {
@@ -109,15 +111,20 @@ public class DocumentService {
 
     /** 删除资料:清理向量 + 分块 + 文件 + 记录(归属者或管理员) */
     public void delete(Long resourceId, Long userId) {
-        DocResource res = courseAccessService.requireManagedResource(resourceId, userId);
-        ingestService.removeVectors(resourceId);
-        chunkMapper.delete(new LambdaQueryWrapper<DocChunk>().eq(DocChunk::getResourceId, resourceId));
-        try {
-            Files.deleteIfExists(Path.of(props.getUploadDir(), res.getFileUrl()));
-        } catch (IOException e) {
-            log.warn("删除源文件失败: {}", res.getFileUrl());
+        synchronized (ingestService) {
+            DocResource res = courseAccessService.requireManagedResource(resourceId, userId);
+            ingestService.removeVectors(resourceId);
+            try {
+                Files.deleteIfExists(Path.of(props.getUploadDir(), res.getFileUrl()));
+            } catch (IOException e) {
+                throw new BizException(ErrorText.of("源文件删除失败", e, "resourceId=" + resourceId));
+            }
+            // 外部清理失败保留资源元数据供重试;业务库删除只用短事务。
+            transactions.executeWithoutResult(status -> {
+                chunkMapper.delete(new LambdaQueryWrapper<DocChunk>().eq(DocChunk::getResourceId, resourceId));
+                resourceMapper.deleteById(resourceId);
+            });
         }
-        resourceMapper.deleteById(resourceId);
     }
 
     /** 重新解析(调整分块参数后可重建向量;归属者或管理员) */
@@ -128,14 +135,12 @@ public class DocumentService {
 
     /** 设置资料可见性(归属者或管理员):公开(1)会(重新)进入审核,通过后游客可见 */
     public void setVisibility(Long resourceId, Integer visibility, Long userId) {
-        DocResource res = courseAccessService.requireManagedResource(resourceId, userId);
+        courseAccessService.requireManagedResource(resourceId, userId);
         if (visibility == null || visibility < 0 || visibility > 2) {
             throw new BizException("非法的可见性取值");
         }
-        res.setVisibility(visibility);
-        // 审核状态由服务端裁定:可见性变更后回到待审核(0)
-        res.setAuditStatus(0);
-        resourceMapper.updateById(res);
+        // 只写用户请求的字段,避免旧资源快照覆盖正在切换的向量代次。
+        resourceMapper.setVisibility(resourceId, visibility);
     }
 
     /** 文件预览/下载 */

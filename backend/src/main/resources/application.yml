@@ -13,7 +13,7 @@ spring:
 
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://${DB_HOST:localhost}:3306/${DB_NAME:learn_platform}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:learn_platform}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&sslMode=${DB_SSL_MODE:DISABLED}&allowPublicKeyRetrieval=true
     username: ${DB_USER:root}
     password: ${DB_PASSWORD:root123456}
 
@@ -21,6 +21,9 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 2s
+      timeout: 2s
 
   servlet:
     multipart:
@@ -62,7 +65,7 @@ mybatis-plus:
 
 # RAG 业务参数(运行时可在管理后台"知识库管理"中覆盖部分参数)
 rag:
-  upload-dir: ./uploads      # 课件文件存储目录
+  upload-dir: ${RAG_UPLOAD_DIR:./uploads} # 与代码发布目录分离的持久目录
   chunk-size: 500            # 递归字符分块:每块目标字符数
   chunk-overlap: 50          # 相邻块重叠字符数
   embed-batch-size: 16       # 向量嵌入批量大小

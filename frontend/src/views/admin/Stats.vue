@@ -91,8 +91,14 @@
 
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import * as echarts from 'echarts'
+import * as echarts from 'echarts/core'
+import { LineChart, BarChart } from 'echarts/charts'
+import { GridComponent, TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
 import { api } from '../../api'
+import { motionEnabled } from '../../utils/motionFx'
+
+echarts.use([LineChart, BarChart, GridComponent, TooltipComponent, CanvasRenderer])
 
 const cards = ref([])
 const trendRef = ref(null)
@@ -129,6 +135,7 @@ const CHART = {
 const loadTrend = async () => {
   const data = await api.qaTrend(7)
   trendChart.setOption({
+    animation: motionEnabled(),
     tooltip: { trigger: 'axis' },
     grid: { left: 40, right: 20, top: 20, bottom: 30 },
     xAxis: {
@@ -167,6 +174,7 @@ const loadTrend = async () => {
 const loadBar = async () => {
   const data = await api.docsByCourse()
   barChart.setOption({
+    animation: motionEnabled(),
     tooltip: { trigger: 'axis' },
     grid: { left: 40, right: 20, top: 20, bottom: 30 },
     xAxis: {

@@ -96,7 +96,7 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onMounted, onBeforeUnmount, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus, Edit } from '@element-plus/icons-vue'
 import CitationDrawer from '../components/CitationDrawer.vue'
@@ -139,22 +139,30 @@ const switchAssistant = (a) => {
   current.value = a
   messages.value = []
   sessionId.value = (crypto.randomUUID && crypto.randomUUID()) || ('s' + Date.now())
+  loading.value = false
+  citeVisible.value = false
 }
 
 const send = async () => {
   const q = question.value.trim()
-  if (!q || !current.value) return
+  if (!q || !current.value || loading.value) return
+  const context = sessionId.value
+  const assistantId = current.value.assistantId
   messages.value.push({ role: 'user', content: q })
   question.value = ''
   loading.value = true
   try {
-    const resp = await api.ask({ sessionId: sessionId.value, question: q, assistantId: current.value.assistantId })
+    const resp = await api.ask({ sessionId: context, question: q, assistantId })
+    if (sessionId.value !== context) return
     messages.value.push({ role: 'assistant', content: resp.answer, references: resp.references || [] })
   } catch (e) {
+    if (sessionId.value !== context) return
     messages.value.push({ role: 'assistant', content: '抱歉,回答失败: ' + (e.message || e) })
   } finally {
-    loading.value = false
-    nextTick(() => { if (bodyRef.value) bodyRef.value.scrollTop = bodyRef.value.scrollHeight })
+    if (sessionId.value === context) {
+      loading.value = false
+      nextTick(() => { if (bodyRef.value) bodyRef.value.scrollTop = bodyRef.value.scrollHeight })
+    }
   }
 }
 
@@ -198,6 +206,7 @@ onMounted(async () => {
   courses.value = await api.listCourses()
   await load()
 })
+onBeforeUnmount(() => { sessionId.value = '' })
 </script>
 
 <style scoped>

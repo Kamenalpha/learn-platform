@@ -71,6 +71,41 @@ class StudyPlanServiceTest {
         verify(planMapper, never()).deleteById(10L);
     }
 
+    @Test
+    void updateCannotMoveAnOwnedTaskIntoAnotherUsersPlan() {
+        PlanTask stored = new PlanTask();
+        stored.setTaskId(20L);
+        stored.setPlanId(10L);
+        when(taskMapper.selectById(20L)).thenReturn(stored);
+        when(planMapper.selectById(10L)).thenReturn(planOf(10L, 1L));
+        PlanTask request = new PlanTask();
+        request.setTaskId(20L);
+        request.setPlanId(99L);
+        request.setTitle("更新任务");
+
+        service.updateTask(request, 1L);
+
+        assertEquals(10L, request.getPlanId());
+        verify(taskMapper).updateById(request);
+        verify(planMapper, never()).selectById(99L);
+    }
+
+    @Test
+    void updateNonOwnerDeniedBeforeWriting() {
+        PlanTask stored = new PlanTask();
+        stored.setTaskId(20L);
+        stored.setPlanId(10L);
+        when(taskMapper.selectById(20L)).thenReturn(stored);
+        when(planMapper.selectById(10L)).thenReturn(planOf(10L, 1L));
+        PlanTask request = new PlanTask();
+        request.setTaskId(20L);
+        request.setPlanId(99L);
+
+        assertEquals(403, assertThrows(BizException.class,
+                () -> service.updateTask(request, 2L)).getCode());
+        verify(taskMapper, never()).updateById(request);
+    }
+
     @SuppressWarnings("unchecked")
     private static LambdaQueryWrapper<PlanTask> anyWrapper() {
         return org.mockito.ArgumentMatchers.any(LambdaQueryWrapper.class);

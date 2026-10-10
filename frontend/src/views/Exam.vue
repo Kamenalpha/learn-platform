@@ -107,6 +107,12 @@
         <el-table-column label="开始时间" width="170"><template #default="{ row }">{{ formatTime(row.startTime) }}</template></el-table-column>
         <el-table-column label="结束时间" width="170"><template #default="{ row }">{{ formatTime(row.endTime) }}</template></el-table-column>
         <el-table-column prop="durationMin" label="限时(分钟)" width="110" />
+        <el-table-column label="操作" width="130">
+          <template #default="{ row }">
+            <el-button size="small" type="primary" plain :loading="resultLoadingId === row.examId"
+                       :disabled="!!resultLoadingId" @click="openResult(row)">查看结果</el-button>
+          </template>
+        </el-table-column>
       </el-table>
       <el-empty v-if="!loadingExams && exams.length === 0" description="暂无考试记录" />
     </div>
@@ -140,17 +146,20 @@
     <!-- 评分结果 -->
     <el-dialog v-model="resultVisible" title="考试结果" width="min(760px, 92vw)">
       <div v-if="result" class="result">
-        <el-alert v-if="result.status === 'expired'" type="error" :closable="false" :title="result.message" />
+        <el-alert v-if="result.status === 'expired'" type="error" :closable="false" :title="result.message || '本次考试已截止，未生成评分结果。'" />
+        <el-alert v-else-if="result.status === 'in_progress'" type="info" :closable="false" title="考试仍在进行，交卷后可查看答案和评分。" />
+        <el-alert v-else-if="result.status === 'grading'" type="warning" :closable="false"
+                  :title="result.canRetry ? '评分中断，可使用已保存的作答重试评分。' : '评分正在进行，请稍后重新查看。服务异常重启后，最多等待 30 分钟即可重试。'" />
         <template v-else>
-          <div v-if="allGradedFailed" class="result-score">暂无法评分（AI 评分失败，待复核）</div>
+          <div v-if="allGradedFailed" class="result-score">暂无法评分（AI 评分失败，可重试）</div>
           <div v-else class="result-score">得分:{{ result.score }} / {{ result.total }}</div>
           <el-alert v-if="aiFailedCount" type="warning" :closable="false" show-icon
-                    :title="`本卷有 ${aiFailedCount} 道主观题 AI 评分失败，已标记为「待复核」，总分可能偏低。`" />
+                    :title="`本卷有 ${aiFailedCount} 道主观题尚未评分成功，总分暂不完整，可重试失败题目的评分。`" />
           <div class="result-body">
             <div v-for="(item, i) in (result.items || [])" :key="i" class="result-item">
               <div class="ri-head">
                 <span class="ri-title">第 {{ item.order ?? (i + 1) }} 题 · {{ typeName(item.qtype) }}</span>
-                <el-tag v-if="item.aiFailed" type="warning" size="small">待复核</el-tag>
+                <el-tag v-if="item.aiFailed" type="warning" size="small">评分失败</el-tag>
                 <el-tag v-else :type="item.correct ? 'success' : 'danger'" size="small">{{ item.correct ? '对' : '错' }}</el-tag>
               </div>
               <div class="ri-stem">{{ item.stem || '—' }}</div>
@@ -168,6 +177,7 @@
             <el-empty v-if="!(result.items || []).length" description="暂无作答明细" />
           </div>
         </template>
+        <el-button v-if="result.canRetry" type="primary" :loading="retrying" @click="retryGrading" style="margin-top:16px">重试评分</el-button>
       </div>
     </el-dialog>
   </div>
@@ -206,6 +216,8 @@ const loadingMistakes = ref(false)
 
 const resultVisible = ref(false)
 const result = ref(null)
+const resultLoadingId = ref(null)
+const retrying = ref(false)
 // 本卷 AI 判分失败的主观题数量(结果页据此提示「待复核」与「总分可能偏低」)
 const aiFailedCount = computed(() => (result.value?.items || []).filter((i) => i.aiFailed).length)
 // 整卷题目都被 AI 判分失败 → 0 分不是真实成绩,不展示误导性的「得分: 0 / X」
@@ -216,7 +228,7 @@ const allGradedFailed = computed(() => {
 
 const typeName = (t) => ({ 0: '单选', 1: '多选', 2: '判断', 3: '填空', 4: '简答' }[t] || '题')
 const displayAnswer = (v) => (v == null || String(v).trim() === '') ? '未作答' : String(v)
-const examStatus = (status) => ({ 0: '进行中', 1: '已交卷', 2: '已截止' }[status] || '未知')
+const examStatus = (status) => ({ 0: '进行中', 1: '已交卷', 2: '已截止', 3: '评分中' }[status] || '未知')
 // 复习调度状态(后端派生值):due 待复习 / retrying 巩固中 / scheduled 已排期
 const reviewStatusText = (s) => ({
   due: '待复习', retrying: '巩固中', scheduled: '已排期', graduated: '已掌握'
@@ -228,10 +240,15 @@ const remainingText = computed(() => remainingSec.value == null ? ''
   : `${String(Math.floor(remainingSec.value / 60)).padStart(2, '0')}:${String(remainingSec.value % 60).padStart(2, '0')}`)
 
 const loadResources = async () => {
-  resources.value = courseId.value ? await api.listDocs(courseId.value) : []
+  const id = courseId.value
+  resourceId.value = null
+  resources.value = []
+  const docs = id ? await api.listDocs(id) : []
+  if (id === courseId.value) resources.value = docs
 }
 
 const generate = async () => {
+  if (generating.value || submitting.value || starting.value) return
   if (!courseId.value) {
     ElMessage.warning('请选择课程')
     return
@@ -272,21 +289,54 @@ const startExam = async () => {
 
 const submit = async () => {
   if (!examId.value || submitting.value) return
+  const id = examId.value
   submitting.value = true
   const list = (questions.value || []).map((q) => ({
     questionId: q.questionId,
     userAnswer: normalizeAnswer(q, answers.value[q.questionId])
   }))
   try {
-    result.value = await api.examSubmit({ examId: examId.value, answers: list })
+    result.value = await api.examSubmit({ examId: id, answers: list })
     resultVisible.value = true
     answering.value = false
     examId.value = null
     stopTimer()
     await Promise.all([loadExams(), loadMistakes()])
+  } catch (e) {
+    // 交卷可能已经保存；读取服务端状态，避免再次提交/修改答案。
+    const saved = await api.examResult(id).catch(() => null)
+    if (saved && saved.status !== 'in_progress') {
+      result.value = saved
+      resultVisible.value = true
+      answering.value = false
+      examId.value = null
+      stopTimer()
+      await loadExams()
+    }
   } finally {
     submitting.value = false
   }
+}
+
+const openResult = async (row) => {
+  if (resultLoadingId.value || retrying.value) return
+  resultLoadingId.value = row.examId
+  try {
+    result.value = await api.examResult(row.examId)
+    resultVisible.value = true
+  } finally { resultLoadingId.value = null }
+}
+
+const retryGrading = async () => {
+  if (!result.value?.canRetry || retrying.value) return
+  const id = result.value.examId
+  retrying.value = true
+  try {
+    result.value = await api.examRetry(id)
+    await Promise.all([loadExams(), loadMistakes()])
+  } catch {
+    result.value = await api.examResult(id).catch(() => result.value)
+  } finally { retrying.value = false }
 }
 
 const normalizeAnswer = (q, v) => {

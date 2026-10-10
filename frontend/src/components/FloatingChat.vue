@@ -3,6 +3,7 @@
     <!-- 悬浮球(可拖动,拖动不触发点击) -->
     <button
       type="button"
+      ref="ballRef"
       v-show="!open"
       class="fc-ball"
       aria-label="打开浮动问答"
@@ -17,14 +18,15 @@
     <!-- 智能问答弹窗(可拖动/可缩放) -->
     <div
       v-if="open"
+      ref="dialogRef"
       class="fc-dialog water-deck"
       role="dialog" aria-label="浮动智能问答"
-      @keydown.esc="open = false"
+      @keydown.esc.stop.prevent="closeDialog"
       :style="{ left: dlg.x + 'px', top: dlg.y + 'px', width: dlg.w + 'px', height: dlg.h + 'px' }"
     >
       <div class="fc-head" @mousedown="startDlgDrag">
         <span class="fc-title"><el-icon :size="15"><MagicStick /></el-icon>智能问答</span>
-        <button type="button" class="fc-close" aria-label="关闭浮动问答" @click.stop="open = false"><el-icon :size="15"><Close /></el-icon></button>
+        <button type="button" class="fc-close" aria-label="关闭浮动问答" @click.stop="closeDialog"><el-icon :size="15"><Close /></el-icon></button>
       </div>
       <div class="fc-body">
         <Chat />
@@ -35,10 +37,17 @@
 </template>
 
 <script setup>
-import { onMounted, onBeforeUnmount, reactive, ref } from 'vue'
+import { nextTick, onMounted, onBeforeUnmount, reactive, ref } from 'vue'
+import { MagicStick, Close } from '@element-plus/icons-vue'
 import Chat from '../views/Chat.vue'
 
 const open = ref(false)
+const ballRef = ref(null)
+const dialogRef = ref(null)
+const closeDialog = () => {
+  open.value = false
+  nextTick(() => ballRef.value?.focus({ preventScroll: true }))
+}
 const ball = reactive({ x: 0, y: 0 })
 const dlg = reactive({ x: 0, y: 0, w: 420, h: 560 })
 
@@ -120,7 +129,8 @@ const onBallClick = () => {
     dragged = false
     return
   }
-  open.value = !open.value
+  open.value = true
+  nextTick(() => (dialogRef.value?.querySelector('textarea') || dialogRef.value?.querySelector('.fc-close'))?.focus({ preventScroll: true }))
 }
 
 const startDlgDrag = (e) => {

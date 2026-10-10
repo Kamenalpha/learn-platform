@@ -82,6 +82,7 @@ public class StudyPlanService {
             throw new BizException(404, "任务不存在");
         }
         verifyPlanOwner(db.getPlanId(), userId);
+        task.setPlanId(db.getPlanId());
         taskMapper.updateById(task);
     }
 

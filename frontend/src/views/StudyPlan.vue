@@ -35,22 +35,22 @@
       </el-form>
       <template #footer>
         <el-button @click="planVisible = false">取消</el-button>
-        <el-button type="primary" @click="savePlan">保存</el-button>
+        <el-button type="primary" :loading="saving" @click="savePlan">保存</el-button>
       </template>
     </el-dialog>
 
     <!-- 计划详情:任务 -->
     <el-drawer v-model="detailVisible" :title="currentPlan?.title || ''" size="min(720px, 92vw)">
       <div class="detail-toolbar">
-        <el-input v-model="newTask.title" placeholder="任务标题(可关联课程/章节/知识点)">
+        <el-input v-model="newTask.title" :disabled="taskBusy" placeholder="任务标题(可关联课程/章节/知识点)">
           <template #prepend>任务</template>
         </el-input>
-        <el-button type="primary" @click="addTask">添加</el-button>
+        <el-button type="primary" :loading="taskBusy" @click="addTask">添加</el-button>
       </div>
       <div v-for="t in tasks" :key="t.taskId" class="task-item" :class="{ done: t.done === 1 }">
-        <el-checkbox :model-value="t.done === 1" @change="toggleTask(t)">{{ t.title }}</el-checkbox>
+        <el-checkbox :disabled="taskBusy" :model-value="t.done === 1" @change="toggleTask(t)">{{ t.title }}</el-checkbox>
         <span class="task-date">{{ t.planDate || '未排期' }}</span>
-        <el-button size="small" type="danger" text @click="removeTask(t)">删除</el-button>
+        <el-button size="small" type="danger" text :disabled="taskBusy" @click="removeTask(t)">删除</el-button>
       </div>
       <el-empty v-if="tasks.length === 0" description="暂无任务" />
     </el-drawer>
@@ -71,6 +71,9 @@ const currentPlan = ref(null)
 const planVisible = ref(false)
 const planForm = ref({ title: '', goal: '' })
 const range = ref([])
+const saving = ref(false)
+const taskBusy = ref(false)
+let detailVersion = 0
 
 const detailVisible = ref(false)
 const tasks = ref([])
@@ -86,12 +89,14 @@ const load = async () => {
 }
 
 const openPlan = () => {
+  if (saving.value) return
   planForm.value = { title: '', goal: '' }
   range.value = []
   planVisible.value = true
 }
 
 const savePlan = async () => {
+  if (saving.value) return
   if (!planForm.value.title.trim()) {
     ElMessage.warning('请填写标题')
     return
@@ -102,17 +107,36 @@ const savePlan = async () => {
     startDate: range.value?.[0] || null,
     endDate: range.value?.[1] || null
   }
-  await api.addPlan(d)
-  ElMessage.success('已创建')
-  planVisible.value = false
-  await load()
+  saving.value = true
+  try {
+    await api.addPlan(d)
+    ElMessage.success('已创建')
+    planVisible.value = false
+    await load()
+  } finally { saving.value = false }
 }
 
 const openPlanDetail = async (p) => {
+  const version = ++detailVersion
   currentPlan.value = p
+  tasks.value = []
+  newTask.value.title = ''
   detailVisible.value = true
   const detail = await api.planDetail(p.planId)
-  tasks.value = detail.tasks || []
+  if (version === detailVersion) tasks.value = detail.tasks || []
+}
+
+// ponytail: 一个计划面板一次写入一项任务；需要并行操作时改为按任务ID锁。
+const writeTask = async (action) => {
+  if (taskBusy.value || !currentPlan.value) return
+  const version = detailVersion
+  const planId = currentPlan.value.planId
+  taskBusy.value = true
+  try {
+    await action(planId)
+    const detail = await api.planDetail(planId)
+    if (version === detailVersion) tasks.value = detail.tasks || []
+  } finally { taskBusy.value = false }
 }
 
 const addTask = async () => {
@@ -120,21 +144,20 @@ const addTask = async () => {
     ElMessage.warning('请输入任务标题')
     return
   }
-  await api.addPlanTask(currentPlan.value.planId, { title: newTask.value.title.trim() })
-  newTask.value.title = ''
-  const detail = await api.planDetail(currentPlan.value.planId)
-  tasks.value = detail.tasks || []
+  const title = newTask.value.title.trim()
+  const version = detailVersion
+  await writeTask(async (id) => {
+    await api.addPlanTask(id, { title })
+    if (version === detailVersion) newTask.value.title = ''
+  })
 }
 
 const toggleTask = async (t) => {
-  const updated = await api.togglePlanTask(t.taskId)
-  t.done = updated.done
+  await writeTask(() => api.togglePlanTask(t.taskId))
 }
 
 const removeTask = async (t) => {
-  await api.deletePlanTask(t.taskId)
-  const detail = await api.planDetail(currentPlan.value.planId)
-  tasks.value = detail.tasks || []
+  await writeTask(() => api.deletePlanTask(t.taskId))
 }
 
 const removePlan = (p) => {

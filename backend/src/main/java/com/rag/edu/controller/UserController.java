@@ -1,8 +1,10 @@
 package com.rag.edu.controller;
 
 import com.rag.edu.common.Result;
+import com.rag.edu.dto.AuthDtos.PasswordReq;
 import com.rag.edu.entity.SysUser;
 import com.rag.edu.service.UserService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,6 +28,13 @@ public class UserController {
     @PutMapping("/{userId}/role")
     public Result<Void> updateRole(@PathVariable Long userId, @RequestParam Integer role) {
         userService.updateRole(userId, role);
+        return Result.ok();
+    }
+
+    /** 管理员修改自己或其它账号的密码;已有令牌会在后续请求失效。 */
+    @PutMapping("/{userId}/password")
+    public Result<Void> updatePassword(@PathVariable Long userId, @Valid @RequestBody PasswordReq req) {
+        userService.updatePassword(userId, req.password());
         return Result.ok();
     }
 

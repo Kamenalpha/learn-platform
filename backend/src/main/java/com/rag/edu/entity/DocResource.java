@@ -44,6 +44,9 @@ public class DocResource {
 
     private String failReason;
 
+    /** 当前可检索的向量代次;NULL兼容升级前的向量。 */
+    private String vectorGeneration;
+
     /** 是否扫描件(需OCR):0否 1是 */
     private Integer isScanned;
 

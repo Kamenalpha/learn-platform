@@ -1,5 +1,8 @@
 package com.rag.edu.controller;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.rag.edu.common.BizException;
 import com.rag.edu.common.Result;
 import com.rag.edu.entity.Course;
@@ -10,7 +13,10 @@ import com.rag.edu.mapper.DocResourceMapper;
 import com.rag.edu.mapper.PostMapper;
 import com.rag.edu.mapper.SubjectMapper;
 import com.rag.edu.mapper.SysUserMapper;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.util.List;
 import java.util.Map;
@@ -19,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -35,32 +42,38 @@ class AdminAuditControllerTest {
     private final AdminAuditController controller = new AdminAuditController(
             courseMapper, resourceMapper, mock(SubjectMapper.class), mock(SysUserMapper.class), postMapper);
 
+    @BeforeAll
+    static void initTableInfo() {
+        for (Class<?> type : List.of(Course.class, DocResource.class, Post.class)) {
+            TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), type);
+        }
+    }
+
     @Test
     void decideCourseApproveSetsStatus1() {
-        Course course = course(10L, 1);
-        when(courseMapper.selectById(10L)).thenReturn(course);
+        when(courseMapper.update(isNull(), any())).thenReturn(1);
 
         controller.decideCourse(10L, "approve");
 
-        assertEquals(1, course.getAuditStatus());
-        verify(courseMapper).updateById(course);
+        ArgumentCaptor<LambdaUpdateWrapper<Course>> update = ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
+        verify(courseMapper).update(isNull(), update.capture());
+        assertAuditOnly(update.getValue(), "course_id", 10L, 1);
+        assertTrue(update.getValue().getSqlSegment().contains("visibility"));
     }
 
     @Test
     void decideCourseRejectSetsStatus2() {
-        Course course = course(10L, 1);
-        when(courseMapper.selectById(10L)).thenReturn(course);
+        when(courseMapper.update(isNull(), any())).thenReturn(1);
 
         controller.decideCourse(10L, "reject");
 
-        assertEquals(2, course.getAuditStatus());
-        verify(courseMapper).updateById(course);
+        ArgumentCaptor<LambdaUpdateWrapper<Course>> update = ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
+        verify(courseMapper).update(isNull(), update.capture());
+        assertAuditOnly(update.getValue(), "course_id", 10L, 2);
     }
 
     @Test
     void decideCourseNotPublicThrows404() {
-        when(courseMapper.selectById(10L)).thenReturn(course(10L, 0));
-
         BizException denied = assertThrows(BizException.class, () -> controller.decideCourse(10L, "approve"));
         assertEquals(404, denied.getCode());
         verify(courseMapper, never()).updateById(any(Course.class));
@@ -68,41 +81,54 @@ class AdminAuditControllerTest {
 
     @Test
     void decideResourceInvalidActionThrows() {
-        DocResource resource = new DocResource();
-        resource.setResourceId(20L);
-        resource.setVisibility(1);
-        when(resourceMapper.selectById(20L)).thenReturn(resource);
-
         assertThrows(BizException.class, () -> controller.decideResource(20L, "delete"));
+        verify(resourceMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void resourceAuditCannotOverwriteGenerationOrParseFields() {
+        when(resourceMapper.update(isNull(), any())).thenReturn(1);
+
+        controller.decideResource(20L, "approve");
+
+        ArgumentCaptor<LambdaUpdateWrapper<DocResource>> update = ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
+        verify(resourceMapper).update(isNull(), update.capture());
+        assertAuditOnly(update.getValue(), "resource_id", 20L, 1);
+        assertTrue(update.getValue().getSqlSegment().contains("visibility"));
+        verify(resourceMapper, never()).selectById(any());
         verify(resourceMapper, never()).updateById(any(DocResource.class));
     }
 
     @Test
+    void resourceWithdrawnFromPublicApplicationCannotBeApproved() {
+        BizException denied = assertThrows(BizException.class, () -> controller.decideResource(20L, "approve"));
+        assertEquals(404, denied.getCode());
+    }
+
+    @Test
     void decidePostApproveMakesFeedVisible() {
-        Post post = post(30L, 1L, 0);
-        when(postMapper.selectById(30L)).thenReturn(post);
+        when(postMapper.update(isNull(), any())).thenReturn(1);
 
         controller.decidePost(30L, "approve");
 
-        assertEquals(1, post.getAuditStatus());
-        verify(postMapper).updateById(post);
+        ArgumentCaptor<LambdaUpdateWrapper<Post>> update = ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
+        verify(postMapper).update(isNull(), update.capture());
+        assertAuditOnly(update.getValue(), "post_id", 30L, 1);
     }
 
     @Test
     void decidePostRejectKeepsInvisible() {
-        Post post = post(30L, 1L, 0);
-        when(postMapper.selectById(30L)).thenReturn(post);
+        when(postMapper.update(isNull(), any())).thenReturn(1);
 
         controller.decidePost(30L, "reject");
 
-        assertEquals(2, post.getAuditStatus());
-        verify(postMapper).updateById(post);
+        ArgumentCaptor<LambdaUpdateWrapper<Post>> update = ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
+        verify(postMapper).update(isNull(), update.capture());
+        assertAuditOnly(update.getValue(), "post_id", 30L, 2);
     }
 
     @Test
     void decidePostMissingThrows404() {
-        when(postMapper.selectById(404L)).thenReturn(null);
-
         BizException denied = assertThrows(BizException.class, () -> controller.decidePost(404L, "approve"));
         assertEquals(404, denied.getCode());
     }
@@ -123,12 +149,14 @@ class AdminAuditControllerTest {
         assertTrue(posts.get(0).containsKey("authorName"));
     }
 
-    private static Course course(Long id, int visibility) {
-        Course course = new Course();
-        course.setCourseId(id);
-        course.setVisibility(visibility);
-        course.setAuditStatus(0);
-        return course;
+    private static void assertAuditOnly(LambdaUpdateWrapper<?> update, String idColumn, Long id, int status) {
+        assertTrue(update.getSqlSet().startsWith("audit_status="));
+        assertEquals(1, update.getSqlSet().split(",").length);
+        assertTrue(update.getSqlSegment().contains(idColumn));
+        assertTrue(update.getParamNameValuePairs().containsValue(id));
+        String parameter = update.getSqlSet().substring(update.getSqlSet().lastIndexOf('.') + 1,
+                update.getSqlSet().length() - 1);
+        assertEquals(status, update.getParamNameValuePairs().get(parameter));
     }
 
     private static Post post(Long id, Long userId, int auditStatus) {

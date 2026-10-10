@@ -46,7 +46,7 @@
       </el-form>
       <template #footer>
         <el-button @click="createVisible = false">取消</el-button>
-        <el-button type="primary" @click="doCreate">发布</el-button>
+        <el-button type="primary" :loading="creating" @click="doCreate">发布</el-button>
       </template>
     </el-dialog>
 
@@ -55,7 +55,7 @@
       <div v-if="detail" class="detail">
         <div class="post-content pre-wrap">{{ detail.post.content }}</div>
         <div class="post-meta">👍{{ detail.post.like_count }} 💬{{ detail.post.comment_count }} ·
-          <el-button size="small" text type="primary" @click="like">{{ liked ? '取消点赞' : '点赞' }}</el-button>
+          <el-button size="small" text type="primary" :disabled="detailBusy" @click="like">{{ liked ? '取消点赞' : '点赞' }}</el-button>
         </div>
 
         <div class="sec-title">回答({{ detail.answers.length }})</div>
@@ -64,13 +64,13 @@
             <span class="author">{{ a.author_name }}:</span>
             <el-tag v-if="a.is_accepted === 1" size="small" type="success">已采纳</el-tag>
             <el-button v-if="isPostOwner && detail.post.type === 1 && a.is_accepted !== 1" size="small" text type="primary"
-                       @click="accept(a)">采纳</el-button>
+                       :disabled="detailBusy" @click="accept(a)">采纳</el-button>
           </div>
           <div class="pre-wrap">{{ a.content }}</div>
         </div>
         <div v-if="detail.post.type === 1" class="composer">
-          <el-input v-model="answerContent" type="textarea" :rows="3" placeholder="写下你的回答" />
-          <el-button type="primary" @click="answer">提交回答</el-button>
+          <el-input v-model="answerContent" :disabled="detailBusy" type="textarea" :rows="3" placeholder="写下你的回答" />
+          <el-button type="primary" :disabled="detailBusy" @click="answer">提交回答</el-button>
         </div>
 
         <div class="sec-title">评论({{ detail.comments.length }})</div>
@@ -78,8 +78,8 @@
           <span class="author">{{ c.author_name }}:</span>{{ c.content }}
         </div>
         <div class="composer">
-          <el-input v-model="commentContent" placeholder="评论…" />
-          <el-button type="primary" plain @click="comment">评论</el-button>
+          <el-input v-model="commentContent" :disabled="detailBusy" placeholder="评论…" />
+          <el-button type="primary" plain :disabled="detailBusy" @click="comment">评论</el-button>
         </div>
       </div>
     </el-drawer>
@@ -99,6 +99,7 @@ const feed = ref([])
 const loading = ref(false)
 
 const createVisible = ref(false)
+const creating = ref(false)
 const createForm = ref({ title: '', content: '', type: 0 })
 
 const detailVisible = ref(false)
@@ -106,6 +107,8 @@ const detail = ref(null)
 const liked = ref(false)
 const answerContent = ref('')
 const commentContent = ref('')
+const detailBusy = ref(false)
+let detailVersion = 0
 
 const isPostOwner = computed(() => {
   const u = userStore.userInfo
@@ -125,52 +128,72 @@ const load = async () => {
 }
 
 const openCreate = () => {
+  if (creating.value) return
   createForm.value = { title: '', content: '', type: 0 }
   createVisible.value = true
 }
 
 const doCreate = async () => {
+  if (creating.value) return
   if (!createForm.value.title.trim()) {
     ElMessage.warning('请填写标题')
     return
   }
-  await api.createPost(createForm.value)
-  ElMessage.success('已提交,待管理员审核后对他人可见(你可以在列表中看到自己的帖子)')
-  createVisible.value = false
-  await load()
+  creating.value = true
+  try {
+    await api.createPost({ ...createForm.value })
+    ElMessage.success('已提交,待管理员审核后对他人可见(你可以在列表中看到自己的帖子)')
+    createVisible.value = false
+    await load()
+  } finally { creating.value = false }
 }
 
 const openDetail = async (row) => {
-  detail.value = await api.postDetail(row.post_id)
+  const version = ++detailVersion
+  detail.value = null
   liked.value = false
   answerContent.value = ''
   commentContent.value = ''
   detailVisible.value = true
+  const post = await api.postDetail(row.post_id)
+  if (version === detailVersion) detail.value = post
+}
+
+// ponytail: 详情面板一次只提交一个操作；需并行提交时改成按帖子/操作记录锁。
+const writeDetail = async (action, clear) => {
+  if (!detail.value || detailBusy.value) return
+  const version = detailVersion
+  const postId = detail.value.post.post_id
+  detailBusy.value = true
+  try {
+    const value = await action(postId)
+    const updated = await api.postDetail(postId)
+    if (version === detailVersion) {
+      detail.value = updated
+      clear?.(value)
+    }
+    await load()
+  } finally { detailBusy.value = false }
 }
 
 const like = async () => {
-  liked.value = await api.toggleLike(detail.value.post.post_id)
-  detail.value.post.like_count = (detail.value.post.like_count || 0) + (liked.value ? 1 : -1)
-  await load()
+  await writeDetail(api.toggleLike, (value) => { liked.value = value })
 }
 
 const accept = async (a) => {
-  await api.acceptAnswer(a.answer_id)
-  detail.value = await api.postDetail(detail.value.post.post_id)
+  await writeDetail(() => api.acceptAnswer(a.answer_id))
 }
 
 const answer = async () => {
   if (!answerContent.value.trim()) return
-  await api.addAnswer(detail.value.post.post_id, { content: answerContent.value.trim() })
-  answerContent.value = ''
-  detail.value = await api.postDetail(detail.value.post.post_id)
+  const content = answerContent.value.trim()
+  await writeDetail((id) => api.addAnswer(id, { content }), () => { answerContent.value = '' })
 }
 
 const comment = async () => {
   if (!commentContent.value.trim()) return
-  await api.addComment(detail.value.post.post_id, { content: commentContent.value.trim() })
-  commentContent.value = ''
-  detail.value = await api.postDetail(detail.value.post.post_id)
+  const content = commentContent.value.trim()
+  await writeDetail((id) => api.addComment(id, { content }), () => { commentContent.value = '' })
 }
 
 const formatTime = (t) => (t ? String(t).replace('T', ' ').slice(0, 16) : '')

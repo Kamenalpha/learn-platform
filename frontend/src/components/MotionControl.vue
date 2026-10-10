@@ -6,7 +6,7 @@
     <template #dropdown>
       <el-dropdown-menu>
         <el-dropdown-item v-for="item in choices" :key="item.value" :command="item.value">
-          {{ item.label }}{{ pref === item.value ? ' ✓' : '' }}
+          {{ item.label }}{{ enabled === (item.value === 'on') ? ' ✓' : '' }}
         </el-dropdown-item>
       </el-dropdown-menu>
     </template>
@@ -14,17 +14,19 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { MagicStick } from '@element-plus/icons-vue'
-import { motionPreference, setMotionPreference } from '../utils/motionFx'
+import { motionEnabled, setMotionPreference } from '../utils/motionFx'
 
-const pref = ref(motionPreference())
+const enabled = ref(motionEnabled())
 const choices = [
-  { value: 'system', label: '跟随系统' },
   { value: 'on', label: '开启动效' },
   { value: 'off', label: '关闭动效' }
 ]
-function choose(value) { setMotionPreference(value); pref.value = value }
+const syncMotion = () => { enabled.value = motionEnabled() }
+function choose(value) { setMotionPreference(value); syncMotion() }
+onMounted(() => window.addEventListener('motionchange', syncMotion))
+onBeforeUnmount(() => window.removeEventListener('motionchange', syncMotion))
 </script>
 
 <style scoped>

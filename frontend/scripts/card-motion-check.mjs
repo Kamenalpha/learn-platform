@@ -6,7 +6,7 @@ import vm from 'node:vm'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parse, compileScript } from '@vue/compiler-sfc'
-import { reactive, ref } from 'vue'
+import { nextTick, reactive, ref } from 'vue'
 
 const motionSource = await fs.readFile(new URL('../src/utils/motionFx.js', import.meta.url), 'utf8')
 const navigationSource = await fs.readFile(new URL('../src/utils/cardNavigation.js', import.meta.url), 'utf8')
@@ -217,13 +217,17 @@ async function floatingChat({ width = 320, height = 740, saved = null, blockedSt
   const context = vm.createContext({ window, localStorage })
   const component = new vm.SourceTextModule(floatingScript, { context, identifier: 'FloatingChat.vue' })
   const dependencies = {
-    vue: new vm.SyntheticModule(['onMounted', 'onBeforeUnmount', 'reactive', 'ref'], function () {
+    vue: new vm.SyntheticModule(['nextTick', 'onMounted', 'onBeforeUnmount', 'reactive', 'ref'], function () {
+      this.setExport('nextTick', nextTick)
       this.setExport('onMounted', fn => mounted.push(fn))
       this.setExport('onBeforeUnmount', fn => unmounted.push(fn))
       this.setExport('reactive', reactive)
       this.setExport('ref', ref)
     }, { context }),
-    '../views/Chat.vue': new vm.SyntheticModule(['default'], function () { this.setExport('default', {}) }, { context })
+    '../views/Chat.vue': new vm.SyntheticModule(['default'], function () { this.setExport('default', {}) }, { context }),
+    '@element-plus/icons-vue': new vm.SyntheticModule(['MagicStick', 'Close'], function () {
+      this.setExport('MagicStick', {}); this.setExport('Close', {})
+    }, { context })
   }
   await component.link(name => dependencies[name])
   await component.evaluate()

@@ -1,9 +1,15 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import ElementPlus from 'element-plus'
+import {
+  ElAlert, ElAvatar, ElButton, ElCard, ElCheckbox, ElCheckboxGroup, ElCol,
+  ElDatePicker, ElDescriptions, ElDescriptionsItem, ElDialog, ElDivider, ElDrawer,
+  ElDropdown, ElDropdownItem, ElDropdownMenu, ElEmpty, ElForm, ElFormItem, ElIcon,
+  ElInput, ElInputNumber, ElMain, ElOption, ElPagination, ElRadio, ElRadioGroup,
+  ElRow, ElSelect, ElSlider, ElSpace, ElSwitch, ElTabPane, ElTable, ElTableColumn,
+  ElTabs, ElTag, ElTooltip, ElTree, ElLoading, provideGlobalConfig
+} from 'element-plus'
 import 'element-plus/dist/index.css'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
 import App from './App.vue'
 import router from './router'
@@ -27,10 +33,17 @@ const app = createApp(App)
 
 app.use(createPinia())
 app.use(router)
-app.use(ElementPlus, { locale: zhCn })
-
-for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-  app.component(key, component)
-}
+// 当前模板使用的组件；图标由所在组件本地导入，动态 :is 也直接使用组件对象。
+for (const component of [
+  ElAlert, ElAvatar, ElButton, ElCard, ElCheckbox, ElCheckboxGroup, ElCol,
+  ElDatePicker, ElDescriptions, ElDescriptionsItem, ElDialog, ElDivider, ElDrawer,
+  ElDropdown, ElDropdownItem, ElDropdownMenu, ElEmpty, ElForm, ElFormItem, ElIcon,
+  ElInput, ElInputNumber, ElMain, ElOption, ElPagination, ElRadio, ElRadioGroup,
+  ElRow, ElSelect, ElSlider, ElSpace, ElSwitch, ElTabPane, ElTable, ElTableColumn,
+  ElTabs, ElTag, ElTooltip, ElTree
+]) app.component(component.name, component)
+// ElMain 等子组件的 install 是空函数，显式注册保证独立使用；Loading 是指令插件。
+app.use(ElLoading)
+provideGlobalConfig({ locale: zhCn }, app, true)
 
 app.mount('#app')

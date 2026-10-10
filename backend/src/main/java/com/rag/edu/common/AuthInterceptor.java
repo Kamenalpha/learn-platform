@@ -1,10 +1,12 @@
 package com.rag.edu.common;
 
+import com.rag.edu.entity.SysUser;
+import com.rag.edu.mapper.SysUserMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.AsyncHandlerInterceptor;
 
 /**
  * JWT 认证拦截器:
@@ -15,12 +17,14 @@ import org.springframework.web.servlet.HandlerInterceptor;
  */
 @Component
 @RequiredArgsConstructor
-public class AuthInterceptor implements HandlerInterceptor {
+public class AuthInterceptor implements AsyncHandlerInterceptor {
 
     private final JwtUtil jwtUtil;
+    private final SysUserMapper userMapper;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+        UserContext.clear();
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
             return true;
         }
@@ -44,11 +48,22 @@ public class AuthInterceptor implements HandlerInterceptor {
         } catch (Exception e) {
             throw new BizException(401, "未登录或登录已过期");
         }
-        UserContext.set(user);
+        SysUser account = user.getUserId() == null ? null : userMapper.selectById(user.getUserId());
+        if (account == null || !Integer.valueOf(1).equals(account.getStatus())
+                || !jwtUtil.hasCurrentPassword(token, account.getPassword())) {
+            throw new BizException(401, "账号或登录状态已失效,请重新登录");
+        }
+        user = new LoginUser(account.getUserId(), account.getUsername(), account.getRole());
         if (request.getRequestURI().startsWith("/api/admin") && (user.getRole() == null || user.getRole() != 1)) {
             throw new BizException(403, "无权限,仅管理员可访问");
         }
+        UserContext.set(user);
         return true;
+    }
+
+    @Override
+    public void afterConcurrentHandlingStarted(HttpServletRequest request, HttpServletResponse response, Object handler) {
+        UserContext.clear();
     }
 
     @Override
