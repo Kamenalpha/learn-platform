@@ -9,9 +9,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# rag-python/rag_python/config.py -> parents[1]=rag-python, parents[2]=仓库根
+# experiments/rag-python/rag_python/config.py -> parents[1]=模块, parents[3]=仓库根
 MODULE_DIR = Path(__file__).resolve().parents[1]
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 load_dotenv(REPO_ROOT / ".env")           # 仓库根 .env(compose/后端共用)
 load_dotenv(MODULE_DIR / ".env")          # 模块级覆盖(可选)

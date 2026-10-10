@@ -4,44 +4,42 @@
 # 用途:未配置 SiliconFlow Key 时的本地替代,EMBED_BASE_URL=http://localhost:9100
 import os
 import time
+from functools import lru_cache
+from pathlib import Path
+from threading import Lock
 
 import numpy as np
 import onnxruntime as ort
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from tokenizers import Tokenizer
 import uvicorn
 
-MODEL_DIR = os.environ.get("EMBED_MODEL_DIR", r"E:\RAG\data\models\bge-small-zh-v1.5")
+MODEL_DIR = os.environ.get("EMBED_MODEL_DIR", str(Path(__file__).resolve().parents[1] / "data/models/bge-small-zh-v1.5"))
 PORT = int(os.environ.get("EMBED_SERVER_PORT", "9100"))
 MAX_LEN = 512
+MAX_BATCH = int(os.environ.get("EMBED_MAX_BATCH", "16"))
 
 app = FastAPI(title="local-embeddings")
 _session: ort.InferenceSession | None = None
-
-
-@app.middleware("http")
-async def log_requests(request, call_next):
-    body = await request.body()
-    print(
-        f"[req] {request.method} {request.url.path} "
-        f"ct={request.headers.get('content-type')} len={len(body)} "
-        f"prefix={body[:200]!r}",
-        flush=True,
-    )
-    return await call_next(request)
+_inference_lock = Lock()
 
 
 def get_session() -> ort.InferenceSession:
     global _session
     if _session is None:
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 1
+        options.inter_op_num_threads = 1
         _session = ort.InferenceSession(
             os.path.join(MODEL_DIR, "onnx", "model.onnx"),
+            sess_options=options,
             providers=["CPUExecutionProvider"],
         )
     return _session
 
 
+@lru_cache(maxsize=1)
 def get_tokenizer() -> Tokenizer:
     tok = Tokenizer.from_file(os.path.join(MODEL_DIR, "tokenizer.json"))
     tok.enable_truncation(max_length=MAX_LEN)
@@ -81,14 +79,23 @@ class EmbeddingRequest(BaseModel):
     input: str | list[str]
     model: str | None = None
 
+    @field_validator("input")
+    @classmethod
+    def bounded_input(cls, value):
+        texts = [value] if isinstance(value, str) else value
+        if not 1 <= len(texts) <= MAX_BATCH or any(not text.strip() or len(text) > 16000 for text in texts):
+            raise ValueError(f"input requires 1–{MAX_BATCH} non-empty texts, each at most 16000 characters")
+        return value
+
 
 @app.post("/v1/embeddings")
 def embeddings(req: EmbeddingRequest):
     texts = [req.input] if isinstance(req.input, str) else list(req.input)
-    if not texts:
-        texts = [""]
     t0 = time.time()
-    vectors = embed(texts)
+    # ponytail: 单进程串行推理限制峰值内存；吞吐提升时再增加实例并按内存分配批次。
+    with _inference_lock:
+        vectors = embed(texts)
+        token_count = sum(len(get_tokenizer().encode(text).ids) for text in texts)
     ms = int((time.time() - t0) * 1000)
     return {
         "object": "list",
@@ -102,12 +109,13 @@ def embeddings(req: EmbeddingRequest):
             for i in range(len(texts))
         ],
         "usage": {
-            "prompt_tokens": sum(len(t) for t in texts),
-            "total_tokens": sum(len(t) for t in texts),
+            "prompt_tokens": token_count,
+            "total_tokens": token_count,
         },
         "elapsed_ms": ms,
     }
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
+    embed(["启动检查"])
+    uvicorn.run(app, host=os.environ.get("EMBED_SERVER_HOST", "127.0.0.1"), port=PORT, log_level="warning")

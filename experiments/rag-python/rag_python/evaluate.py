@@ -1,6 +1,6 @@
 """8 题基线评估:与 scripts/bench_rag.py 同一组问题,对比双框架 × 双关键词路的命中率。
 
-输出 rag-python/reports/eval-report.md + eval-report.json。
+输出 experiments/rag-python/reports/eval-report.md + eval-report.json。
 基线对照(2026-09-12 复测,见 docs/RAG首轮实测报告-20260911.md):Java 生产链路
 中文在库 5/5、英文在库 2/2、越界 0 引用。
 """

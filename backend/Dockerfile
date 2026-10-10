@@ -13,5 +13,8 @@ ENV TZ=Asia/Shanghai \
     LANG=C.UTF-8 \
     JAVA_TOOL_OPTIONS="-Dfile.encoding=UTF-8"
 COPY --from=build /build/target/*.jar app.jar
+RUN groupadd --gid 10001 rag && useradd --uid 10001 --gid rag --no-create-home rag \
+    && mkdir -p /app/uploads && chown -R rag:rag /app
+USER 10001:10001
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

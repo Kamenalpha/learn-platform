@@ -1,6 +1,6 @@
 # rag-python — 用 LangChain / LlamaIndex 重写的检索模块参考实现
 
-把后端 Spring AI 版 [`RetrievalService`](../backend/src/main/java/com/rag/edu/service/rag/RetrievalService.java)
+把后端 Spring AI 版 [`RetrievalService`](../../backend/src/main/java/com/rag/edu/service/rag/RetrievalService.java)
 的检索流水线用 **LangChain** 与 **LlamaIndex** 各实现一遍，作为主流框架经验对照，
 同时可对同一份数据做 8 题基线回归（与 `scripts/bench_rag.py` 同题）。
 
@@ -58,9 +58,11 @@ rag-python/
   也支持本地 ONNX 嵌入服务(`EMBED_BASE_URL=http://localhost:9100`,
   `scripts/embed_server.py`);`RERANK_API_KEY` 为空/占位符时重排安静关闭
   (与后端 `rerankActive` 语义一致)。
-- **基础设施**：`scripts/start-infra.ps1` 一键起 MySQL + Chroma + Redis。
+- **基础设施**：`scripts/dev/start-infra.ps1` 一键起 MySQL + Chroma + Redis。
 
 ## 用法
+
+先从仓库根进入 `experiments/rag-python/`，再执行下面的模块命令。基础设施脚本路径均相对于仓库根。
 
 ```bash
 # 单查询分阶段调试(默认双框架对比,关键词路=mysql 与生产一致)

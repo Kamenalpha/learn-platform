@@ -17,7 +17,7 @@
 | 缓存 | Redis 7(按用户+会话隔离的对话上下文、图谱缓存、RAG 运行时配置) |
 | 文档解析 | Apache PDFBox + Apache POI + **PaddleOCR**(扫描件) |
 | 生成大模型 | DeepSeek `deepseek-chat` 或通义 `qwen-plus` |
-| 嵌入模型 | SiliconFlow 托管 `BAAI/bge-small-zh-v1.5`(可换 text-embedding-v3) |
+| 嵌入模型 | `BAAI/bge-small-zh-v1.5`：本地 ONNX 或兼容云端服务 |
 | 前端 | Vue 3 + Vite + Element Plus + Pinia + ECharts |
 | 约束规范 | 见 `项目规范.md`(修改/提交流程、分支管理、提交规范) |
 
@@ -47,25 +47,29 @@ RAG/
 │       ├── service/        # 各模块业务 + rag/(解析/分块/入库/问答/OCR)
 │       ├── entity/ mapper/ dto/
 ├── frontend/               # Vue3 前端(views/ 下为各模块页面)
-├── rag-python/             # 检索模块参考实现(LangChain / LlamaIndex 双框架对比,不替代生产)
+├── experiments/rag-python/ # LangChain / LlamaIndex 检索对照实验，不参与生产启动
+├── deploy/local/           # 本机 Compose 依赖环境
+├── deploy/server/          # 服务器 Compose、Nginx、运行镜像与配置模板
+├── scripts/dev/            # 本机开发依赖启动脚本
+├── scripts/release/        # jar + dist 发布包脚本
 ├── sql/init_learning.sql   # 新库 learn_platform 建表(34 张表)
 ├── docs/                   # 前端原型设计、用例图等设计文档
 ├── 项目规范.md            # 项目约束(工作流/分支管理/提交规范)
 ├── backend/Dockerfile      # 后端镜像(maven 构建 → JRE 17 运行)
 ├── .env.example            # Docker 部署环境变量模板(复制为 .env)
-└── docker-compose.yml      # 一键部署:MySQL + Redis + Chroma + 后端
+└── docker-compose.yml      # 本机入口，原生 include deploy/local/compose.yaml
 ```
 
 ## 四、快速开始
 
-### 方式 A:Docker 一键部署(推荐体验,约 5 分钟)
+### 方式 A:Docker 本机环境
 > 前置:安装 [Docker Desktop](https://www.docker.com/products/docker-desktop/) 并保持运行。
 
 ```bash
 # 1) 准备配置(Windows 用 copy,macOS/Linux 用 cp)
 cp .env.example .env
 #    编辑 .env,填入 LLM_API_KEY 与 EMBED_API_KEY(服务商见下表)
-#    注意:docker compose 默认以 prod 启动,请同时把 JWT_SECRET 设为随机强密钥(>=32 字符),否则后端拒绝启动
+#    默认 prod：设置随机 JWT_SECRET(>=32字符)以及首次管理员 BOOTSTRAP_ADMIN_USERNAME/PASSWORD
 # 2) 一键构建并启动 MySQL + Redis + Chroma + 后端
 #    MySQL 数据卷为空时会自动按序执行 sql/*.sql 完成建库建表
 docker compose up -d --build
@@ -73,7 +77,7 @@ docker compose up -d --build
 cd frontend && npm install && npm run dev    # http://localhost:5174
 ```
 
-- 后端地址 `http://localhost:8080`,首次启动自动创建账号 **admin/admin123(管理员)、student/123456(用户)**。
+- 后端地址 `http://localhost:8080`。生产空库仅创建配置指定的管理员；密码至少12字符且 UTF-8 不超过72字节。已有用户不会被重置。`dev` 环境才初始化 `admin/admin123` 与 `student/123456` 演示账号。
 - 常用命令:`docker compose logs -f backend` 查看后端日志;`docker compose down` 停止(数据保留在命名卷,删卷需 `docker compose down -v`)。
 - 安全默认:`docker compose` 默认以 `prod` profile 启动(启用 JWT 弱密钥启动拦截、关闭 SQL 打印);因此 `.env` 中必须设置非默认的强 `JWT_SECRET`,否则后端会拒绝启动。本地开发如需 `dev`,在 `.env` 中设置 `SPRING_PROFILES_ACTIVE=dev`。
 - 说明:首次建库会执行全部 `sql/*.sql`,其中旧版 `init.sql` 会多建一个不使用的 `rag_edu` 库,可忽略。
@@ -81,11 +85,13 @@ cd frontend && npm install && npm run dev    # http://localhost:5174
 
 ### 方式 B:手动部署(本机开发调试)
 
-### 0. 准备 API Key(必填)
+### 0. 准备 AI 配置
 | 用途 | 默认服务商 | 环境变量 |
 |------|-----------|---------|
 | 生成大模型 | DeepSeek | `LLM_API_KEY` |
-| 中文嵌入模型 | SiliconFlow(bge-small-zh 免费) | `EMBED_API_KEY` |
+| 中文嵌入模型 | 兼容云服务或已有本地 ONNX 服务 | `EMBED_BASE_URL` / `EMBED_API_KEY` |
+
+本地嵌入把教材转换为检索向量，不负责生成回答。使用 `scripts/embed_server.py` 时填本地地址和非空占位 Key；云端嵌入 Key 由对应嵌入服务商提供，与生成模型 Key 分开。服务器方案复用 ONNX 模型，见下方部署说明。
 
 ### 1. 建库(MySQL)
 ```bash
@@ -94,14 +100,14 @@ mysql -u root -p < sql/init_learning.sql   # 新库 learn_platform(已含资讯�
 > 本机 MySQL 密码若与默认不同,请设置 `DB_PASSWORD`。老库按需执行 `sql/upgrade_*.sql` 增量升级(均幂等,可重复执行)。
 
 ### 2. 启动依赖
-方式 A(推荐,已内置脚本):`powershell -ExecutionPolicy Bypass -File scripts\start-infra.ps1` 启动 MySQL 服务 + venv 版 Chroma。
+方式 A(推荐,已内置脚本):`powershell -ExecutionPolicy Bypass -File scripts\dev\start-infra.ps1` 启动 MySQL 服务 + venv 版 Chroma。
 
 方式 B(Docker):`docker compose up -d mysql redis chroma` 只启动依赖容器(需 Docker Desktop)。
 
 > 依赖清单:
 > - **MySQL**(3306):服务 `mysql8046`,库 `learn_platform`(需先建库)。
-> - **Chroma**(8000):本项目用 Python 虚拟环境 `.venv` 安装 `chromadb` 并运行(见 `scripts/start-infra.ps1`);数据在 `data/chroma`。
-> - **Redis**(6379):运行时依赖(对话上下文/图谱缓存/RAG 配置)。对话历史键按 `userId + sessionId` 隔离。本机已装**项目便携版** `tools/redis`(5.0.14,配置 `tools/redis/redis.conf`),`start-infra.ps1` 会自动启动;也可自装 Memurai 或 WSL redis。
+> - **Chroma**(8000):本项目用 Python 虚拟环境 `.venv` 安装 `chromadb` 并运行(见 `scripts/dev/start-infra.ps1`);数据在 `data/chroma`。
+> - **Redis**(6379):运行时依赖(对话上下文/图谱缓存/RAG 配置)。对话历史键按 `userId + sessionId` 隔离。本机已装**项目便携版** `tools/redis`(5.0.14,配置 `tools/redis/redis.conf`),`scripts/dev/start-infra.ps1` 会自动启动;也可自装 Memurai 或 WSL redis。
 > - **API Key**:设置 `LLM_API_KEY` / `EMBED_API_KEY`(AI 调用必需)。
 
 ### 3. 启动后端
@@ -114,7 +120,7 @@ $env:LLM_API_KEY = "sk-xxx"
 $env:EMBED_API_KEY = "sk-xxx"
 mvn spring-boot:run
 ```
-启动后:`http://localhost:8080`,首次自动创建账号 **admin/admin123(管理员)、student/123456(用户)**。
+启动后：`http://localhost:8080`。本机默认 `dev` 才创建演示账号；生产初始化遵循上面的管理员配置。
 
 ### 4. 启动前端
 ```bash
@@ -153,9 +159,11 @@ mysql -u root -p < sql/demo/demo_seed.sql
 
 | 变量 | 默认 | 说明 |
 |------|------|------|
-| `DB_HOST` / `DB_NAME` | localhost / learn_platform | 数据库 |
+| `DB_HOST` / `DB_PORT` / `DB_NAME` | localhost / 3306 / learn_platform | 数据库；服务器应用使用独立业务账号 |
 | `DB_USER` / `DB_PASSWORD` | root / root123456 | 数据库账号 |
-| `REDIS_HOST` / `REDIS_PORT` | localhost / 6379 | Redis |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | localhost / 6379 / 空 | Redis |
+| `BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_PASSWORD` | 无 | 生产空库必填，只初始化一名管理员 |
+| `RAG_UPLOAD_DIR` | ./uploads | 教材持久目录，与发布版本分开 |
 | `CHROMA_HOST` / `CHROMA_PORT` | http://localhost / 8000 | 向量库 |
 | `LLM_BASE_URL` / `LLM_MODEL` | api.deepseek.com / deepseek-chat | 生成模型 |
 | `EMBED_BASE_URL` / `EMBED_MODEL` | api.siliconflow.cn / BAAI/bge-small-zh-v1.5 | 嵌入模型 |
@@ -182,12 +190,22 @@ mysql -u root -p < sql/demo/demo_seed.sql
 ## 八、设计与安全取舍说明(有意为之,非缺陷)
 - **未登录可读部分公开内容**:`/api/public/**` 提供公开课程/教材的有限试读(8 块,不含原文件下载),登录后解锁个性化知识库等完整功能——公开试读属于产品定位,非越权。
 - **`?token=` URL 传参**:为 PDF 在线预览(浏览器内建查看器无法携带自定义请求头)保留的认证方式,代价是 token 可能进入访问日志/浏览器历史;仅预览类接口支持,主链路仍用 Header。
-- **主观题 AI 评分失败记 0 分**:评语标注"待人工复核",由教师在管理端处理;避免 AI 异常导致整卷卡死。
-- **Redis 故障时配额放行(fail-open)**:Redis 宕机时用量配额检查放行,优先保障可用性(毕设演示场景);对外正式部署建议收紧为 fail-close。
+- **主观题评分故障保留原作答**：失败分数为 NULL，不回流错题与复习；考试结果页可只重评未完成题。评分持久化与复习回流在短事务内，模型请求在事务外；升级旧库执行 `sql/upgrade_audit_recovery.sql`。
+- **AI 配额仍是软限制**：现有 Redis 检查/成功后计数未实现额度预留，故障与并发下不能保证账单硬上限。变式生成已接入相同检查；服务商的消费上限需单独设置。
 - **JWT 密钥默认值与 prod 启动拦截**:仓库内置默认值保证本机零配置可跑;**`prod` 环境下若 `JWT_SECRET` 仍为默认/空/弱密钥(长度 <32),后端启动即失败(fail-fast)**,强制对外部署先设置强密钥(见「常用环境变量」),更换后所有已登录用户失效。
 - **CORS 来源白名单**:跨域来源由 `CORS_ALLOWED_ORIGINS` 配置(默认仅本机开发地址),不再全开 `*`;对外部署须改为可信前端域名,缩小 `token` 泄露后的被滥用面。
 - **SQL 日志按环境隔离**:`dev` 环境打印 SQL(便于论文截图与本地调试);`prod`/非 dev 环境 MyBatis 默认静默,避免业务数据写入日志。
 - **SQL 建库脚本幂等**:`sql/upgrade_*.sql` 均带 information_schema 守卫可重复执行;新库仅需 `init_learning.sql`(已含资讯正文列与 ngram 全文索引)。
 
-## 九、后续可扩展(论文展望)
+## 九、服务器发布
+
+前端构建为独立 `dist`，后端发布为 Java `jar`；Nginx 托管前端并将同源 `/api` 转发给后端。MySQL、Redis、Chroma、嵌入服务只在 Compose 内网开放，数据库数据、上传教材和模型保存在 `/srv/rag`，密钥保存于 `/etc/rag/server.env`。源码发布目录与持久数据分开。
+
+先完成后端 `mvn test package` 和前端 `npm ci && npm test && npm run build`，再运行 `scripts/release/package.ps1 -Version <版本>`；发布包含 SHA256 校验文件，不包含密钥与模型。模型 `onnx/model.onnx` 和 `tokenizer.json` 单独复制到 `/srv/rag/models/bge-small-zh-v1.5/`，上传目录交给 UID 10001。按 `deploy/server/server.env.example` 创建生产配置后，在发布目录运行 `bash deploy/server/start.sh`。
+
+服务器默认仅监听 `127.0.0.1:8088`，无域名时通过 SSH 隧道访问：`ssh -N -L 127.0.0.1:8088:127.0.0.1:8088 <用户>@<服务器>`，浏览器打开 `http://127.0.0.1:8088`。这个方式只需已有 SSH 安全组规则。若改为公网访问，再配置入口地址、安全组及 TLS；数据库端口不对公网开放。生产升级先备份 MySQL/上传目录，再执行对应幂等增量脚本；替换镜像或回退代码不会自动回退数据库。
+
+详细整改、接口兼容变化及剩余边界见 [审查整改与部署约束](docs/审查整改与部署约束.md)。CI 分别验证后端与前端，实际构建结果以本次验证记录为准。
+
+## 十、后续可扩展(论文展望)
 移动端 Vant 组件强化、多模态(图片/视频)检索、语音提问、引用点击跳转 PDF 原文高亮(PDF.js 二期)。

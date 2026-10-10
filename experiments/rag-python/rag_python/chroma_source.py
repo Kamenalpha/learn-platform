@@ -37,6 +37,6 @@ def get_collection() -> Collection:
     except Exception as e:
         raise RuntimeError(
             f"Chroma 集合 {config.CHROMA_COLLECTION} 不可用: {e}\n"
-            f"请先启动 Chroma(scripts/start-infra.ps1 或 docker compose up -d chroma),"
+            f"请先启动 Chroma(scripts/dev/start-infra.ps1 或 docker compose up -d chroma),"
             f"或执行 python -m rag_python.ingest 重建集合"
         ) from e
