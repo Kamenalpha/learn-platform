@@ -13,7 +13,8 @@ Copy-Item -LiteralPath (Join-Path $taskRepo 'sql') -Destination "$taskRelease/sq
 Get-ChildItem -LiteralPath (Join-Path $taskRepo 'deploy/server') -File | Copy-Item -Destination "$taskRelease/deploy/server"
 Copy-Item -LiteralPath (Join-Path $taskRepo 'scripts/embed_server.py') -Destination "$taskRelease/scripts/embed_server.py"
 git -C $taskRepo rev-parse HEAD | Set-Content -LiteralPath "$taskRelease/source-revision.txt" -Encoding utf8
-Get-ChildItem -LiteralPath $taskRelease -File -Recurse | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetRelativePath($taskRelease, $_.Path).Replace('\','/'))" } | Set-Content -LiteralPath "$taskRelease/SHA256SUMS" -Encoding ascii
+$taskHashes = Get-ChildItem -LiteralPath $taskRelease -File -Recurse | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetRelativePath($taskRelease, $_.Path).Replace('\','/'))" }
+[IO.File]::WriteAllText("$taskRelease/SHA256SUMS", ($taskHashes -join "`n") + "`n", [Text.Encoding]::ASCII)
 tar -czf "$taskRelease.tar.gz" -C $taskRelease .
 if ($LASTEXITCODE -ne 0) { throw '发布包压缩失败' }
 Write-Output "$taskRelease.tar.gz"
