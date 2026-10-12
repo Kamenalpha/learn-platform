@@ -1,6 +1,6 @@
 # rag-python — 用 LangChain / LlamaIndex 重写的检索模块参考实现
 
-把后端 Spring AI 版 [`RetrievalService`](../../backend/src/main/java/com/rag/edu/knowledge/service/rag/RetrievalService.java)
+把后端 Spring AI 版 [`RetrievalService`](../../services/src/main/java/com/rag/edu/knowledge/service/rag/RetrievalService.java)
 的检索流水线用 **LangChain** 与 **LlamaIndex** 各实现一遍，作为主流框架经验对照，
 同时可对同一份数据做 8 题基线回归（与 `experiments/evaluation/bench_rag.py` 同题）。
 
@@ -56,7 +56,7 @@ rag-python/
     与后端 IngestService 同元数据契约)。
 - **密钥**：读仓库根 `.env`(已 gitignore)。`EMBED_API_KEY` 支持 SiliconFlow Key,
   也支持本地 ONNX 嵌入服务(`EMBED_BASE_URL=http://localhost:9100`,
-  `backend/embedding/embed_server.py`);`RERANK_API_KEY` 为空/占位符时重排安静关闭
+  `services/embedding/embed_server.py`);`RERANK_API_KEY` 为空/占位符时重排安静关闭
   (与后端 `rerankActive` 语义一致)。
 - **基础设施**：`scripts/dev/start-infra.ps1` 一键起 MySQL + Chroma + Redis。
 

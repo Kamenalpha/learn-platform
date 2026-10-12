@@ -1,0 +1,11 @@
+# 镜像构建上下文为仓库根（services 依赖 api 模块）；只放行 Maven 工程所需文件。
+*
+!pom.xml
+!api/
+!services/
+api/target/
+services/target/
+services/uploads/
+services/logs/
+services/embedding/
+**/*.log

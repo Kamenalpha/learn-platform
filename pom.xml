@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+      根聚合工程。仓库按企业项目三层组织：
+        clientview/  前端工程(Vue3 + Vite,npm 独立构建,不参与 Maven)
+        api/         契约层:实体、DTO、统一返回体与业务异常(纯 POJO,无 Spring 运行时依赖)
+        services/    服务层:Spring Boot 应用(controller/service/mapper/config 与 RAG 链路),依赖 api
+      版本与依赖版本统一在此管理,子模块只声明需要的依赖。
+    -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.16</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.rag</groupId>
+    <artifactId>rag-edu-parent</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>rag-edu-parent</name>
+    <description>基于RAG的数媒专业知识库问答系统 - 根聚合工程</description>
+
+    <modules>
+        <module>api</module>
+        <module>services</module>
+    </modules>
+
+    <properties>
+        <java.version>17</java.version>
+        <!-- 源码/报告统一 UTF-8:缺失时 GBK 环境(如中文 Windows)会把 UTF-8 中文读坏,文本块字符串直接编译失败 -->
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <spring-ai.version>1.1.8</spring-ai.version>
+        <mybatis-plus.version>3.5.7</mybatis-plus.version>
+        <poi.version>5.2.5</poi.version>
+        <pdfbox.version>2.0.31</pdfbox.version>
+        <jjwt.version>0.12.6</jjwt.version>
+        <jsoup.version>1.18.1</jsoup.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.rag</groupId>
+                <artifactId>rag-edu-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-annotation</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>

@@ -12,7 +12,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MAPPERS = ROOT / "backend/src/main/java/com/rag/edu"
+MAPPERS = ROOT / "services/src/main/java/com/rag/edu"
 
 
 def mapper_sql(file, method, **params):
@@ -53,7 +53,7 @@ SET @empty_temporary_instance = (
 );
 SELECT JSON_EXTRACT(IF(@empty_temporary_instance, '{}',
   'ABORT_USE_ONLY_AN_EMPTY_TEMPORARY_MYSQL_CONTAINER'), '$');
-""", (ROOT / "backend/sql/init_learning.sql").read_text(encoding="utf-8"), """
+""", (ROOT / "services/sql/init_learning.sql").read_text(encoding="utf-8"), """
 USE learn_platform;
 DELIMITER $$
 CREATE PROCEDURE assert_sql_check(IN passed BOOLEAN, IN detail VARCHAR(128))
@@ -81,7 +81,7 @@ VALUES (1001, 101, 'saved original answer', 0, 'AI评分失败,待人工复核')
         parts.append("SET @affected = ROW_COUNT();\n")
         check(f"@affected = {expected}", f"{method} affected rows must equal {expected}")
 
-    upgrade = (ROOT / "backend/sql/upgrade_audit_recovery.sql").read_text(encoding="utf-8")
+    upgrade = (ROOT / "services/sql/upgrade_audit_recovery.sql").read_text(encoding="utf-8")
     for attempt in (1, 2):
         parts.append(f"-- 幂等升级，第 {attempt} 次\n" + upgrade)
         check("SELECT COUNT(*) = 3 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "

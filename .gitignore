@@ -37,7 +37,7 @@ __pycache__/
 *.pyc
 
 # Vite 依赖预构建缓存
-frontend/.vite/
+clientview/.vite/
 
 # 不入库：WorkBuddy 工具数据 / OCR 评测产物（含版权教材文本，隐私风险）
 .workbuddy/
