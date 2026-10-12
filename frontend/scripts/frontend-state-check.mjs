@@ -312,16 +312,20 @@ test('所有SFC可编译，实际main注册全部Element组件/Loading，图标�
   const app = Vue.createApp({})
   app.mount = () => {} // 仅核验实际插件/组件注册，不伪造浏览器挂载或渲染。
   const context = vm.createContext({})
+  let directives
   const imports = {
     vue: { createApp: () => app }, pinia: { createPinia }, 'element-plus': elementPlus,
     'element-plus/es/locale/lang/zh-cn': { default: { name: 'zh-cn', el: {} } },
     'element-plus/dist/index.css': {}, './styles.css': {}, './App.vue': { default: {} },
-    './router': { default: { install() {} } }, './utils/waterFx': { installWaterFx() {} }, './utils/motionFx': { applyMotionFlag() {} }
+    './router': { default: { install() {} } }, './utils/waterFx': { installWaterFx() {} }, './utils/motionFx': { applyMotionFlag() {} },
+    './motion.css': {}, './utils/spotlightFx': { installSpotlightFx() {} },
+    './directives/motion': { installMotionDirectives: (target) => { directives = target } }
   }
   const module = new vm.SourceTextModule(main, { context, identifier: 'src/main.js', initializeImportMeta(meta) { meta.env = { MODE: 'production' } } })
   await module.link((name) => { assert(imports[name], 'Unexpected main dependency: ' + name); return synthetic(context, imports[name]) })
   await module.evaluate()
   assert(app.directive('loading'), 'v-loading must retain its plugin registration')
+  assert.equal(directives, app, 'motion directives must be registered on the app')
   async function walk(dir) {
     for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
       const file = path.join(dir, entry.name)
@@ -347,4 +351,29 @@ test('所有SFC可编译，实际main注册全部Element组件/Loading，图标�
   }
   await walk(fileURLToPath(new URL('../src', import.meta.url)))
   assert(!main.includes('import * as ElementPlusIconsVue')); assert(!main.includes('app.use(ElementPlus'))
+})
+
+test('动效指令：关闭动效时元素直接可见，开启时进入视口才揭示', async () => {
+  for (const enabled of [false, true]) {
+    const observed = []
+    class IntersectionObserver { constructor(fn) { this.fn = fn } observe(el) { observed.push(el); this.fn([{ isIntersecting: true, target: el }]) } unobserve() {} }
+    const context = vm.createContext({ IntersectionObserver, setTimeout: (fn) => fn(), parseFloat })
+    const { installMotionDirectives } = await source('src/directives/motion.js', context, {
+      '../utils/motionFx': { motionEnabled: () => enabled }
+    })
+    const directives = {}
+    installMotionDirectives({ directive: (name, value) => { directives[name] = value } })
+    assert.deepEqual(Object.keys(directives).sort(), ['reveal', 'text-reveal'])
+    const attrs = new Map(), classes = new Set(), styles = new Map()
+    const el = {
+      style: { setProperty: (k, v) => styles.set(k, v), removeProperty: (k) => styles.delete(k), getPropertyValue: (k) => styles.get(k) || '' },
+      setAttribute: (k, v) => attrs.set(k, v), removeAttribute: (k) => attrs.delete(k),
+      classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+      addEventListener() {}, removeEventListener() {}
+    }
+    directives.reveal.mounted(el, { value: 2 })
+    assert.equal(observed.length, enabled ? 1 : 0)
+    // 无论开关，最终都清除揭示标记，元素回到自身样式。
+    assert.equal(attrs.has('data-reveal'), false); assert.equal(styles.size, 0)
+  }
 })

@@ -4,17 +4,17 @@
     <main class="home-content" data-page-surface>
       <section class="hero" aria-labelledby="home-title">
         <div>
-          <h1 id="home-title">把每一次学习，沉淀成自己的知识。</h1>
-          <p class="hero-description">整理教材、提问、练习，让知识逐步积累。</p>
-          <RouterLink class="explore-link" to="/explore">开始探索 <el-icon><Right /></el-icon></RouterLink>
-          <p class="guest-note">公开课程与知识资讯，无需登录即可阅读。</p>
+          <h1 id="home-title" v-text-reveal>把每一次学习，沉淀成自己的知识。</h1>
+          <p class="hero-description" v-reveal="3">整理教材、提问、练习，让知识逐步积累。</p>
+          <RouterLink class="explore-link fx-border" to="/explore" v-reveal="4">开始探索 <el-icon><Right /></el-icon></RouterLink>
+          <p class="guest-note" v-reveal="5">公开课程与知识资讯，无需登录即可阅读。</p>
         </div>
-        <p class="hero-note">属于你的资料，<br>成为有依据的回答。</p>
+        <p class="hero-note" v-reveal="6">属于你的资料，<br>成为有依据的回答。</p>
       </section>
 
       <section id="features" class="module-space" aria-label="平台模块">
         <div class="primary-cards">
-          <RouterLink to="/kb" class="module-card knowledge-card" data-card-link>
+          <RouterLink to="/kb" class="module-card knowledge-card fx-spotlight" data-card-link v-reveal="1">
             <span class="card-arrow" aria-hidden="true"><el-icon><Right /></el-icon></span>
             <div class="card-heading">
               <span class="module-icon"><el-icon><Document /></el-icon></span>
@@ -31,7 +31,7 @@
             <span class="card-enter">进入知识库 <el-icon><Right /></el-icon></span>
           </RouterLink>
 
-          <RouterLink to="/chat" class="module-card ai-card" data-card-link>
+          <RouterLink to="/chat" class="module-card ai-card fx-spotlight" data-card-link v-reveal="2">
             <span class="card-arrow" aria-hidden="true"><el-icon><Right /></el-icon></span>
             <div class="card-heading">
               <span class="module-icon"><el-icon><ChatLineSquare /></el-icon></span>
@@ -49,8 +49,8 @@
         </div>
 
         <div class="secondary-cards">
-          <RouterLink v-for="item in modules" :key="item.to" :to="item.to"
-            class="module-card small-card" :class="item.type" data-card-link>
+          <RouterLink v-for="(item, index) in modules" :key="item.to" :to="item.to"
+            class="module-card small-card fx-spotlight" :class="item.type" data-card-link v-reveal="index">
             <div class="card-heading">
               <span class="module-icon"><el-icon><component :is="item.icon" /></el-icon></span>
               <div><h2 data-card-title>{{ item.title }}</h2><p>{{ item.description }}</p></div>
@@ -81,9 +81,9 @@
       </section>
 
       <section id="path" class="learning-path" aria-labelledby="path-title">
-        <div class="path-heading"><h2 id="path-title">从资料到能力</h2><p>面向各学科的学习，把学、练、测与交流连起来。</p></div>
+        <div class="path-heading" v-reveal><h2 id="path-title">从资料到能力</h2><p>面向各学科的学习，把学、练、测与交流连起来。</p></div>
         <ol>
-          <li v-for="(step, index) in steps" :key="step.title">
+          <li v-for="(step, index) in steps" :key="step.title" v-reveal="index + 1">
             <span class="step-number">0{{ index + 1 }}</span>
             <div><h3>{{ step.title }}</h3><p>{{ step.description }}</p></div>
           </li>
@@ -298,4 +298,16 @@ const steps = [
   .home-footer { padding-inline: 20px; }
   .module-card:hover { transform: none; }
 }
+/* 动效：悬停时卡片插画轻微展开（只在动效开启时）。 */
+html.fx-on .module-card .card-arrow { transition: transform var(--dur-mid) var(--ease-out-quart), background var(--dur-mid); }
+html.fx-on .module-card:hover .card-arrow { transform: translateX(3px) rotate(-45deg); }
+html.fx-on .book-sheet, html.fx-on .exam-sheet, html.fx-on .task-sheet, html.fx-on .message-sheet, html.fx-on .chart-bars i { transition: transform .5s var(--ease-out-quart), height .5s var(--ease-out-quart); }
+html.fx-on .knowledge-card:hover .book-back { transform: rotateY(-14deg) skewY(5deg) translate(6px, -4px); }
+html.fx-on .knowledge-card:hover .book-front { transform: rotateY(-8deg) skewY(5deg) translateY(-6px); }
+html.fx-on .exam-card:hover .exam-sheet-front { transform: rotate(-3deg) translateY(-4px); }
+html.fx-on .plan-card:hover .task-sheet { transform: rotate(-2deg) translateY(-3px); }
+html.fx-on .community-card:hover .message-sheet-back { transform: rotate(4deg) translate(6px, 2px); }
+html.fx-on .analytics-card .chart-bars i { transform-origin: bottom; }
+html.fx-on .analytics-card:hover .chart-bars i { transform: scaleY(1.12); }
+html.fx-on .chat-answer { animation: fx-fade-up .6s var(--ease-out-quart) 1s backwards; }
 </style>

@@ -28,7 +28,8 @@
       </div>
     </header>
     <aside class="sidebar">
-      <nav class="module-nav" aria-label="学习模块">
+      <nav ref="navRef" class="module-nav" aria-label="学习模块">
+        <span class="nav-indicator" :class="{ ready: indicator.ready }" :style="indicatorStyle" aria-hidden="true"></span>
         <section v-for="group in navGroups" :key="group.label" class="nav-group">
           <h2 class="sidebar-title">{{ group.label }}</h2>
           <router-link v-for="item in group.items" :key="item.path" :to="item.path"
@@ -41,14 +42,20 @@
       </nav>
     </aside>
     <el-main id="workspace-content" class="main" tabindex="-1">
-      <div class="workspace-view"><router-view /></div>
+      <div class="workspace-view">
+        <router-view v-slot="{ Component, route }">
+          <transition name="view" mode="out-in" appear @before-leave="scrollTop">
+            <component :is="Component" :key="route.path" />
+          </transition>
+        </router-view>
+      </div>
     </el-main>
     <FloatingChat />
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Collection, Share, ChatDotRound, Calendar, EditPen, Timer, Briefcase,
@@ -98,6 +105,43 @@ const navGroups = computed(() => {
   }
   return groups
 })
+
+// 侧栏滑动指示条（参考 21st.dev / Framer 的 animated tabs）：
+// 一块玻璃底板在当前模块之间滑动，桌面纵向、窄屏横向都按实际位置计算。
+const navRef = ref(null)
+const indicator = reactive({ x: 0, y: 0, w: 0, h: 0, ready: false, visible: false })
+const indicatorStyle = computed(() => ({
+  width: indicator.w + 'px', height: indicator.h + 'px',
+  transform: `translate(${indicator.x}px, ${indicator.y}px)`,
+  opacity: indicator.visible ? 1 : 0
+}))
+function placeIndicator() {
+  const nav = navRef.value
+  const active = nav?.querySelector('.nav-link.active')
+  if (!active) { indicator.visible = false; return }
+  indicator.x = active.offsetLeft
+  indicator.y = active.offsetTop
+  indicator.w = active.offsetWidth
+  indicator.h = active.offsetHeight
+  indicator.visible = true
+  if (!indicator.ready) requestAnimationFrame(() => { indicator.ready = true })
+}
+let resizeObserver = null
+onMounted(() => {
+  placeIndicator()
+  if (typeof ResizeObserver !== 'undefined' && navRef.value) {
+    resizeObserver = new ResizeObserver(placeIndicator)
+    resizeObserver.observe(navRef.value)
+  }
+})
+onBeforeUnmount(() => resizeObserver?.disconnect())
+watch(() => [router.currentRoute.value.path, navGroups.value.length], () => nextTick(placeIndicator))
+
+// 模块切换时把工作区滚回顶部，新页面从头开始入场。
+const scrollTop = () => {
+  const main = document.getElementById('workspace-content')
+  if (main) main.scrollTop = 0
+}
 
 const onCommand = (command) => {
   if (command === 'logout') {
@@ -153,9 +197,21 @@ const onCommand = (command) => {
 .user-name { max-width: 10em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
 .user-role { color: var(--on-water-3); font-size: 12px; }
 .sidebar { min-height: 0; padding: 18px 12px 24px; overflow-y: auto; scrollbar-width: thin; }
-.module-nav { display: grid; gap: 16px; }
+.module-nav { position: relative; display: grid; gap: 16px; }
+.nav-indicator {
+  position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
+  border: 1px solid var(--water-line); border-radius: 10px;
+  background: var(--water-glass-2); box-shadow: inset 0 1px 0 var(--water-hi), 0 6px 18px rgba(2, 12, 22, .18);
+}
+.nav-indicator.ready { transition: transform .42s var(--ease-out-quart), width .42s var(--ease-out-quart), height .42s var(--ease-out-quart), opacity .2s; }
+.nav-indicator::before {
+  content: ''; position: absolute; left: -1px; top: 22%; bottom: 22%; width: 3px; border-radius: 3px;
+  background: var(--on-water-accent); box-shadow: 0 0 10px rgba(var(--water-beam), .8);
+}
 .sidebar-title { margin: 0 12px 7px; color: var(--on-water-3); font-size: 11px; font-weight: 500; letter-spacing: .08em; }
 .nav-link {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -171,9 +227,12 @@ const onCommand = (command) => {
 }
 .nav-link .el-icon { font-size: 18px; flex-shrink: 0; }
 .nav-link:hover { background: var(--water-glass); color: var(--on-water); }
-.nav-link.active { background: var(--water-glass-2); border-color: var(--water-line); color: var(--on-water); font-weight: 600; }
+.nav-link.active { color: var(--on-water); font-weight: 600; }
+.nav-link.active:hover { background: transparent; }
+.nav-link .el-icon { transition: transform .3s var(--ease-out-quart); }
+html.fx-on .nav-link:hover .el-icon { transform: translateX(2px) scale(1.08); }
 .main { min-width: 0; min-height: 0; padding: 24px 28px 40px 12px; overflow: auto; background: transparent; }
-.workspace-view { width: 100%; max-width: 1480px; min-height: 100%; margin: 0 auto; }
+.workspace-view { position: relative; width: 100%; max-width: 1480px; min-height: 100%; margin: 0 auto; }
 .skip-link { position: absolute; top: 8px; left: 20px; z-index: 4; padding: 10px 16px; background: var(--surface); color: var(--ink); border-radius: 8px; transform: translateY(-160%); }
 .skip-link:focus { transform: none; }
 
@@ -187,6 +246,7 @@ const onCommand = (command) => {
   .sidebar-title { display: none; }
   .nav-link { flex-shrink: 0; gap: 7px; min-height: 36px; padding: 8px 12px; font-size: 13px; }
   .nav-link .el-icon { font-size: 16px; }
+  .nav-indicator::before { left: 22%; right: 22%; top: auto; bottom: -1px; width: auto; height: 2px; }
   .main { padding: 20px 16px 36px; }
 }
 @media (max-width: 560px) {

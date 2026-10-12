@@ -1,0 +1,153 @@
+/* ============================================================
+   动效层：页面切换、过渡与微交互
+   ------------------------------------------------------------
+   参考来源（取其动效思路，按本站"水下质感"重做，不照搬外观）：
+     · Aceternity UI —— Card Spotlight、Text Generate Effect、Moving Border
+     · 21st.dev / Framer Gallery —— 路由间的淡入上浮 + 轻模糊转场、侧栏滑动指示条
+     · Landing Love / Lapa Ninja / One Page Love —— 滚动揭示、错落（stagger）入场
+     · Awwwards / Landbook / SiteInspire —— 克制：位移 ≤ 24px、时长 ≤ .6s、只用 opacity/transform/filter
+     · Mobbin —— 移动端：窄屏缩小位移、去掉悬停依赖
+   约束：
+     · 所有动效只在 html.fx-on 下生效；关闭动效或系统"减少动态效果"时，
+       styles.css 末尾的全局开关把 animation/transition 压到 .01ms，元素直接处于最终状态；
+     · 只动 opacity / transform / filter，不触发布局；动画结束后 transform 回到 none，
+       不给 el-dialog 等 fixed 元素制造新的包含块。
+   ============================================================ */
+
+/* —— 1. 路由转场 ———————————————————————————————————————— */
+/* 顶层（公开页 ↔ 学习空间）：新旧页面同时存在，旧页绝对定位淡出，新页立即挂载，
+   这样卡片转场（cardNavigation）在 nextTick 就能找到新页面的 [data-page-surface]。 */
+.route-fade-enter-active { transition: opacity .45s var(--ease-out-quart), transform .55s var(--ease-out-quart), filter .45s var(--ease-out-quart); }
+.route-fade-leave-active { position: absolute; inset: 0 0 auto; pointer-events: none; transition: opacity .22s var(--ease-out-cubic), filter .22s var(--ease-out-cubic); }
+.route-fade-enter-from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+.route-fade-leave-to { opacity: 0; filter: blur(4px); }
+/* 卡片转场进行时由幽灵卡片负责视觉衔接，顶层转场让路，避免两层动画叠加。 */
+html.card-entering .route-fade-enter-active,
+html.card-entering .route-fade-leave-active { transition: none; }
+html.card-entering .route-fade-leave-active { opacity: 0; }
+
+/* 学习空间内（侧栏切换模块）：先淡出旧页，再让新页的各区块错落上浮。 */
+.view-enter-active { transition: opacity .3s var(--ease-out-quart); }
+.view-leave-active { transition: opacity .16s var(--ease-out-cubic), transform .16s var(--ease-out-cubic), filter .16s var(--ease-out-cubic); }
+.view-enter-from { opacity: 0; }
+.view-leave-to { opacity: 0; transform: translateY(-6px); filter: blur(3px); }
+html.fx-on .view-enter-active > * { animation: fx-rise .56s var(--ease-out-quart) backwards; animation-delay: calc(var(--i, 0) * 55ms + 40ms); }
+.view-enter-active > :nth-child(2) { --i: 1; }
+.view-enter-active > :nth-child(3) { --i: 2; }
+.view-enter-active > :nth-child(4) { --i: 3; }
+.view-enter-active > :nth-child(5) { --i: 4; }
+.view-enter-active > :nth-child(n+6) { --i: 5; }
+
+/* 路由加载进度条：懒加载页面时给出即时反馈。 */
+.route-progress {
+  position: fixed; top: 0; left: 0; z-index: 2300; height: 2px; width: 100%;
+  transform-origin: 0 50%; transform: scaleX(0); pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--on-water-accent) 30%, #e6f4ff);
+  box-shadow: 0 0 10px rgba(var(--water-beam), .7);
+  opacity: 0; transition: transform .5s var(--ease-out-quart), opacity .3s .15s;
+}
+.route-progress.is-loading { opacity: 1; transform: scaleX(.72); transition: transform 2.4s cubic-bezier(.1, .7, .2, 1), opacity .1s; }
+.route-progress.is-done { opacity: 0; transform: scaleX(1); }
+
+/* —— 2. 入场与滚动揭示 ———————————————————————————————————— */
+@keyframes fx-rise {
+  from { opacity: 0; transform: translateY(16px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes fx-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fx-pop {
+  from { opacity: 0; transform: translateY(8px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+
+html.fx-on [data-reveal]:not(.is-revealed) { opacity: 0; transform: translateY(24px); filter: blur(6px); }
+html.fx-on [data-reveal] {
+  transition: opacity .7s var(--ease-out-quart), transform .8s var(--ease-out-quart), filter .7s var(--ease-out-quart);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+/* 首页卡片自带倾角（--card-tilt）；揭示完成后指令移除 data-reveal，交回卡片自己的 hover 过渡。 */
+html.fx-on .module-card[data-reveal]:not(.is-revealed) { transform: translateY(28px) rotate(var(--card-tilt)); }
+
+/* 标题逐字显影 */
+.text-reveal .tr-char { display: inline-block; white-space: pre; }
+html.fx-on .text-reveal .tr-char { animation: fx-char .62s var(--ease-out-quart) both; animation-delay: calc(var(--tr-i) * 34ms + 120ms); }
+@keyframes fx-char {
+  from { opacity: 0; filter: blur(8px); transform: translateY(.18em); }
+  to { opacity: 1; filter: none; transform: none; }
+}
+
+/* 可点击卡片列表：挂载（含筛选/翻页后重渲染）时错落浮现。 */
+html.fx-on .water-deck.ui-fx { animation: fx-pop .5s var(--ease-out-quart) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+.water-deck.ui-fx:nth-child(2) { --i: 1; } .water-deck.ui-fx:nth-child(3) { --i: 2; }
+.water-deck.ui-fx:nth-child(4) { --i: 3; } .water-deck.ui-fx:nth-child(5) { --i: 4; }
+.water-deck.ui-fx:nth-child(6) { --i: 5; } .water-deck.ui-fx:nth-child(7) { --i: 6; }
+.water-deck.ui-fx:nth-child(n+8) { --i: 7; }
+
+/* 标签页切换：el-tab-pane 由 display:none 变为可见时 CSS 动画会重新开始。 */
+html.fx-on .el-tabs__content > .el-tab-pane { animation: fx-fade-up .34s var(--ease-out-quart) backwards; }
+
+/* 对话气泡：新消息从发送方一侧浮入；流式输出时不会重复触发。 */
+html.fx-on .bubble { animation: fx-pop .36s var(--ease-out-quart) backwards; }
+html.fx-on .bubble.user { transform-origin: 100% 100%; }
+html.fx-on .bubble.assistant { transform-origin: 0 100%; }
+
+/* 空状态与提示条 */
+html.fx-on .el-empty, html.fx-on .el-alert { animation: fx-fade-up .4s var(--ease-out-quart) backwards; }
+
+/* —— 3. 微交互 ———————————————————————————————————————————— */
+/* 卡片聚光：spotlightFx 写入 --mx/--my。光斑在卡片背景之上、内容之下（isolation + z-index:-1）。 */
+.fx-spotlight, .water-deck.ui-fx { --mx: 50%; --my: 0%; isolation: isolate; }
+.fx-spotlight::after, .water-deck.ui-fx::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(360px circle at var(--mx) var(--my), rgba(var(--water-beam), .22), transparent 62%);
+  opacity: 0; transition: opacity .35s var(--ease-out-quart);
+}
+.water-deck.ui-fx::after { background: radial-gradient(320px circle at var(--mx) var(--my), rgba(61, 126, 166, .11), transparent 65%); }
+html.fx-on .fx-spotlight:hover::after, html.fx-on .water-deck.ui-fx:hover::after { opacity: 1; }
+html.fx-on .water-deck.ui-fx { transition: transform .3s var(--ease-out-quart), box-shadow .3s var(--ease-out-quart), border-color .3s; }
+html.fx-on .water-deck.ui-fx:hover { transform: translateY(-3px); border-color: var(--accent-line); box-shadow: 0 22px 54px rgba(2, 15, 28, .28), inset 0 1px 0 rgba(255,255,255,.9); }
+html.fx-on .water-deck.ui-fx:active { transform: translateY(-1px) scale(.995); }
+
+/* 主按钮按下回弹 + 悬停光泽扫过（参考 21st.dev 的 shiny button）。 */
+.el-button--primary:not(.is-plain):not(.is-text):not(.is-link) { position: relative; overflow: hidden; isolation: isolate; }
+.el-button--primary:not(.is-plain):not(.is-text):not(.is-link)::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.28) 50%, transparent 70%);
+  transform: translateX(-120%);
+}
+html.fx-on .el-button--primary:not(.is-disabled):not(.is-plain):not(.is-text):not(.is-link):hover::after { transform: translateX(120%); transition: transform .75s var(--ease-out-cubic); }
+
+/* 首页主 CTA：流动描边（参考 Aceternity UI 的 Moving Border）。 */
+@property --fx-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+.fx-border { position: relative; isolation: isolate; }
+.fx-border::before {
+  content: ''; position: absolute; inset: -2px; z-index: -1; border-radius: inherit; padding: 2px;
+  background: conic-gradient(from var(--fx-angle), transparent 0 62%, rgba(255,255,255,.95) 76%, var(--on-water-accent) 84%, transparent 92%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0;
+}
+html.fx-on .fx-border::before { opacity: 1; animation: fx-spin 4.2s linear infinite; }
+@keyframes fx-spin { to { --fx-angle: 360deg; } }
+
+/* —— 4. 弹层过渡（Element Plus 的 dialog / message box / dropdown） ——————— */
+html.fx-on .dialog-fade-enter-active .el-dialog { animation: fx-dialog-in .38s var(--ease-out-quart) both; }
+html.fx-on .dialog-fade-leave-active .el-dialog { animation: fx-dialog-out .2s var(--ease-out-cubic) both; }
+@keyframes fx-dialog-in { from { opacity: 0; transform: translateY(18px) scale(.96); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes fx-dialog-out { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+html.fx-on .fade-in-linear-enter-active .el-message-box { animation: fx-dialog-in .32s var(--ease-out-quart) both; }
+html.fx-on .el-dropdown-menu__item { transition: background .18s, color .18s, padding-left .22s var(--ease-out-quart); }
+html.fx-on .el-dropdown-menu__item:not(.is-disabled):hover { padding-left: 22px; }
+
+/* —— 5. 移动端（Mobbin 常见做法）：位移减半、无悬停态依赖 ————————————— */
+@media (max-width: 700px) {
+  html.fx-on [data-reveal]:not(.is-revealed) { transform: translateY(14px); }
+  .route-fade-enter-from { transform: translateY(8px); }
+  html.fx-on .water-deck.ui-fx:hover { transform: none; }
+}
+@media (hover: none) {
+  .fx-spotlight::after, .water-deck.ui-fx::after { display: none; }
+}
