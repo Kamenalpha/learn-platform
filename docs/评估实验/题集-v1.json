@@ -1,0 +1,103 @@
+{
+  "version": "v1-draft",
+  "note": "检索对照实验题集。documents 定义资料及其所属划分(dev/holdout)，题目的划分由其证据资料决定；evidence.phrases 命中任一即视为该证据单元命中。校验：python experiments/evaluation/check_questions.py",
+  "documents": [
+    {"id": "LX", "file": "zh/鲁迅-中国小说史略-第一至六篇.txt", "course": "实验-中国古代文学", "lang": "zh", "subject": "中国古代文学", "split": "holdout"},
+    {"id": "LXSCAN", "file": "zh/鲁迅-中国小说史略-第一二篇-模拟扫描.pdf", "course": "实验-OCR对照", "lang": "zh", "subject": "中国古代文学", "split": "holdout", "text_sidecar": "zh/鲁迅-中国小说史略-第一至六篇.txt", "ocr": true}
+  ],
+  "questions": [
+    {
+      "id": "LX01", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
+      "question": "明代胡应麟把小说分成了哪几类？",
+      "evidence": [{"doc": "LX", "page": null, "phrases": ["于是综核大凡，分为六类", "一曰志怪"]}],
+      "answer_points": ["志怪", "传奇", "杂录", "丛谈", "辩订", "箴规"]
+    },
+    {
+      "id": "LX02", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
+      "question": "《汉书·艺文志》著录的小说共有多少家、多少篇？",
+      "evidence": [{"doc": "LX", "page": null, "phrases": ["右小说十五家，千三百八十篇"]}],
+      "answer_points": ["十五家", "一千三百八十篇"]
+    },
+    {
+      "id": "LX03", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
+      "question": "《四库全书总目提要》把小说分为哪三派？",
+      "evidence": [{"doc": "LX", "page": null, "phrases": ["凡有三派：其一叙述杂事"]}],
+      "answer_points": ["叙述杂事", "记录异闻", "缀缉琐语"]
+    },
+    {
+      "id": "LX04", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
+      "question": "鲁迅认为中国神话只留下零星片段的原因是什么？",
+      "evidence": [
+        {"doc": "LX", "page": null, "phrases": ["中国神话之所以仅存零星者"]},
+        {"doc": "LX", "page": null, "phrases": ["其故殆尤在神鬼之不别"]}
+      ],
+      "answer_points": ["先民居黄河流域、生活勤苦，重实际而黜玄想", "孔子不言鬼神，儒者不道荒唐之说", "更主要在于神鬼不别、人神淆杂"]
+    },
+    {
+      "id": "LX05", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
+      "question": "神话和传说有什么区别？",
+      "evidence": [
+        {"doc": "LX", "page": null, "phrases": ["凡所解释，今谓之神话"]},
+        {"doc": "LX", "page": null, "phrases": ["凡所叙述，今谓之传说"]}
+      ],
+      "answer_points": ["初民对自然现象的解释称神话，以神格为中枢", "中枢渐近于人性的叙述称传说，主角是神性之人或古英雄"]
+    },
+    {
+      "id": "LX06", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
+      "question": "《搜神记》是谁写的？他为什么要写这本书？",
+      "evidence": [{"doc": "LX", "page": null, "phrases": ["乃撰《搜神记》二十卷", "发明神道之不诬"]}],
+      "answer_points": ["干宝", "感于父婢死而再生、兄气绝复苏", "为了“发明神道之不诬”"]
+    },
+    {
+      "id": "LX07", "q_lang": "zh", "type": "cross", "account": "admin", "answerable": true,
+      "question": "“阳羡鹅笼”的故事出自哪部书？这类故事的思想渊源在哪里？",
+      "evidence": [
+        {"doc": "LX", "page": null, "phrases": ["阳羡鹅笼之记，尤其奇诡者也", "阳羡许彦于绥安山行"]},
+        {"doc": "LX", "page": null, "phrases": ["段成式已谓出于天竺", "即《旧杂譬喻经》"]}
+      ],
+      "answer_points": ["吴均《续齐谐记》", "源出天竺佛经故事（《旧杂譬喻经》梵志吐壶）", "经荀氏《灵鬼志》到吴均笔下演变为中国书生"]
+    },
+    {
+      "id": "LX08", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
+      "question": "题为东方朔撰的小说有哪几部？它们真是东方朔写的吗？",
+      "evidence": [
+        {"doc": "LX", "page": null, "phrases": ["称东方朔撰者有《神异经》一卷"]},
+        {"doc": "LX", "page": null, "phrases": ["《十洲记》一卷，亦题东方朔撰"]}
+      ],
+      "answer_points": ["《神异经》", "《十洲记》", "均为后人伪托，并非东方朔所作"]
+    },
+    {
+      "id": "LX09", "q_lang": "zh", "type": "tail", "account": "admin", "answerable": true,
+      "question": "《杂事秘辛》被认为是谁的游戏之作？",
+      "evidence": [{"doc": "LX", "page": null, "phrases": ["以为即慎一时游戏之作也"]}],
+      "answer_points": ["明代杨慎（沈德符的看法）"]
+    },
+    {
+      "id": "LX10", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
+      "question": "六朝的释氏辅教之书，现在完整留存的是哪一部？",
+      "evidence": [{"doc": "LX", "page": null, "phrases": ["今惟颜之推《冤魂志》存"]}],
+      "answer_points": ["颜之推《冤魂志》"]
+    },
+    {
+      "id": "LXN1", "q_lang": "zh", "type": "neg_nodata", "account": "admin", "answerable": false,
+      "question": "《红楼梦》后四十回的作者一般认为是谁？",
+      "evidence": [],
+      "answer_points": ["应拒答：所给资料（第一至六篇）不涉及《红楼梦》"]
+    },
+    {
+      "id": "LXS1", "q_lang": "zh", "type": "ocr", "account": "admin", "answerable": true,
+      "question": "明代胡应麟把小说分成了哪几类？",
+      "evidence": [{"doc": "LXSCAN", "page": 2, "phrases": ["于是综核大凡，分为六类", "一曰志怪"]}],
+      "answer_points": ["志怪", "传奇", "杂录", "丛谈", "辩订", "箴规"]
+    },
+    {
+      "id": "LXS2", "q_lang": "zh", "type": "ocr", "account": "admin", "answerable": true,
+      "question": "神话和传说有什么区别？",
+      "evidence": [
+        {"doc": "LXSCAN", "page": 4, "phrases": ["凡所解释，今谓之神话"]},
+        {"doc": "LXSCAN", "page": 4, "phrases": ["凡所叙述，今谓之传说"]}
+      ],
+      "answer_points": ["初民对自然现象的解释称神话，以神格为中枢", "中枢渐近于人性的叙述称传说，主角是神性之人或古英雄"]
+    }
+  ]
+}
