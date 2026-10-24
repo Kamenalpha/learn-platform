@@ -5,7 +5,8 @@ import { useUserStore } from '../store/user'
 
 export const expireSession = () => {
   useUserStore().logout()
-  if (router.currentRoute.value.path !== '/login') router.replace('/login')
+  const route = router.currentRoute.value
+  if (route.path !== '/login') router.replace({ path: '/login', query: { returnTo: route.fullPath } })
 }
 
 const request = axios.create({

@@ -8,7 +8,7 @@
     "dev:mock": "vite --mode mock",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --experimental-vm-modules --test tests/citations.test.mjs scripts/card-motion-check.mjs scripts/mock-contract-check.mjs scripts/frontend-state-check.mjs"
+    "test": "node --experimental-vm-modules --test tests/citations.test.mjs scripts/card-motion-check.mjs scripts/mock-contract-check.mjs scripts/frontend-state-check.mjs scripts/home-showcase-check.mjs scripts/navigation-shell-check.mjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.1",

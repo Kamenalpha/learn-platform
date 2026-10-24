@@ -184,11 +184,15 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '../api'
+import { useUserStore } from '../store/user'
 
 const tab = ref('gen')
+const route = useRoute()
+const user = useUserStore()
 const courses = ref([])
 const resources = ref([])
 const sourceType = ref(0)
@@ -246,6 +250,16 @@ const loadResources = async () => {
   const docs = id ? await api.listDocs(id) : []
   if (id === courseId.value) resources.value = docs
 }
+
+const restoreCourse = async () => {
+  if (answering.value || generating.value || starting.value || submitting.value) return
+  const requested = route.query.courseId
+  const course = courses.value.find(c => String(c.course_id) === requested)
+  if (!course || courseId.value === course.course_id) return
+  courseId.value = course.course_id
+  await loadResources()
+}
+watch(() => route.query.courseId, restoreCourse)
 
 const generate = async () => {
   if (generating.value || submitting.value || starting.value) return
@@ -408,7 +422,9 @@ const genVariants = async (row) => {
 }
 
 onMounted(async () => {
-  courses.value = await api.listCourses()
+  courses.value = (await api.listCourses()).filter(course =>
+    user.isAdmin || Number(course.owner_id) === Number(user.userInfo?.userId))
+  await restoreCourse()
   await Promise.all([loadExams(), loadMistakes()])
 })
 onBeforeUnmount(stopTimer)

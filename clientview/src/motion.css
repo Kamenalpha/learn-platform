@@ -15,28 +15,84 @@
    ============================================================ */
 
 /* —— 1. 路由转场 ———————————————————————————————————————— */
-/* 顶层（公开页 ↔ 学习空间）：新旧页面同时存在，旧页绝对定位淡出，新页立即挂载，
-   这样卡片转场（cardNavigation）在 nextTick 就能找到新页面的 [data-page-surface]。 */
-.route-fade-enter-active { transition: opacity .45s var(--ease-out-quart), transform .55s var(--ease-out-quart), filter .45s var(--ease-out-quart); }
-.route-fade-leave-active { position: absolute; inset: 0 0 auto; pointer-events: none; transition: opacity .22s var(--ease-out-cubic), filter .22s var(--ease-out-cubic); }
-.route-fade-enter-from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
-.route-fade-leave-to { opacity: 0; filter: blur(4px); }
-/* 卡片转场进行时由幽灵卡片负责视觉衔接，顶层转场让路，避免两层动画叠加。 */
-html.card-entering .route-fade-enter-active,
-html.card-entering .route-fade-leave-active { transition: none; }
-html.card-entering .route-fade-leave-active { opacity: 0; }
-
-/* 学习空间内（侧栏切换模块）：先淡出旧页，再让新页的各区块错落上浮。 */
-.view-enter-active { transition: opacity .3s var(--ease-out-quart); }
-.view-leave-active { transition: opacity .16s var(--ease-out-cubic), transform .16s var(--ease-out-cubic), filter .16s var(--ease-out-cubic); }
-.view-enter-from { opacity: 0; }
-.view-leave-to { opacity: 0; transform: translateY(-6px); filter: blur(3px); }
-html.fx-on .view-enter-active > * { animation: fx-rise .56s var(--ease-out-quart) backwards; animation-delay: calc(var(--i, 0) * 55ms + 40ms); }
-.view-enter-active > :nth-child(2) { --i: 1; }
-.view-enter-active > :nth-child(3) { --i: 2; }
-.view-enter-active > :nth-child(4) { --i: 3; }
-.view-enter-active > :nth-child(5) { --i: 4; }
-.view-enter-active > :nth-child(n+6) { --i: 5; }
+/* 整页缩为卡片 → 横向换位 → 放大；浏览器快照保留背景、Canvas 与当前滚动位置。
+   实际 DOM 始终只有一份，路由守卫完成后才开始；不支持 API 时保留正常导航。 */
+html.page-turning {
+  --page-turn-time: 780ms;
+  --page-turn-scale: .84;
+  --page-turn-out: -108%;
+  --page-turn-in: 108%;
+}
+html.page-turn-back { --page-turn-out: 108%; --page-turn-in: -108%; }
+html.page-turn-compact { --page-turn-time: 380ms; --workspace-out: -12%; --workspace-in: 12%; }
+html.page-turn-compact.page-turn-back { --workspace-out: 12%; --workspace-in: -12%; }
+html.page-turning::view-transition {
+  background: radial-gradient(ellipse at 50% 40%, #173c53, #051522 75%);
+  pointer-events: none;
+}
+html.page-turning::view-transition-group(root) { animation: none; }
+html.page-turning::view-transition-image-pair(root) { isolation: isolate; }
+html.page-turning::view-transition-old(root),
+html.page-turning::view-transition-new(root) {
+  mix-blend-mode: normal;
+  transform-origin: 50% 50%;
+  overflow: clip;
+  backface-visibility: hidden;
+  animation-duration: var(--page-turn-time);
+  animation-timing-function: cubic-bezier(.65, 0, .25, 1);
+  animation-fill-mode: both;
+}
+html.page-turning::view-transition-old(root) { animation-name: page-card-out; }
+html.page-turning::view-transition-new(root) { animation-name: page-card-in; }
+/* 只有工作台内部切换才单独捕获内容；跨区仍保持完整的整页卡片。 */
+html.page-turn-compact #workspace-content { view-transition-name: workspace; }
+html.page-turn-compact::view-transition { background: transparent; }
+html.page-turn-compact::view-transition-old(root) { display: none; }
+html.page-turn-compact::view-transition-new(root) { animation: none; }
+html.page-turn-compact::view-transition-group(workspace) {
+  animation: none; overflow: clip; border-radius: 24px 0 0 0; background: #edf3f6;
+}
+html.page-turn-compact::view-transition-image-pair(workspace) { isolation: isolate; }
+html.page-turn-compact::view-transition-old(workspace),
+html.page-turn-compact::view-transition-new(workspace) {
+  mix-blend-mode: normal; transform-origin: 50% 50%;
+  animation-duration: var(--page-turn-time);
+  animation-timing-function: cubic-bezier(.22, .7, .25, 1);
+  animation-fill-mode: both;
+}
+html.page-turn-compact::view-transition-old(workspace) { animation-name: workspace-card-out; }
+html.page-turn-compact::view-transition-new(workspace) { animation-name: workspace-card-in; }
+@keyframes workspace-card-out {
+  0% { transform: scale(1); opacity: 1; }
+  25% { transform: scale(.97); opacity: 1; }
+  75%,100% { transform: translateX(var(--workspace-out)) scale(.97); opacity: 0; }
+}
+@keyframes workspace-card-in {
+  0%,25% { transform: translateX(var(--workspace-in)) scale(.97); opacity: 0; }
+  75% { transform: scale(.97); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes page-card-out {
+  0% { transform: translateX(0) scale(1); border-radius: 0; }
+  26% { transform: translateX(0) scale(var(--page-turn-scale)); border-radius: 24px; }
+  74%,100% { transform: translateX(var(--page-turn-out)) scale(var(--page-turn-scale)); border-radius: 24px; }
+}
+@keyframes page-card-in {
+  0%,26% { transform: translateX(var(--page-turn-in)) scale(var(--page-turn-scale)); border-radius: 24px; }
+  74% { transform: translateX(0) scale(var(--page-turn-scale)); border-radius: 24px; }
+  100% { transform: translateX(0) scale(1); border-radius: 0; }
+}
+html:not(.fx-on)::view-transition-old(root),
+html:not(.fx-on)::view-transition-new(root),
+html:not(.fx-on)::view-transition-old(workspace),
+html:not(.fx-on)::view-transition-new(workspace) { animation: none !important; }
+@media (max-width: 700px) {
+  html.page-turning { --page-turn-time: 640ms; --page-turn-scale: .9; }
+  html.page-turn-compact { --page-turn-time: 320ms; }
+}
+@media (max-width: 900px) {
+  html.page-turn-compact::view-transition-group(workspace) { border-radius: 20px 20px 0 0; }
+}
 
 /* 路由加载进度条：懒加载页面时给出即时反馈。 */
 .route-progress {
@@ -145,7 +201,6 @@ html.fx-on .el-dropdown-menu__item:not(.is-disabled):hover { padding-left: 22px;
 /* —— 5. 移动端（Mobbin 常见做法）：位移减半、无悬停态依赖 ————————————— */
 @media (max-width: 700px) {
   html.fx-on [data-reveal]:not(.is-revealed) { transform: translateY(14px); }
-  .route-fade-enter-from { transform: translateY(8px); }
   html.fx-on .water-deck.ui-fx:hover { transform: none; }
 }
 @media (hover: none) {

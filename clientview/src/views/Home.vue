@@ -2,312 +2,154 @@
   <div class="home-page">
     <PublicHeader active="/" />
     <main class="home-content" data-page-surface>
-      <section class="hero" aria-labelledby="home-title">
-        <div>
-          <h1 id="home-title" v-text-reveal>把每一次学习，沉淀成自己的知识。</h1>
-          <p class="hero-description" v-reveal="3">整理教材、提问、练习，让知识逐步积累。</p>
-          <RouterLink class="explore-link fx-border" to="/explore" v-reveal="4">开始探索 <el-icon><Right /></el-icon></RouterLink>
-          <p class="guest-note" v-reveal="5">公开课程与知识资讯，无需登录即可阅读。</p>
+      <section class="home-hero" aria-labelledby="home-title">
+        <div class="hero-copy">
+          <p class="hero-intro">留一点好奇，给每一天的学习。</p>
+          <h1 id="home-title">把每一次学习，<br>沉淀成自己的知识。</h1>
+          <p class="hero-description">让教材有条理，让问题有依据。<br>从阅读到练习，在这里走完属于你的学习路径。</p>
+          <div class="hero-actions">
+            <RouterLink class="hero-primary" :to="primaryAction.to">{{ primaryAction.label }} <el-icon><TopRight /></el-icon></RouterLink>
+            <RouterLink class="hero-secondary" to="/#path">了解学习路线</RouterLink>
+          </div>
+          <p class="guest-note"><span aria-hidden="true"></span>公开课程与知识资讯，无需登录即可阅读</p>
         </div>
-        <p class="hero-note" v-reveal="6">属于你的资料，<br>成为有依据的回答。</p>
+        <HeroShowcase />
       </section>
 
-      <section id="features" class="module-space" aria-label="平台模块">
-        <div class="primary-cards">
-          <RouterLink to="/kb" class="module-card knowledge-card fx-spotlight" data-card-link v-reveal="1">
-            <span class="card-arrow" aria-hidden="true"><el-icon><Right /></el-icon></span>
-            <div class="card-heading">
-              <span class="module-icon"><el-icon><Document /></el-icon></span>
-              <div><h2 data-card-title>我的知识库</h2><p>上传教材，按课程整理资料。</p></div>
-            </div>
-            <div class="file-formats" aria-label="支持 PDF、Word、PPT、TXT">
-              <span><b>PDF</b>教材</span><span><b>Word</b>文档</span><span><b>PPT</b>课件</span><span><b>TXT</b>笔记</span>
-            </div>
-            <div class="book-stack" aria-hidden="true">
-              <div class="book-sheet book-back"></div>
-              <div class="book-sheet book-middle"></div>
-              <div class="book-sheet book-front"><span>让知识<br>更有条理</span><i></i></div>
-            </div>
-            <span class="card-enter">进入知识库 <el-icon><Right /></el-icon></span>
-          </RouterLink>
-
-          <RouterLink to="/chat" class="module-card ai-card fx-spotlight" data-card-link v-reveal="2">
-            <span class="card-arrow" aria-hidden="true"><el-icon><Right /></el-icon></span>
-            <div class="card-heading">
-              <span class="module-icon"><el-icon><ChatLineSquare /></el-icon></span>
-              <div><h2 data-card-title>AI 智能问答</h2><p>基于你的教材资料，提供有据可依的回答。</p></div>
-            </div>
-            <div class="chat-preview" aria-label="回答示意">
-              <span class="preview-label">回答示意</span>
-              <div class="chat-question">直方图均衡化的作用是什么？</div>
-              <div class="chat-answer">
-                <p>拉伸灰度分布，提升图像整体对比度。<span class="citation">[1]</span></p>
-                <span class="source-label"><el-icon><Document /></el-icon>引用 · 教材原文</span>
+      <section id="path" class="learning-flow" aria-labelledby="path-title">
+        <div class="flow-copy"><h2 id="path-title">学习不是停在<br>“看过了”。</h2><p>给零散的知识一条路径，<br>也给每一次进步一个落点。</p>
+          <div class="flow-steps" aria-label="查看学习步骤">
+            <button v-for="(step, index) in steps" :key="step.title" type="button" :aria-pressed="activeStep === index"
+              :class="{ current: activeStep === index }" @click="activeStep = index"><span>{{ index + 1 }}</span><div><strong>{{ step.title }}</strong><small>{{ step.subtitle }}</small></div><el-icon><ArrowRight /></el-icon></button>
+          </div>
+        </div>
+        <div class="flow-preview">
+          <Transition name="flow-panel" mode="out-in">
+            <div :key="activeStep" class="flow-panel">
+              <div class="flow-panel-top"><span>{{ steps[activeStep].caption }}</span><span>流程预览</span></div>
+              <div v-if="activeStep === 0" class="organize-preview">
+                <div class="folder-heading"><el-icon><FolderOpened /></el-icon><div><strong>你的课程资料</strong><span>同一门课程，有序归在一起</span></div></div>
+                <div v-for="(file, index) in sampleFiles" :key="file.name" class="file-row" :style="{ '--row': index }"><span class="file-type">{{ file.type }}</span><div><strong>{{ file.name }}</strong><span>{{ file.note }}</span></div><el-icon><Check /></el-icon></div>
               </div>
-            </div>
-          </RouterLink>
-        </div>
-
-        <div class="secondary-cards">
-          <RouterLink v-for="(item, index) in modules" :key="item.to" :to="item.to"
-            class="module-card small-card fx-spotlight" :class="item.type" data-card-link v-reveal="index">
-            <div class="card-heading">
-              <span class="module-icon"><el-icon><component :is="item.icon" /></el-icon></span>
-              <div><h2 data-card-title>{{ item.title }}</h2><p>{{ item.description }}</p></div>
-            </div>
-            <div v-if="item.type === 'plan-card'" class="module-art plan-art" aria-hidden="true">
-              <div class="task-sheet"><span v-for="i in 3" :key="i"><i>✓</i><b></b></span></div>
-              <span class="art-note">按计划<br>一步步前进</span>
-            </div>
-            <div v-else-if="item.type === 'exam-card'" class="module-art exam-art" aria-hidden="true">
-              <div class="exam-sheet exam-sheet-back"></div>
-              <div class="exam-sheet exam-sheet-front">
-                <i></i><span v-for="letter in ['A', 'B', 'C']" :key="letter"><b>{{ letter }}</b><i></i></span>
+              <div v-else-if="activeStep === 1" class="answer-preview">
+                <p class="sample-question">这个结论，能回到教材里再看一遍吗？</p>
+                <div class="sample-answer"><span class="answer-symbol">知</span><p>点击回答中的引用编号，就能查看对应的资料片段与原文位置。<button type="button" class="sample-cite" :aria-expanded="citationOpen" @click="citationOpen = !citationOpen">[1]</button></p></div>
+                <Transition name="source-expand"><div v-if="citationOpen" class="source-example"><strong>引用来源示意</strong><p>正式问答中，这里展示你的教材名称、原文片段和可用页码。</p></div></Transition>
+                <p v-if="!citationOpen" class="preview-hint">试着点一下 [1]，展开来源说明。</p>
               </div>
-              <span class="art-note">从练习中<br>巩固知识</span>
+              <div v-else class="review-preview">
+                <div class="review-heading"><el-icon><Reading /></el-icon><h3>把“还不熟”变成下一步</h3></div>
+                <div class="review-path"><span>完成练习</span><i></i><span>查看解析</span><i></i><span>复习错题</span></div>
+                <p>保留每一次作答，回到薄弱的知识点，按复习安排再次巩固。</p>
+              </div>
+              <div class="flow-panel-bottom"><p>{{ steps[activeStep].description }}</p><RouterLink :to="steps[activeStep].to">{{ steps[activeStep].action }} <el-icon><TopRight /></el-icon></RouterLink></div>
             </div>
-            <div v-else-if="item.type === 'analytics-card'" class="module-art analytics-art" aria-hidden="true">
-              <div class="chart-bars"><i v-for="i in 5" :key="i"></i></div><div class="chart-ring"></div>
-              <span class="art-note">发现薄弱点<br>持续进步</span>
-            </div>
-            <div v-else class="module-art community-art" aria-hidden="true">
-              <div class="message-sheet"><i></i><span><b></b><b></b></span></div>
-              <div class="message-sheet message-sheet-back"><i></i><span><b></b><b></b></span></div>
-              <span class="art-note">在交流中<br>看见更多思考</span>
-            </div>
-            <span class="card-enter">进入 <el-icon><Right /></el-icon></span>
-          </RouterLink>
+          </Transition>
         </div>
       </section>
-
-      <section id="path" class="learning-path" aria-labelledby="path-title">
-        <div class="path-heading" v-reveal><h2 id="path-title">从资料到能力</h2><p>面向各学科的学习，把学、练、测与交流连起来。</p></div>
-        <ol>
-          <li v-for="(step, index) in steps" :key="step.title" v-reveal="index + 1">
-            <span class="step-number">0{{ index + 1 }}</span>
-            <div><h3>{{ step.title }}</h3><p>{{ step.description }}</p></div>
-          </li>
-        </ol>
+      <section id="features" class="feature-section" aria-labelledby="features-title">
+        <div class="section-heading">
+          <div><h2 id="features-title">今天，想从哪里开始？</h2><p>选择此刻的学习目标，让下一步更清晰。</p></div>
+          <div class="intent-filters" aria-label="按学习目标筛选模块">
+            <button v-for="goal in goals" :key="goal.id" type="button" :aria-pressed="activeGoal === goal.id"
+              :class="{ active: activeGoal === goal.id }" @click="activeGoal = goal.id">{{ goal.label }}</button>
+          </div>
+        </div>
+        <TransitionGroup id="module-tools" name="module-list" tag="div" class="module-grid">
+          <RouterLink v-for="item in visibleModules" :key="item.to" :to="item.to"
+            class="module-entry" :class="item.tone" data-card-link>
+            <span class="entry-icon"><el-icon><component :is="item.icon" /></el-icon></span>
+            <div class="entry-copy"><h3 data-card-title>{{ item.title }}</h3><p>{{ item.description }}</p><span class="entry-detail">{{ item.detail }}</span></div>
+            <span class="entry-open" aria-hidden="true"><el-icon><TopRight /></el-icon></span>
+          </RouterLink>
+        </TransitionGroup>
+        <div class="module-summary">
+          <p class="module-count" aria-live="polite">{{ moduleSummary }}</p>
+          <button v-if="canExpandModules" class="module-more" type="button" aria-controls="module-tools"
+            :aria-expanded="modulesExpanded" @click="modulesExpanded = !modulesExpanded">{{ modulesExpanded ? '收起工具' : `查看全部 ${filteredModules.length} 个工具` }} <el-icon :class="{ expanded: modulesExpanded }"><ArrowDown /></el-icon></button>
+        </div>
       </section>
+      <section class="public-entry" aria-label="公开学习内容"><div><h2>还没准备好自己的教材？</h2><p>从公开资源与每日知识资讯开始，找到下一个感兴趣的问题。</p></div><div><RouterLink to="/explore">浏览公开资源 <el-icon><TopRight /></el-icon></RouterLink><RouterLink to="/news">阅读知识资讯 <el-icon><TopRight /></el-icon></RouterLink></div></section>
     </main>
-    <footer class="home-footer">
-      <p>学习平台 · 让每一份努力都有积累</p>
-      <p>公开内容均标明来源，版权归原作者所有；如若侵权，可联系删除。</p>
-    </footer>
+    <footer class="home-footer"><RouterLink to="/" class="footer-brand">知 <span>学习平台</span></RouterLink><p>让知识有来处，让学习有回响。</p><span>教材整理 · 有据问答 · 练习复盘</span></footer>
   </div>
 </template>
 
 <script setup>
-import { Calendar, ChatLineSquare, DataAnalysis, Document, EditPen, Right, User } from '@element-plus/icons-vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { Document, ChatLineSquare, Calendar, EditPen, Reading, Connection, FolderOpened, Check, TopRight, ArrowRight, ArrowDown, DataAnalysis, ChatDotRound } from '@element-plus/icons-vue'
 import PublicHeader from '../components/PublicHeader.vue'
+import HeroShowcase from '../components/HeroShowcase.vue'
+import { useUserStore } from '../store/user'
 
+const activeGoal = ref('all'), activeStep = ref(0), citationOpen = ref(false)
+const user = useUserStore()
+const primaryAction = computed(() => user.isLoggedIn
+  ? { to: '/kb', label: '进入学习空间' }
+  : { to: '/explore', label: '探索公开课程' })
+const isMobile = ref(false), modulesExpanded = ref(false)
+let mobileQuery
+function updateMobile() { isMobile.value = mobileQuery.matches }
+onMounted(() => {
+  mobileQuery = window.matchMedia('(max-width: 600px)')
+  updateMobile()
+  mobileQuery.addEventListener('change', updateMobile)
+})
+onBeforeUnmount(() => mobileQuery?.removeEventListener('change', updateMobile))
+watch(activeGoal, () => { modulesExpanded.value = false })
+const goals = [{ id: 'all', label: '全部工具' }, { id: 'learn', label: '整理与理解' }, { id: 'practice', label: '练习与复盘' }, { id: 'connect', label: '规划与交流' }]
 const modules = [
-  { to: '/plan', type: 'plan-card', icon: Calendar, title: '学习计划', description: '拆解目标，安排学习任务。' },
-  { to: '/exam', type: 'exam-card', icon: EditPen, title: '出题模拟', description: '依据教材出题，检验掌握程度。' },
-  { to: '/analytics', type: 'analytics-card', icon: DataAnalysis, title: '学习画像', description: '查看学习记录与薄弱知识点。' },
-  { to: '/community', type: 'community-card', icon: User, title: '学习社区', description: '分享笔记，讨论课程问题。' }
+  { to: '/kb', icon: Document, title: '我的知识库', description: '把教材、课件与笔记，整理成自己的学习底座。', detail: '上传资料 · 课程分类 · 原文预览', goal: 'learn', tone: 'entry-paper' },
+  { to: '/chat', icon: ChatLineSquare, title: '知识问答', description: '带着问题读教材，让每个回答都有据可依。', detail: '教材检索 · 对话追问 · 引用溯源', goal: 'learn', tone: 'entry-blue' },
+  { to: '/exam', icon: EditPen, title: '出题模拟', description: '从理解到运用，用一次练习检验自己。', detail: '按教材出题 · 作答 · 评分解析', goal: 'practice', tone: '' },
+  { to: '/review', icon: Reading, title: '复习中心', description: '回到那些还不熟悉的地方，逐步巩固。', detail: '错题归纳 · 到期复习 · 掌握情况', goal: 'practice', tone: '' },
+  { to: '/plan', icon: Calendar, title: '学习计划', description: '把一个大目标，拆成今天能完成的小事。', detail: '目标拆分 · 任务管理 · 完成打卡', goal: 'connect', tone: '' },
+  { to: '/community', icon: ChatDotRound, title: '学习社区', description: '分享自己的理解，也听见不同的思路。', detail: '课程讨论 · 笔记分享 · 问题交流', goal: 'connect', tone: '' },
+  { to: '/graph', icon: Connection, title: '知识图谱', description: '沿着知识点之间的联系，重新理解一门课。', detail: '课程脉络 · 知识关联', goal: 'learn', tone: '' },
+  { to: '/analytics', icon: DataAnalysis, title: '学习画像', description: '回看学习记录，找到值得多花一点时间的地方。', detail: '学习统计 · 弱项观察', goal: 'practice', tone: '' }
 ]
+const filteredModules = computed(() => modules.filter((item) => activeGoal.value === 'all' || item.goal === activeGoal.value))
+const canExpandModules = computed(() => isMobile.value && filteredModules.value.length > 4)
+const visibleModules = computed(() => canExpandModules.value && !modulesExpanded.value
+  ? filteredModules.value.slice(0, 4) : filteredModules.value)
+const moduleSummary = computed(() => {
+  if (canExpandModules.value && !modulesExpanded.value) return `先从 ${visibleModules.value.length} 个常用工具开始，其余工具可展开查看。`
+  return activeGoal.value === 'all' ? '完整的学习工具，随时接上你的下一步。'
+    : `为你找到 ${filteredModules.value.length} 个适合当前目标的入口。`
+})
 const steps = [
-  { title: '整理资料', description: '上传教材与笔记，建立自己的课程知识库。' },
-  { title: '提问与练习', description: '获取附带原文引用的回答，用测验巩固知识。' },
-  { title: '复盘与积累', description: '跟进学习计划，观察薄弱点，继续下一步。' }
+  { title: '先让资料有序', subtitle: '整理是理解的起点', caption: '整理资料', description: '支持 PDF、Word、PPT 与 TXT，按课程建立自己的知识库。', action: '整理我的教材', to: '/kb' },
+  { title: '再让问题有据', subtitle: '沿着引用，回到原文', caption: '提问与溯源', description: '问答依据已上传的资料，引用可展开查看来源。', action: '开始提问', to: '/chat' },
+  { title: '最后把理解留下', subtitle: '练习之后，再复盘一次', caption: '练习与复盘', description: '通过测验发现薄弱点，让复习有明确的方向。', action: '进入复习中心', to: '/review' }
 ]
+const sampleFiles = [{ type: 'PDF', name: '课程教材', note: '建立知识的主线' }, { type: 'PPT', name: '课堂课件', note: '补充重点与结构' }, { type: 'TXT', name: '学习笔记', note: '留下自己的理解' }]
 </script>
 
 <style scoped>
-.home-page { position: relative; color: var(--on-water); }
-.home-content { width: min(1440px, 100%); margin: 0 auto; padding: 0 5%; }
-.hero { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 44px 0 26px; }
-.hero h1 { margin: 0; font-size: clamp(28px, 3.1vw, 43px); line-height: 1.3; letter-spacing: -.04em; font-weight: 650; text-wrap: balance; }
-.hero-description { margin: 12px 0 20px; color: var(--on-water-2); font-size: clamp(16px, 1.4vw, 20px); line-height: 1.6; }
-.explore-link { display: inline-flex; align-items: center; gap: 20px; padding: 11px 23px; border-radius: 999px; background: var(--deep-surface-light); color: var(--deep-ink); font-size: 15px; font-weight: 600; text-decoration: none; box-shadow: 0 6px 24px rgba(var(--water-beam), .14); transition: transform var(--dur-fast) var(--ease-out-quart), box-shadow var(--dur-fast); }
-.explore-link:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(var(--water-beam), .25); }
-.guest-note { margin: 12px 0 0; color: var(--on-water-3); font-size: 12px; line-height: 1.6; }
-.hero-note { flex: none; padding-left: 30px; margin: 0 2% 0 0; border-left: 1px solid var(--water-line); color: var(--on-water-3); font-size: 13px; letter-spacing: .16em; line-height: 2; }
-.module-space { scroll-margin-top: 90px; padding-top: 10px; }
-.primary-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); align-items: end; padding: 0 8px 12px; }
-.module-card { --card-tilt: 0deg; display: block; position: relative; min-width: 0; border: 1px solid var(--water-line); border-radius: 22px; text-decoration: none; color: var(--on-water); background: linear-gradient(145deg, var(--water-glass-2), var(--water-glass)); box-shadow: var(--water-shadow), inset 0 1px 0 var(--water-hi); backdrop-filter: blur(14px); transform: rotate(var(--card-tilt)); transition: transform var(--dur-mid) var(--ease-out-quart), border-color var(--dur-mid), box-shadow var(--dur-mid); }
-.module-card:hover { transform: translateY(-5px) rotate(0deg); border-color: var(--on-water-accent); box-shadow: var(--water-shadow), 0 0 26px rgba(var(--water-beam), .12), inset 0 1px 0 var(--water-hi); }
-.module-card:active { transform: translateY(-1px) scale(.985); }
-.module-card:focus-visible, .explore-link:focus-visible { outline: 3px solid var(--on-water-accent); outline-offset: 6px; }
-.card-heading { display: flex; align-items: center; gap: 18px; position: relative; z-index: 1; }
-.card-heading > div { min-width: 0; }
-.module-icon { flex: none; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 20px; background: var(--water-glass); color: var(--on-water); box-shadow: inset 0 1px 0 var(--water-hi); }
-.module-icon .el-icon { font-size: 34px; }
-.card-heading h2 { margin: 0; font-size: 27px; line-height: 1.4; font-weight: 650; letter-spacing: -.025em; }
-.card-heading p { margin: 7px 0 0; color: var(--on-water-2); line-height: 1.6; font-size: 15px; text-wrap: pretty; }
-.card-arrow { position: absolute; top: 28px; right: 28px; width: 38px; height: 38px; display: grid; place-items: center; background: var(--water-glass); border-radius: 50%; color: inherit; }
-.knowledge-card { --card-tilt: -1.3deg; z-index: 2; min-height: 306px; margin: 24px -46px 0 0; padding: 32px 32px 26px; color: var(--ink); border-color: var(--deck-top); background: radial-gradient(ellipse at 20% 4%, var(--deck-1), transparent 65%), linear-gradient(135deg, var(--deep-surface-light), var(--accent-wash-2)); box-shadow: var(--water-shadow), 0 0 22px rgba(var(--water-beam), .24), inset 0 0 0 1px var(--deck-top); }
-.knowledge-card .card-heading { padding-right: 35px; }
-.knowledge-card .card-heading h2 { font-size: 30px; }
-.knowledge-card .card-heading p { color: var(--ink-2); font-size: 17px; }
-.knowledge-card .module-icon { color: var(--accent-strong); background: var(--deck-sheen); box-shadow: 0 6px 12px rgba(var(--water-beam), .28), inset 0 1px 0 var(--deck-top); }
-.knowledge-card .card-arrow { color: var(--accent-strong); background: var(--accent-ripple); }
-.file-formats { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 9px; margin: 48px 27% 24px 0; }
-.file-formats > span { display: flex; flex-direction: column; gap: 4px; min-width: 57px; padding: 9px 11px; border-radius: 12px; background: var(--deck-sheen); color: var(--ink-2); font-size: 11px; box-shadow: inset 0 1px 0 var(--deck-top); }
-.file-formats b { font-size: 12px; color: var(--accent-strong); font-weight: 650; }
-.card-enter { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 12px; margin-top: auto; font-size: 13px; line-height: 1.5; }
-.book-stack { position: absolute; width: 28%; height: 175px; bottom: 24px; right: 34px; perspective: 500px; pointer-events: none; }
-.book-sheet { position: absolute; width: 82%; height: 90%; bottom: 0; border: 1px solid var(--deck-top); border-radius: 5px 14px 14px 8px; background: linear-gradient(135deg, var(--deck-1), var(--accent-line)); box-shadow: 8px 10px 16px rgba(var(--water-beam), .2); transform: rotateY(-14deg) skewY(5deg); }
-.book-sheet::before { content: ''; position: absolute; height: 14px; width: 55%; top: -13px; left: -1px; border: 1px solid var(--deck-top); border-bottom: 0; border-radius: 12px 14px 0 0; background: var(--deep-surface-light); }
-.book-back { right: -1%; bottom: 13%; opacity: .6; }
-.book-middle { right: 11%; bottom: 6%; opacity: .85; }
-.book-front { right: 25%; display: flex; flex-direction: column; justify-content: center; padding: 20px 15px; color: var(--accent-strong); }
-.book-front span { font-size: 13px; line-height: 1.8; }
-.book-front i { width: 25px; height: 2px; background: var(--accent-line); margin-top: 14px; }
-.ai-card { --card-tilt: 2deg; min-height: 328px; padding: 31px 28px 24px 78px; }
-.ai-card .card-heading { gap: 15px; padding-right: 30px; }
-.ai-card .module-icon { width: 56px; height: 56px; border-radius: 18px; }
-.ai-card .module-icon .el-icon { font-size: 29px; }
-.ai-card .card-heading h2 { font-size: 26px; }
-.ai-card .card-heading p { font-size: 14px; }
-.chat-preview { display: grid; gap: 9px; margin-top: 22px; max-width: 440px; }
-.preview-label { color: var(--on-water-3); font-size: 10px; letter-spacing: .1em; }
-.chat-question { width: fit-content; max-width: 100%; border-radius: 12px 12px 12px 3px; padding: 12px 16px; background: var(--water-glass-2); color: var(--on-water); font-size: 13px; line-height: 1.6; }
-.chat-answer { margin-left: 18px; padding: 13px 16px; border: 1px solid var(--water-line); border-radius: 12px 12px 3px 12px; background: var(--water-glass); }
-.chat-answer p { margin: 0 0 11px; font-size: 13px; line-height: 1.7; }
-.citation { padding-left: 6px; color: var(--on-water-accent); }
-.source-label { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; color: var(--on-water-2); font-size: 11px; border-radius: 5px; background: var(--water-glass); }
-.secondary-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin: 16px 0 0; }
-.small-card { display: flex; flex-direction: column; min-height: 254px; padding: 24px 22px 20px; overflow: hidden; }
-.small-card .card-heading { align-items: flex-start; gap: 12px; }
-.small-card .module-icon { width: 48px; height: 48px; border-radius: 16px; }
-.small-card .module-icon .el-icon { font-size: 27px; }
-.small-card .card-heading h2 { font-size: 21px; line-height: 1.4; }
-.small-card .card-heading p { margin-top: 6px; font-size: 12px; }
-.plan-card { --card-tilt: -.8deg; }
-.exam-card { --card-tilt: 1.2deg; margin-top: 5px; }
-.analytics-card { --card-tilt: -.5deg; }
-.community-card { --card-tilt: 1deg; margin-top: 4px; }
-.module-art { height: 119px; position: relative; margin: 15px 0 12px; color: var(--on-water-accent); pointer-events: none; }
-.art-note { position: absolute; right: -7px; top: 48px; padding: 11px 14px; border: 1px solid var(--water-line); border-radius: 10px; background: var(--water-700); color: var(--on-water-2); font-size: 11px; line-height: 1.8; box-shadow: 0 8px 18px rgba(var(--water-beam), .05); }
-.task-sheet { width: 66%; height: 112px; padding: 15px 14px; border: 1px solid var(--water-line); border-radius: 12px; background: linear-gradient(140deg, var(--water-glass-2), var(--water-glass)); transform: rotate(-5deg); }
-.task-sheet > span { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
-.task-sheet i { width: 16px; height: 16px; display: grid; place-items: center; font-style: normal; font-size: 10px; border-radius: 50%; background: var(--on-water-accent); color: var(--water-800); }
-.task-sheet b { display: block; height: 4px; width: 60%; border-radius: 3px; background: var(--water-hi); }
-.task-sheet > span:nth-child(2) b { width: 46%; }
-.exam-sheet { position: absolute; left: 13px; top: 5px; width: 65%; height: 122px; border-radius: 9px; background: linear-gradient(135deg, var(--deep-surface-light), var(--accent-line)); transform: rotate(-7deg); box-shadow: var(--water-shadow); }
-.exam-sheet-back { left: 3px; top: 15px; opacity: .28; transform: rotate(-15deg); }
-.exam-sheet-front { padding: 15px; color: var(--accent-strong); }
-.exam-sheet-front > i { display: block; width: 72%; height: 4px; margin-bottom: 14px; border-radius: 2px; background: var(--accent-line); }
-.exam-sheet-front > span { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; font-size: 9px; }
-.exam-sheet-front > span > i { width: 48%; height: 3px; background: var(--accent-line); border-radius: 2px; }
-.chart-bars { position: absolute; left: 2px; bottom: 8px; display: flex; align-items: end; gap: 7px; width: 53%; height: 85px; }
-.chart-bars i { width: 15%; height: 50%; border-radius: 4px 4px 0 0; background: linear-gradient(var(--on-water-accent), var(--water-glass)); opacity: .64; }
-.chart-bars i:nth-child(2) { height: 76%; }.chart-bars i:nth-child(3) { height: 62%; }.chart-bars i:nth-child(4) { height: 90%; }.chart-bars i:nth-child(5) { height: 100%; }
-.chart-ring { position: absolute; right: 2px; top: 12px; width: 69px; height: 69px; border: 13px solid var(--water-glass-2); border-top-color: var(--on-water-accent); border-right-color: var(--accent-line); border-radius: 50%; transform: rotate(28deg); }
-.analytics-art .art-note { top: 69px; }
-.message-sheet { position: absolute; display: flex; align-items: center; gap: 9px; top: 12px; left: 0; width: 77%; padding: 12px; border: 1px solid var(--water-line); border-radius: 10px 10px 10px 2px; background: var(--water-glass-2); transform: rotate(-3deg); }
-.message-sheet > i { width: 17px; height: 17px; border-radius: 4px 4px 4px 1px; background: var(--on-water-accent); opacity: .7; }
-.message-sheet > span { display: grid; gap: 5px; width: 70%; }.message-sheet b { width: 100%; height: 3px; border-radius: 2px; background: var(--water-hi); }.message-sheet b:last-child { width: 68%; }
-.message-sheet-back { left: 24px; top: 64px; opacity: .45; width: 68%; transform: rotate(2deg); }
-.community-art .art-note { top: 49px; }
-.learning-path { padding: 56px 0 35px; scroll-margin-top: 90px; }
-.path-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 24px; margin-bottom: 24px; }
-.path-heading h2 { margin: 0; font-size: 20px; font-weight: 550; }.path-heading p { margin: 0; color: var(--on-water-3); font-size: 12px; line-height: 1.8; }
-.learning-path ol { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 0; margin: 0; }
-.learning-path li { display: flex; gap: 15px; padding-top: 18px; border-top: 1px solid var(--water-line); }
-.step-number { color: var(--on-water-accent); font-size: 13px; font-variant-numeric: tabular-nums; line-height: 1.8; }.learning-path h3 { margin: 0 0 5px; font-size: 14px; font-weight: 550; }.learning-path li p { margin: 0; color: var(--on-water-3); font-size: 12px; line-height: 1.8; text-wrap: pretty; }
-.home-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; width: min(1440px, 100%); margin: auto; padding: 20px 5% 26px; color: var(--on-water-3); font-size: 11px; line-height: 1.8; }.home-footer p { margin: 0; }
-
-@media (max-width: 1180px) {
-  .hero-note { display: none; }
-  .home-content { padding-inline: 4%; }
-  .knowledge-card { padding-inline: 25px; }
-  .knowledge-card .card-heading h2 { font-size: 25px; }
-  .knowledge-card .card-heading p { font-size: 14px; }
-  .knowledge-card .module-icon { width: 54px; height: 54px; }
-  .ai-card { padding-left: 67px; }
-  .ai-card .card-heading { gap: 10px; }
-  .ai-card .card-heading h2 { font-size: 23px; }
-  .ai-card .module-icon { width: 48px; height: 48px; }
-  .card-arrow { top: 24px; right: 22px; width: 32px; height: 32px; }
-  .file-formats { gap: 7px; margin-right: 25%; }
-  .file-formats > span { min-width: 48px; padding-inline: 8px; }
-  .book-stack { right: 24px; width: 25%; height: 158px; }
-  .small-card { padding-inline: 16px; }
-  .small-card .card-heading { gap: 8px; }
-  .small-card .card-heading h2 { font-size: 18px; }
-  .small-card .module-icon { width: 40px; height: 40px; border-radius: 13px; }
-  .small-card .module-icon .el-icon { font-size: 23px; }
-  .secondary-cards { gap: 14px; }
-  .art-note { right: -9px; padding-inline: 10px; }
-}
-@media (max-width: 900px) {
-  .hero { padding-top: 34px; }
-  .primary-cards { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 0; }
-  .knowledge-card { --card-tilt: 0deg; min-height: 272px; margin: 0; padding: 28px; }
-  .knowledge-card .card-heading h2 { font-size: 28px; }
-  .knowledge-card .card-heading p { font-size: 16px; }
-  .knowledge-card .module-icon { width: 60px; height: 60px; }
-  .book-stack { width: 25%; height: 166px; right: 36px; bottom: 21px; }
-  .file-formats { margin-top: 34px; margin-bottom: 22px; }
-  .file-formats > span { min-width: 60px; }
-  .ai-card { --card-tilt: 0deg; min-height: 0; padding: 28px; }
-  .ai-card .card-heading h2 { font-size: 25px; }
-  .ai-card .module-icon { width: 54px; height: 54px; }
-  .chat-preview { max-width: 100%; }
-  .chat-answer { margin-left: 30px; }
-  .secondary-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 22px; }
-  .small-card { --card-tilt: 0deg; margin-top: 0; padding: 24px; min-height: 250px; }
-  .small-card .card-heading { gap: 14px; }
-  .small-card .card-heading h2 { font-size: 22px; }
-  .small-card .module-icon { width: 50px; height: 50px; }
-  .art-note { right: 0; }
-  .module-art { max-width: 270px; width: 100%; margin-inline: auto; }
-  .learning-path { padding-top: 44px; }
-  .learning-path ol { gap: 18px; }
-}
-@media (max-width: 540px) {
-  .home-content { padding-inline: 20px; }
-  .hero { padding: 30px 0 24px; }
-  .hero h1 { max-width: 12em; font-size: 28px; line-height: 1.45; }
-  .hero-description { max-width: 19em; font-size: 15px; }
-  .guest-note { max-width: 23em; }
-  .knowledge-card { padding: 24px 20px; min-height: 308px; border-radius: 18px; }
-  .knowledge-card .card-heading { align-items: flex-start; gap: 12px; padding-right: 25px; }
-  .knowledge-card .card-heading h2 { font-size: 23px; }
-  .knowledge-card .card-heading p { font-size: 13px; max-width: 11em; }
-  .knowledge-card .module-icon { width: 44px; height: 44px; border-radius: 14px; }
-  .knowledge-card .module-icon .el-icon { font-size: 25px; }
-  .card-arrow { top: 24px; right: 17px; width: 29px; height: 29px; }
-  .file-formats { margin: 26px 0 22px; gap: 7px; }
-  .file-formats > span { min-width: 48px; padding: 8px; }
-  .book-stack { width: 80px; height: 105px; right: 24px; bottom: 22px; }
-  .book-front { padding: 10px; }
-  .book-front span { font-size: 10px; }
-  .knowledge-card .card-enter { margin-top: 20px; }
-  .ai-card { padding: 24px 20px; border-radius: 18px; }
-  .ai-card .card-heading { gap: 12px; padding-right: 22px; align-items: flex-start; }
-  .ai-card .card-heading h2 { font-size: 23px; }
-  .ai-card .card-heading p { font-size: 12px; max-width: 14em; }
-  .ai-card .module-icon { width: 44px; height: 44px; border-radius: 14px; }
-  .ai-card .module-icon .el-icon { font-size: 25px; }
-  .chat-preview { margin-top: 18px; }
-  .chat-answer { margin-left: 13px; }
-  .secondary-cards { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 18px; }
-  .small-card { padding: 22px; min-height: 232px; border-radius: 18px; }
-  .small-card .card-heading h2 { font-size: 22px; }
-  .small-card .card-heading p { font-size: 13px; }
-  .module-art { max-width: 290px; height: 105px; }
-  .task-sheet { height: 102px; }
-  .exam-sheet { height: 112px; }
-  .learning-path { padding: 36px 0 20px; }
-  .learning-path ol { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .path-heading { margin-bottom: 18px; gap: 7px; }
-  .home-footer { padding-inline: 20px; }
-  .module-card:hover { transform: none; }
-}
-/* 动效：悬停时卡片插画轻微展开（只在动效开启时）。 */
-html.fx-on .module-card .card-arrow { transition: transform var(--dur-mid) var(--ease-out-quart), background var(--dur-mid); }
-html.fx-on .module-card:hover .card-arrow { transform: translateX(3px) rotate(-45deg); }
-html.fx-on .book-sheet, html.fx-on .exam-sheet, html.fx-on .task-sheet, html.fx-on .message-sheet, html.fx-on .chart-bars i { transition: transform .5s var(--ease-out-quart), height .5s var(--ease-out-quart); }
-html.fx-on .knowledge-card:hover .book-back { transform: rotateY(-14deg) skewY(5deg) translate(6px, -4px); }
-html.fx-on .knowledge-card:hover .book-front { transform: rotateY(-8deg) skewY(5deg) translateY(-6px); }
-html.fx-on .exam-card:hover .exam-sheet-front { transform: rotate(-3deg) translateY(-4px); }
-html.fx-on .plan-card:hover .task-sheet { transform: rotate(-2deg) translateY(-3px); }
-html.fx-on .community-card:hover .message-sheet-back { transform: rotate(4deg) translate(6px, 2px); }
-html.fx-on .analytics-card .chart-bars i { transform-origin: bottom; }
-html.fx-on .analytics-card:hover .chart-bars i { transform: scaleY(1.12); }
-html.fx-on .chat-answer { animation: fx-fade-up .6s var(--ease-out-quart) 1s backwards; }
+.home-page { color: var(--on-water); }
+.home-content { max-width: 1400px; margin: auto; padding: 0 48px; }
+.home-hero { display: grid; grid-template-columns: minmax(0,.94fr) minmax(0,1.06fr); align-items: center; gap: clamp(30px,5vw,76px); padding: 44px 0 68px; }
+.hero-copy { padding-block: 20px; }.hero-intro { color: #b4cddc; font-size: 14px; margin: 0 0 22px; }
+h1 { margin: 0; font-size: clamp(30px,3.2vw,46px); line-height: 1.38; font-weight: 580; letter-spacing: -.045em; text-wrap: balance; }
+.hero-description { font-size: 16px; line-height: 1.95; color: var(--on-water-2); margin: 25px 0 30px; }.hero-actions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }.hero-actions a { text-decoration: none; min-height: 48px; display: inline-flex; align-items: center; gap: 28px; font-size: 14px; font-weight: 550; }.hero-primary { padding: 12px 22px; background: #c7e6f0; border: 1px solid #e1f5fc; border-radius: 13px; color: #14394f; box-shadow: 0 8px 25px #09263835; }.hero-secondary { color: #d6e5ed; border-bottom: 1px solid #a6c5d65e; padding-inline: 3px; }.guest-note { display: flex; align-items: center; gap: 8px; color: #9bb9cc; font-size: 12px; line-height: 1.7; margin: 23px 0 0; }.guest-note span { width: 5px; height: 5px; background: #9ec7b9; border-radius: 50%; flex-shrink: 0; }
+.feature-section { scroll-margin-top: 100px; padding: 48px 0 50px; border-top: 1px solid var(--water-line); }.section-heading { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 24px; margin-bottom: 25px; }.section-heading h2 { font-size: 26px; font-weight: 550; margin: 0 0 10px; letter-spacing: -.025em; }.section-heading p { font-size: 14px; color: var(--on-water-2); margin: 0; }.intent-filters { display: flex; gap: 5px; padding: 4px; border: 1px solid var(--water-line); border-radius: 12px; background: #071b2c40; }.intent-filters button { border: 0; cursor: pointer; color: #b5cedd; background: transparent; min-height: 44px; padding: 10px 14px; font: inherit; font-size: 13px; border-radius: 8px; white-space: nowrap; }.intent-filters button.active { background: #cfebf0; color: #193e52; box-shadow: 0 3px 9px #02132125; }
+.module-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; position: relative; }.module-entry { display: flex; align-items: flex-start; gap: 18px; padding: 26px; color: #e5f0f6; border: 1px solid var(--water-line); border-radius: 16px; background: #16384d70; text-decoration: none; position: relative; min-width: 0; }.entry-icon { display: grid; place-items: center; width: 44px; height: 48px; border-radius: 12px; background: #adcfe614; color: #b5d8e8; flex-shrink: 0; font-size: 25px; }.entry-copy { flex: 1; min-width: 0; }.entry-copy h3 { font-weight: 550; font-size: 20px; letter-spacing: -.02em; margin: 0 0 9px; }.entry-copy p { font-size: 14px; line-height: 1.8; color: #b4cddd; margin: 0 0 14px; }.entry-detail { font-size: 12px; color: #99b9ce; }.entry-open { flex-shrink: 0; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid #b7d3e025; color: #a8c8d9; }.entry-paper { background: linear-gradient(115deg,#e3f0f4,#c9e2eb); color: #15384f; border-color: #e9f5f9; }.entry-paper .entry-icon { color: #386e89; background: #fff5; }.entry-paper .entry-copy p { color: #31566d; }.entry-paper .entry-detail { color: #486c80; }.entry-paper .entry-open { color: #315e77; border-color: #759bae55; }.entry-blue { background: linear-gradient(120deg,#284e68,#1c3e57); border-color: #97bfd53d; }.module-count { min-height: 22px; font-size: 12px; color: #9cb8ca; margin: 16px 0 0; }
+.learning-flow { display: grid; grid-template-columns: minmax(0,.83fr) minmax(0,1.17fr); gap: 65px; border-top: 1px solid var(--water-line); padding: 60px 0; scroll-margin-top: 100px; }.flow-copy h2 { font-size: 34px; letter-spacing: -.04em; line-height: 1.45; font-weight: 550; margin: 0; }.flow-copy > p { color: var(--on-water-2); font-size: 14px; line-height: 1.9; margin: 16px 0 27px; }.flow-steps { display: grid; gap: 5px; }.flow-steps button { display: flex; align-items: center; text-align: left; gap: 15px; border: 1px solid transparent; padding: 14px 16px; background: transparent; color: #b4cddd; font: inherit; cursor: pointer; border-radius: 13px; }.flow-steps button > span { font-size: 13px; font-variant-numeric: tabular-nums; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #9cc4d540; border-radius: 50%; }.flow-steps button > div { flex: 1; }.flow-steps strong { display: block; font-size: 15px; font-weight: 550; }.flow-steps small { display: block; margin-top: 5px; font-size: 12px; color: #9cb8ca; }.flow-steps button.current { background: #bbddec13; border-color: #a2c9de30; color: #eff8fc; }.flow-steps button.current > span { background: #bcdde8; color: #1a4057; border-color: transparent; }
+.module-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; }.module-summary .module-count { margin: 0; line-height: 1.8; }.module-more { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 15px; border: 1px solid var(--water-line); border-radius: 10px; background: #b2d8e90c; color: #d2e8f2; font: inherit; font-size: 13px; cursor: pointer; }.module-more:hover { background: #b2d8e91c; }.module-more .expanded { transform: rotate(180deg); }
+.flow-preview { align-self: center; min-width: 0; border: 1px solid #e6f3f3; background: #e5f0f3; color: #183a4e; border-radius: 20px; box-shadow: 0 20px 50px #020f1c26; overflow: hidden; }.flow-panel { padding: 27px; min-height: 390px; display: flex; flex-direction: column; }.flow-panel-top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 22px; color: #365e74; font-size: 13px; }.flow-panel-top > span:last-child { font-size: 12px; color: #527084; padding: 4px 8px; border: 1px solid #b7cfd9; border-radius: 5px; }.organize-preview { flex: 1; }.folder-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }.folder-heading > .el-icon { font-size: 28px; color: #53829a; }.folder-heading strong { display: block; font-size: 16px; font-weight: 550; }.folder-heading span { display: block; font-size: 12px; margin-top: 5px; color: #57778a; }.file-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid #c5dbe3; }.file-type { font-size: 10px; font-weight: 600; padding: 13px 7px; width: 38px; text-align: center; border: 1px solid #b6d0dc; border-radius: 6px; background: #f7fcfd; color: #45738c; }.file-row > div { flex: 1; }.file-row strong { display: block; font-size: 13px; font-weight: 500; }.file-row > div > span { display: block; font-size: 12px; color: #557789; margin-top: 5px; }.file-row > .el-icon { color: #568d80; }
+.flow-panel-bottom { display: flex; align-items: center; gap: 15px; flex-wrap: wrap; padding-top: 19px; margin-top: auto; border-top: 1px solid #bed5df; }.flow-panel-bottom p { flex: 1; min-width: 170px; margin: 0; font-size: 12px; color: #496d82; line-height: 1.8; }.flow-panel-bottom a { display: inline-flex; align-items: center; gap: 12px; padding-block: 12px; min-height: 44px; color: #235a78; font-size: 13px; font-weight: 600; text-decoration: none; }
+.answer-preview { flex: 1; padding: 12px 0 22px; }.sample-question { margin: 0 0 20px 40px; padding: 15px; font-size: 14px; line-height: 1.8; background: #cee1ea; border-radius: 12px 12px 3px 12px; color: #294f65; }.sample-answer { display: flex; gap: 12px; }.answer-symbol { width: 29px; height: 29px; flex-shrink: 0; border-radius: 8px; display: grid; place-items: center; font-family: serif; background: #2b5770; color: #e5f2f7; }.sample-answer p { margin: 0; font-size: 14px; line-height: 1.9; }.sample-cite { min-width: 44px; min-height: 44px; border: 0; font: inherit; background: transparent; color: #246888; cursor: pointer; font-weight: 600; }.source-example { background: #f6fbfd; border-left: 2px solid #6a9cb3; padding: 12px 15px; margin: 14px 0 0 40px; border-radius: 0 7px 7px 0; }.source-example strong { font-size: 13px; font-weight: 550; }.source-example p { font-size: 12px; line-height: 1.8; margin: 5px 0 0; color: #4b6d81; }.preview-hint { font-size: 12px; color: #54788b; margin-left: 40px; }
+.review-preview { flex: 1; padding: 28px 0; }.review-heading { display: flex; align-items: center; gap: 12px; }.review-heading .el-icon { font-size: 30px; color: #548c88; }.review-heading h3 { font-size: 19px; font-weight: 550; }.review-path { display: flex; align-items: center; gap: 10px; margin: 22px 0; }.review-path span { font-size: 12px; padding: 9px 12px; border: 1px solid #adcbd1; background: #f4faf9; border-radius: 8px; white-space: nowrap; }.review-path i { height: 1px; flex: 1; background: #9fbdc5; }.review-preview > p { font-size: 14px; color: #4b6d81; line-height: 1.9; }
+.public-entry { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 24px; padding: 32px 0 45px; border-top: 1px solid var(--water-line); }.public-entry h2 { font-size: 20px; font-weight: 550; margin: 0 0 10px; }.public-entry p { color: var(--on-water-2); font-size: 14px; line-height: 1.8; margin: 0; }.public-entry > div:last-child { display: flex; gap: 12px; flex-wrap: wrap; }.public-entry a { display: inline-flex; align-items: center; gap: 15px; min-height: 44px; border: 1px solid var(--water-line); border-radius: 10px; padding: 11px 17px; color: #d2e8f2; font-size: 13px; text-decoration: none; }
+.home-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 20px; max-width: 1400px; margin: auto; padding: 24px 48px 34px; border-top: 1px solid #94bdd018; color: #91afc2; font-size: 12px; }.footer-brand { color: #b4d7e6; font-size: 24px; text-decoration: none; display: inline-flex; align-items: center; gap: 10px; }.footer-brand span { font-size: 13px; }.home-footer p { flex: 1; margin: 0; }
+a:focus-visible,button:focus-visible { outline: 2px solid #b5e3e0; outline-offset: 4px; }.flow-preview button:focus-visible,.flow-preview a:focus-visible { outline-color: #386f8a; }
+html.fx-on .hero-copy { animation: home-arrive .65s var(--ease-out-quart) both; }html.fx-on .home-hero > :last-child { animation: home-arrive .85s var(--ease-out-quart) .08s backwards; }
+html.fx-on .module-entry,html.fx-on .hero-actions a,html.fx-on .public-entry a,html.fx-on .intent-filters button,html.fx-on .flow-steps button { transition: background .25s,border-color .25s,box-shadow .25s,transform .3s var(--ease-out-quart); }html.fx-on .module-entry .entry-open { transition: transform .3s var(--ease-out-quart); }
+.module-entry:hover { border-color: #b5d8e9a6; background-color: #244a637a; }html.fx-on .module-entry:hover { transform: translateY(-3px); box-shadow: 0 14px 28px #03132126; }html.fx-on .module-entry:hover .entry-open { transform: rotate(45deg); }.hero-primary:hover { background: #e0f2f6; }html.fx-on .hero-primary:hover { transform: translateY(-2px); }.public-entry a:hover,.flow-steps button:hover { background-color: #b2d8e915; }html.fx-on .module-entry:active,html.fx-on .hero-primary:active { transform: scale(.985); }
+html.fx-on .module-list-enter-active,html.fx-on .module-list-leave-active,html.fx-on .module-list-move { transition: opacity .22s,transform .3s var(--ease-out-quart); }.module-list-enter-from,.module-list-leave-to { opacity: 0; transform: translateY(12px); }.module-list-leave-active { position: absolute; pointer-events: none; }
+.flow-panel-enter-active,.flow-panel-leave-active { transition: opacity .18s,transform .25s var(--ease-out-quart); }.flow-panel-enter-from { opacity: 0; transform: translateY(8px); }.flow-panel-leave-to { opacity: 0; transform: translateY(-5px); }.source-expand-enter-active,.source-expand-leave-active { transition: opacity .2s,transform .2s; }.source-expand-enter-from,.source-expand-leave-to { opacity: 0; transform: translateY(-6px); }html.fx-on .file-row { animation: home-arrive .4s var(--ease-out-quart) backwards; animation-delay: calc(var(--row) * .06s); }
+@keyframes home-arrive { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 1100px) { .home-content { padding-inline: 30px; }.home-hero { gap: 30px; }.hero-description { font-size: 14px; }.learning-flow { gap: 35px; }.module-entry { padding: 22px 19px; gap: 13px; }.entry-open { width: 25px; height: 25px; }.entry-copy h3 { font-size: 19px; }.home-footer { padding-inline: 30px; } }
+@media (max-width: 850px) { .home-hero { grid-template-columns: 1fr; padding-top: 25px; gap: 28px; }.hero-copy { padding-bottom: 0; }h1 { font-size: clamp(32px,5.5vw,44px); }.hero-description { font-size: 16px; margin-block: 20px 25px; }.hero-intro { margin-bottom: 16px; }.home-hero > :last-child { width: 100%; }.learning-flow { grid-template-columns: 1fr; gap: 28px; padding-block: 42px; }.flow-copy h2 br { display: none; }.flow-copy > p br { display: none; }.flow-copy h2 { font-size: 30px; }.flow-steps { grid-template-columns: repeat(3,minmax(0,1fr)); }.flow-steps button { padding: 12px 10px; gap: 10px; }.flow-steps button .el-icon,.flow-steps small { display: none; }.flow-steps strong { font-size: 13px; }.flow-panel { min-height: 390px; } }
+@media (max-width: 600px) { .home-content { padding-inline: 20px; }.home-hero { padding-bottom: 45px; }h1 { font-size: clamp(27px,6.5vw,36px); }.hero-intro { font-size: 13px; }.hero-description { font-size: 15px; }.hero-actions { gap: 20px; }.hero-actions a { font-size: 13px; }.guest-note { font-size: 12px; }.section-heading { gap: 20px; }.section-heading h2 { font-size: 23px; }.section-heading p { font-size: 14px; }.intent-filters { width: 100%; gap: 0; }.intent-filters button { flex: 1; font-size: 12px; padding: 9px 4px; }.module-grid { grid-template-columns: 1fr; gap: 11px; }.module-entry { padding: 21px 17px; }.entry-copy p { font-size: 14px; }.entry-detail { font-size: 12px; }.entry-icon { width: 38px; height: 43px; font-size: 23px; }.feature-section { padding-bottom: 30px; }.flow-copy h2 { font-size: 27px; }.flow-steps { grid-template-columns: 1fr; }.flow-steps button { padding: 12px; }.flow-steps button .el-icon,.flow-steps small { display: block; }.flow-steps strong { font-size: 15px; }.flow-panel { padding: 20px; min-height: 410px; }.review-path { gap: 5px; }.review-path span { padding: 8px 7px; font-size: 11px; }.review-heading h3 { font-size: 16px; }.public-entry { padding-block: 30px; }.public-entry > div:last-child { gap: 9px; }.public-entry a { padding: 10px 12px; gap: 9px; }.home-footer { padding: 22px 20px 30px; gap: 13px; }.home-footer > span { width: 100%; }.home-footer p { font-size: 11px; } }
 </style>

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parse, compileScript } from '@vue/compiler-sfc'
 import { nextTick, reactive, ref } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 const motionSource = await fs.readFile(new URL('../src/utils/motionFx.js', import.meta.url), 'utf8')
 const navigationSource = await fs.readFile(new URL('../src/utils/cardNavigation.js', import.meta.url), 'utf8')
@@ -24,67 +25,146 @@ const listeners = () => {
   }
 }
 
-async function browser({ reduced = false, query = '', blockedStorage = false } = {}) {
+const deferred = () => {
+  let resolve, reject
+  const promise = new Promise((done, fail) => { resolve = done; reject = fail })
+  return { promise, resolve, reject }
+}
+
+async function browser({ reduced = false, query = '', blockedStorage = false, supported = true,
+  hidden = false, width = 1440, initial = false, startThrows = false, holdUpdate = false, rejectReady = false,
+  rejectFinished = false, animations = [], realRouter = false } = {}) {
   class Element {
-    constructor(rect = { left: 24, top: 120, width: 240, height: 160 }) {
-      this.rect = rect; this.children = []; this.style = {}; this.attributes = new Map(); this.target = ''
+    constructor(tagName = 'MAIN') {
+      this.tagName = tagName; this.children = []; this.style = {}; this.attributes = new Map()
+      this.target = ''; this.isConnected = true; this.isContentEditable = false
     }
-    closest() { return this }
-    querySelector() { return { textContent: '我的知识库' } }
-    getBoundingClientRect() { return this.rect }
+    closest(selector) { return this.matches(selector) ? this : null }
+    matches(selector) {
+      return selector.split(',').some((item) =>
+        item.trim().toLowerCase() === this.tagName.toLowerCase() ||
+        (item.includes('contenteditable') && this.isContentEditable))
+    }
     hasAttribute(name) { return this.attributes.has(name) }
     setAttribute(name, value) { this.attributes.set(name, value) }
-    append(child) { this.children.push(child); child.parent = this }
-    remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this) }
-    focus() { this.focused = true }
+    getAttribute(name) { return this.attributes.get(name) ?? null }
+    removeAttribute(name) { this.attributes.delete(name) }
+    contains(target) { return this === target || this.children.includes(target) }
+    getAnimations() { return animations }
+    focus() { this.focused = true; document.activeElement = this }
   }
   const storage = new Map()
   const media = { ...listeners(), matches: reduced }
-  const window = { ...listeners(), location: new URL('https://learn.test/' + query), innerHeight: 900, matchMedia: () => media }
+  const window = { ...listeners(), location: new URL('https://learn.test/' + query), innerHeight: 900, innerWidth: width,
+    matchMedia: (value) => value.includes('prefers-reduced-motion') ? media : { ...listeners(), matches: width < 768 } }
   window.history = { state: null, replaceState(_state, _title, url) { window.location = new URL(url) } }
   const localStorage = {
     getItem: key => { if (blockedStorage) throw Error('Storage unavailable'); return storage.get(key) ?? null },
     setItem: (key, value) => { if (blockedStorage) throw Error('Storage unavailable'); storage.set(key, value) },
     removeItem: key => { if (blockedStorage) throw Error('Storage unavailable'); storage.delete(key) }
   }
-  const surface = new Element({ left: 204, top: 88, width: 1000, height: 620 })
-  const layer = new Element()
+  const surface = new Element(), body = new Element('BODY')
   const classes = new Set()
   const document = {
-    ...listeners(), createElement: () => new Element(), querySelector: () => surface,
-    documentElement: { classList: { toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name) } }
+    ...listeners(), hidden, body, activeElement: body, querySelector: () => surface,
+    documentElement: { classList: {
+      add: (...names) => names.forEach(name => classes.add(name)),
+      remove: (...names) => names.forEach(name => classes.delete(name)),
+      contains: name => classes.has(name),
+      toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name)
+    } }
   }
-  const tweens = []
-  const gsap = {
-    set: (element, values) => Object.assign(element.style, values),
-    to(element, values) {
-      const tween = { element, values, done: false, killed: false,
-        kill() { this.killed = true },
-        progress(value) { if (value === 1) this.complete(); return this },
-        complete() { if (!this.done && !this.killed) { this.done = true; values.onComplete() } }
+  const frames = new Map(), timers = new Map(), transitions = []
+  let taskId = 0
+  const requestAnimationFrame = callback => { const id = ++taskId; frames.set(id, callback); return id }
+  const cancelAnimationFrame = id => frames.delete(id)
+  const setTimeout = (callback, delay) => { const id = ++taskId; timers.set(id, { callback, delay }); return id }
+  const clearTimeout = id => timers.delete(id)
+  Object.assign(window, { requestAnimationFrame, cancelAnimationFrame, setTimeout, clearTimeout })
+  if (supported) document.startViewTransition = callback => {
+    if (startThrows) throw new Error('View transition unavailable')
+    const ready = deferred(), updated = deferred(), finished = deferred()
+    let started = false, done = false
+    const transition = {
+      ready: ready.promise, updateCallbackDone: updated.promise, finished: finished.promise,
+      skipped: false, updateStarted: false, updateDone: false,
+      runUpdate() {
+        if (started) return
+        started = true; transition.updateStarted = true
+        Promise.resolve().then(callback).then(() => {
+          done = true; transition.updateDone = true; updated.resolve()
+          if (transition.skipped || rejectReady) ready.reject(new Error('Transition skipped'))
+          else ready.resolve()
+          if (transition.skipped) finished.resolve()
+        }, error => { done = true; updated.reject(error); ready.reject(error); finished.reject(error) })
+      },
+      skipTransition() {
+        transition.skipped = true
+        transition.runUpdate()
+        if (done) finished.resolve()
+      },
+      finish() {
+        assert(done, 'Native transition cannot finish before its DOM update')
+        if (rejectFinished) finished.reject(new Error('Animation aborted'))
+        else finished.resolve()
       }
-      tweens.push(tween)
-      return tween
     }
+    transitions.push(transition)
+    if (!holdUpdate) transition.runUpdate()
+    return transition
   }
   const errors = []
-  const context = vm.createContext({ window, document, localStorage, Element, URL, URLSearchParams, Event, console: { error: (...args) => errors.push(args) } })
+  const context = vm.createContext({
+    window, document, localStorage, Element, HTMLElement: Element, URL, URLSearchParams, Event,
+    requestAnimationFrame, cancelAnimationFrame, setTimeout, clearTimeout,
+    console: { error: (...args) => errors.push(args), warn: (...args) => errors.push(args) }
+  })
   const motion = new vm.SourceTextModule(motionSource, { context, identifier: 'motionFx.js' })
   await motion.link(() => { throw Error('Unexpected motion dependency') })
   await motion.evaluate()
   const navigation = new vm.SourceTextModule(navigationSource, { context, identifier: 'cardNavigation.js' })
   const dependencies = {
-    gsap: new vm.SyntheticModule(['default'], function () { this.setExport('default', gsap) }, { context }),
     vue: new vm.SyntheticModule(['nextTick'], function () { this.setExport('nextTick', async () => {}) }, { context }),
     './motionFx': motion
   }
-  await navigation.link(name => dependencies[name])
+  await navigation.link(name => { assert(dependencies[name], 'Unexpected navigation dependency: ' + name); return dependencies[name] })
   await navigation.evaluate()
+  const hooks = { beforeEach: new Set(), beforeResolve: new Set(), afterEach: new Set(), onError: new Set(), history: new Set() }
+  const addHook = name => callback => { hooks[name].add(callback); return () => hooks[name].delete(callback) }
+  const route = (path, matched = true) => ({ fullPath: path, path: path.split(/[?#]/)[0],
+    matched: matched ? (/^\/(kb|chat|plan)(?:[/?#]|$)/.test(path) ? [{}, {}] : [{}]) : [] })
   const pushes = []
-  const router = { currentRoute: { value: { fullPath: '/' } }, push: async to => { pushes.push(to); router.currentRoute.value.fullPath = to } }
-  const dispose = navigation.namespace.installCardNavigation(router, layer)
+  let navigationId = 0
+  let router = {
+    currentRoute: { value: route('/', !initial) }, options: { history: { listen: addHook('history') } },
+    beforeEach: addHook('beforeEach'), beforeResolve: addHook('beforeResolve'),
+    afterEach: addHook('afterEach'), onError: addHook('onError'),
+    async push(path, options = {}) {
+      pushes.push(path)
+      const id = ++navigationId, to = route(path), from = router.currentRoute.value
+      for (const guard of [...hooks.beforeEach, ...hooks.beforeResolve]) await guard(to, from)
+      if (options.error) {
+        hooks.onError.forEach(callback => callback(options.error, to, from))
+        throw options.error
+      }
+      if (options.redirect) return router.push(options.redirect)
+      const failure = options.failure || (id !== navigationId ? { type: 8 } : undefined)
+      if (!failure) router.currentRoute.value = to
+      hooks.afterEach.forEach(callback => callback(to, from, failure))
+      return failure
+    }
+  }
+  if (realRouter) {
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: ['/', '/plan', '/kb', '/login'].map(path => ({ path, component: { render: () => null } }))
+    })
+    await router.push('/')
+  }
+  const disposeNavigation = navigation.namespace.installCardNavigation(router)
+  const dispose = () => { disposeNavigation(); if (realRouter) router.options.history.destroy() }
   const click = (options = {}) => {
-    const link = new Element()
+    const link = new Element('A')
     link.href = 'https://learn.test/kb'
     const event = { type: 'click', target: link, button: 0, defaultPrevented: false,
       preventDefault() { this.defaultPrevented = true }, ...options }
@@ -92,13 +172,30 @@ async function browser({ reduced = false, query = '', blockedStorage = false } =
     return { event, jobs }
   }
   const drain = async () => {
-    for (let i = 0; i < 10; i++) { tweens.forEach(tween => tween.complete()); await tick() }
+    for (let i = 0; i < 12; i++) {
+      await tick()
+      for (const [id, task] of [...timers]) {
+        if (task.delay === 0) { timers.delete(id); task.callback() }
+      }
+      // Native view-transition update callbacks suppress rendering. Advancing RAF
+      // here would hide a real update-callback ↔ animation-frame deadlock.
+      if (!transitions.some(transition => transition.updateStarted && !transition.updateDone && !transition.skipped)) {
+        const pending = [...frames.values()]; frames.clear(); pending.forEach(callback => callback(0))
+      }
+    }
   }
-  return { motion: motion.namespace, router, pushes, click, drain, tweens, layer, surface, window, storage, media, classes, dispose, Element, errors }
+  const finish = async () => {
+    await drain()
+    transitions.filter(transition => transition.updateDone).forEach(transition => transition.finish())
+    await drain()
+  }
+  return { motion: motion.namespace, router, pushes, click, drain, finish, timers, frames, transitions,
+    surface, document, window, storage, media, classes, hooks, dispose, Element, errors }
 }
 
-test('修饰键、下载、外链、新窗口和当前路由保持原生链接行为', async () => {
+test('原生页面转场不拦截链接点击，修饰键与下载保留浏览器语义', async () => {
   const app = await browser()
+  assert.equal(app.document.listenerCount('click'), 0)
   for (const extra of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true }, { button: 1 }]) {
     assert.equal(app.click(extra).event.defaultPrevented, false)
   }
@@ -113,53 +210,253 @@ test('修饰键、下载、外链、新窗口和当前路由保持原生链接�
   app.dispose()
 })
 
-test('快速连续点击只进入一次，完成后释放图层与下一次导航', async () => {
+test('原生转场先放行导航守卫，捕获暂停渲染时仍能完成DOM更新', async () => {
   const app = await browser()
-  app.click(); app.click()
+  let settled = false
+  const navigation = app.router.push('/kb').then(() => { settled = true })
   await app.drain()
-  assert.equal(app.pushes.length, 1)
-  assert.equal(app.layer.children.length, 0)
-  assert.equal(app.surface.focused, true)
-  app.router.currentRoute.value.fullPath = '/'
-  app.click(); await app.drain()
-  assert.equal(app.pushes.length, 2)
+  assert.equal(settled, true, 'Router must not wait for animation completion')
+  await navigation
+  assert.equal(app.router.currentRoute.value.path, '/kb')
+  assert.equal(app.transitions.length, 1)
+  assert.equal(app.transitions[0].updateDone, true)
+  assert.equal(app.classes.has('page-turning'), true)
+  await app.finish()
+  assert.equal(app.classes.has('page-turning'), false)
   app.dispose()
 })
 
-test('路由返回失败和抛错都释放状态，后续可再次进入', async () => {
-  for (const thrown of [false, true]) {
+test('首次导航、同路径锚点或query、关闭动效、隐藏页和无原生API均直接放行', async () => {
+  for (const options of [{ initial: true }, { reduced: true }, { hidden: true }, { supported: false }]) {
+    const app = await browser(options)
+    let settled = false
+    const job = app.router.push('/kb').then(() => { settled = true })
+    await app.drain()
+    assert.equal(settled, true)
+    await job
+    assert.equal(app.transitions.length, 0)
+    app.dispose()
+  }
+  const app = await browser()
+  await app.router.push('/?sort=recent#resources')
+  assert.equal(app.transitions.length, 0)
+  app.dispose()
+})
+
+test('路由失败与异常取消捕获，后续导航仍可完成', async () => {
+  for (const options of [{ failure: { type: 4 } }, { error: new Error('Route load failed') }]) {
     const app = await browser()
-    app.router.push = async () => { if (thrown) throw Error('Route load failed'); return { type: 4 } }
-    app.click(); await app.drain()
-    assert.equal(app.layer.children.length, 0)
-    app.router.push = async to => app.pushes.push(to)
-    app.click(); await app.drain()
-    assert.equal(app.pushes.length, 1)
+    const first = app.router.push('/kb', options).catch(error => error)
+    await app.drain()
+    await first
+    assert.equal(app.transitions[0].skipped, true)
+    assert.equal(app.classes.has('page-turning'), false)
+    const retry = app.router.push('/plan')
+    await app.finish()
+    await retry
+    assert.equal(app.router.currentRoute.value.path, '/plan')
     app.dispose()
   }
 })
 
-test('卡片按压期间选择其它模块，旧导航不覆盖用户的新选择', async () => {
-  const app = await browser()
-  app.click()
-  await app.router.push('/plan')
+test('新导航取消旧捕获，旧导航收尾不能清除新转场状态', async () => {
+  const app = await browser({ holdUpdate: true })
+  const first = app.router.push('/kb')
+  await tick()
+  const second = app.router.push('/plan')
+  await tick()
+  assert.equal(app.transitions[0].skipped, true)
+  app.transitions.at(-1).runUpdate()
   await app.drain()
-  assert.deepEqual(app.pushes, ['/plan'])
-  assert.equal(app.layer.children.length, 0)
+  await Promise.all([first, second])
+  assert.equal(app.router.currentRoute.value.path, '/plan')
+  assert.equal(app.classes.has('page-turning'), true)
+  await app.finish()
+  assert.equal(app.classes.has('page-turning'), false)
   app.dispose()
 })
 
-test('浏览器返回与卸载取消待播放动画，不留下图层', async () => {
-  for (const dispose of [false, true]) {
-    const app = await browser()
-    const { jobs } = app.click()
-    if (dispose) app.dispose()
-    else app.window.dispatchEvent({ type: 'popstate' })
-    await Promise.all(jobs)
-    assert.equal(app.pushes.length, 0)
-    assert.equal(app.layer.children.length, 0)
+test('路由重定向取消旧动画并由实际目的页完成转场', async () => {
+  const app = await browser()
+  const job = app.router.push('/kb', { redirect: '/login?redirect=/kb' })
+  await app.finish()
+  await job
+  assert.equal(app.router.currentRoute.value.path, '/login')
+  assert.equal(app.transitions[0].skipped, true)
+  assert.equal(app.classes.has('page-turning'), false)
+  app.dispose()
+})
+
+test('原生API抛错或ready/finished拒绝时导航回退成功且不泄漏状态', async () => {
+  for (const options of [{ startThrows: true }, { rejectReady: true }, { rejectFinished: true }]) {
+    const app = await browser(options)
+    let settled = false
+    const job = app.router.push('/kb').then(() => { settled = true })
+    await app.finish()
+    assert.equal(settled, true)
+    await job
+    assert.equal(app.router.currentRoute.value.path, '/kb')
+    assert.equal(app.classes.has('page-turning'), false)
     app.dispose()
   }
+})
+
+test('关闭动效、隐藏页面、窗口resize或卸载释放捕获与布局等待，导航不挂起', async () => {
+  for (const cancel of [
+    app => app.motion.setMotionPreference('off'),
+    app => { app.document.hidden = true; app.document.dispatchEvent({ type: 'visibilitychange' }) },
+    app => app.window.dispatchEvent({ type: 'resize' }),
+    app => app.dispose()
+  ]) {
+    for (const holdUpdate of [true, false]) {
+      const app = await browser({ holdUpdate })
+      let settled = false
+      const job = app.router.push('/kb').then(() => { settled = true })
+      await tick()
+      if (!holdUpdate) assert.equal(app.timers.size, 1, 'Exercise cancellation during pending layout task')
+      cancel(app)
+      await app.drain()
+      assert.equal(settled, true, 'Cancelled transition must release the router guard')
+      await job
+      assert.equal(app.transitions[0].skipped, true)
+      assert.equal(app.classes.has('page-turning'), false)
+      assert.equal(app.frames.size, 0)
+      assert.equal(app.timers.size, 0)
+      app.dispose()
+    }
+  }
+})
+
+test('历史返回仅使下一次转场反向，工作区内切换设置紧凑态且完成后清理', async () => {
+  const app = await browser({ width: 600 })
+  app.hooks.history.forEach(callback => callback('/kb', '/', { direction: 'back', type: 'pop' }))
+  const back = app.router.push('/kb')
+  await app.drain()
+  assert.equal(app.classes.has('page-turn-back'), true)
+  assert.equal(app.classes.has('page-turn-compact'), false)
+  await app.finish()
+  await back
+  const next = app.router.push('/plan')
+  await app.drain()
+  assert.equal(app.classes.has('page-turn-back'), false)
+  assert.equal(app.classes.has('page-turn-compact'), true)
+  await app.finish()
+  await next
+  assert.equal(app.classes.has('page-turn-compact'), false)
+  app.dispose()
+})
+
+test('旧导航尚在捕获时历史返回仍按新导航的后退方向播放', async () => {
+  const app = await browser({ holdUpdate: true })
+  const first = app.router.push('/kb')
+  await tick()
+  app.hooks.history.forEach(callback => callback('/plan', '/', { direction: 'back', type: 'pop' }))
+  const back = app.router.push('/plan')
+  await tick()
+  app.transitions.at(-1).runUpdate()
+  await app.drain()
+  await Promise.all([first, back])
+  assert.equal(app.router.currentRoute.value.path, '/plan')
+  assert.equal(app.classes.has('page-turn-back'), true)
+  await app.finish()
+  app.dispose()
+})
+
+test('真实VueRouter取消未提交导航后，历史返回方向不被旧afterEach覆盖', async (t) => {
+  const app = await browser({ realRouter: true, holdUpdate: true })
+  t.after(app.dispose)
+  const plan = app.router.push('/plan')
+  await app.drain()
+  app.transitions.at(-1).runUpdate()
+  await app.finish()
+  await plan
+  assert.equal(app.router.currentRoute.value.path, '/plan')
+  const pending = app.router.push('/kb')
+  await app.drain()
+  assert.equal(app.transitions.at(-1).updateStarted, false)
+  app.router.back()
+  await app.drain()
+  assert.equal(app.transitions.length, 3)
+  assert.equal(app.transitions[1].skipped, true)
+  assert.equal(app.classes.has('page-turn-back'), true, 'The pending history navigation owns its backward direction')
+  app.transitions.at(-1).runUpdate()
+  await app.finish()
+  const failure = await pending
+  assert.equal(failure.type, 8)
+  assert.equal(app.router.currentRoute.value.path, '/')
+  assert.equal(app.classes.has('page-turning'), false)
+})
+
+test('真实历史返回被守卫取消或重定向后，普通push和重复导航不残留后退方向', async (t) => {
+  for (const redirect of [false, true]) {
+    const app = await browser({ realRouter: true })
+    t.after(app.dispose)
+    const plan = app.router.push('/plan')
+    await app.finish()
+    await plan
+    const offGuard = app.router.beforeEach(to => {
+      if (to.path === '/') return redirect ? '/login' : false
+    })
+    app.router.back()
+    await app.drain()
+    assert.equal(app.router.currentRoute.value.path, redirect ? '/login' : '/plan')
+    assert.equal(app.classes.has('page-turn-back'), false)
+    await app.finish()
+    offGuard()
+    await app.router.push(app.router.currentRoute.value.fullPath)
+    const next = app.router.push('/kb')
+    await app.drain()
+    assert.equal(app.classes.has('page-turn-back'), false)
+    await app.finish()
+    await next
+    assert.equal(app.router.currentRoute.value.path, '/kb')
+  }
+})
+
+test('新内容有限入场动画先结束再捕获，无限动画不被finish', async () => {
+  let finiteFinished = 0, infiniteFinished = 0
+  const app = await browser({ animations: [
+    { effect: { getTiming: () => ({ iterations: 1 }) }, finish() { finiteFinished++ } },
+    { effect: { getTiming: () => ({ iterations: Infinity }) }, finish() { infiniteFinished++ } },
+    { effect: { getTiming: () => ({ iterations: 1 }) }, finish() { throw new Error('No finite end') } }
+  ] })
+  const job = app.router.push('/kb')
+  await app.drain()
+  await job
+  assert.equal(finiteFinished, 1)
+  assert.equal(infiniteFinished, 0)
+  assert.equal(app.transitions[0].updateDone, true)
+  await app.finish()
+  app.dispose()
+})
+
+test('目的页输入已获得焦点时转场完成不抢焦点', async () => {
+  for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) {
+    const app = await browser()
+    const job = app.router.push('/kb')
+    await app.drain()
+    const input = new app.Element(tagName)
+    app.document.activeElement = input
+    await app.finish()
+    await job
+    assert.equal(app.document.activeElement, input)
+    app.dispose()
+  }
+})
+
+test('卸载移除所有路由和浏览器监听，清理帧与布局定时任务', async () => {
+  const app = await browser()
+  const job = app.router.push('/kb')
+  await app.drain()
+  app.dispose()
+  await app.drain()
+  await job
+  for (const hooks of Object.values(app.hooks)) assert.equal(hooks.size, 0)
+  for (const type of ['motionchange', 'resize', 'popstate']) assert.equal(app.window.listenerCount(type), 0)
+  assert.equal(app.document.listenerCount('visibilitychange'), 0)
+  assert.equal(app.frames.size, 0)
+  assert.equal(app.timers.size, 0)
+  assert.equal(app.classes.has('page-turning'), false)
 })
 
 test('减少动画直接导航；偏好切换清除 URL 覆盖且同步 CSS 状态', async () => {
@@ -168,36 +465,14 @@ test('减少动画直接导航；偏好切换清除 URL 覆盖且同步 CSS 状�
   app.motion.setMotionPreference('off')
   assert.equal(app.window.location.search, '')
   assert.equal(app.motion.motionEnabled(), false)
-  app.click(); await tick()
+  await app.router.push('/kb')
   assert.equal(app.pushes.length, 1)
-  assert.equal(app.tweens.length, 0)
+  assert.equal(app.transitions.length, 0)
   app.motion.setMotionPreference('system')
   assert.equal(app.motion.motionPreference(), 'system')
   app.media.matches = false
   app.media.dispatchEvent({ type: 'change' })
   assert.equal(app.classes.has('fx-on'), true)
-  app.dispose()
-})
-
-test('零尺寸卡片仍可导航，不产生无限缩放', async () => {
-  const app = await browser()
-  const link = new app.Element({ left: 0, top: 0, width: 0, height: 0 })
-  link.href = 'https://learn.test/kb'
-  app.click({ target: link }); await app.drain()
-  assert.equal(app.pushes.length, 1)
-  assert.equal(app.layer.children.length, 0)
-  assert(app.tweens.every(tween => [tween.values.scaleX ?? 1, tween.values.scaleY ?? 1].every(Number.isFinite)))
-  app.dispose()
-})
-
-test('转场中关闭动画立即结束当前动画，并跳过后续动画', async () => {
-  const app = await browser()
-  app.click()
-  app.motion.setMotionPreference('off')
-  await app.drain()
-  assert.equal(app.pushes.length, 1)
-  assert.equal(app.layer.children.length, 0)
-  assert(app.tweens.length <= 1)
   app.dispose()
 })
 

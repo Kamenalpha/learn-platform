@@ -13,14 +13,14 @@ const routes = [
     component: () => import('../layout/MainLayout.vue'),
     children: [
       { path: 'kb', name: 'Kb', component: () => import('../views/KnowledgeBase.vue'), meta: { title: '我的知识库' } },
-      { path: 'assistant', name: 'Assistant', component: () => import('../views/Assistant.vue'), meta: { title: 'AI 助手' } },
+      { path: 'assistant', name: 'Assistant', component: () => import('../views/Assistant.vue'), meta: { title: '定制助手' } },
       { path: 'plan', name: 'Plan', component: () => import('../views/StudyPlan.vue'), meta: { title: '学习计划' } },
       { path: 'community', name: 'Community', component: () => import('../views/Community.vue'), meta: { title: '社区' } },
       { path: 'analytics', name: 'Analytics', component: () => import('../views/Analytics.vue'), meta: { title: '学习画像' } },
       { path: 'exam', name: 'Exam', component: () => import('../views/Exam.vue'), meta: { title: '出题模拟' } },
       { path: 'review', name: 'ReviewCenter', component: () => import('../views/ReviewCenter.vue'), meta: { title: '复习中心' } },
       { path: 'project', name: 'Project', component: () => import('../views/Project.vue'), meta: { title: '项目辅导' } },
-      { path: 'chat', name: 'Chat', component: () => import('../views/Chat.vue'), meta: { title: '智能问答' } },
+      { path: 'chat', name: 'Chat', component: () => import('../views/Chat.vue'), meta: { title: '知识问答' } },
       { path: 'graph', name: 'Graph', component: () => import('../views/KnowledgeGraph.vue'), meta: { title: '知识图谱' } },
       { path: 'history', name: 'History', component: () => import('../views/History.vue'), meta: { title: '学习历史' } },
       { path: 'admin/stats', name: 'AdminStats', component: () => import('../views/admin/Stats.vue'), meta: { title: '数据看板', admin: true } },
@@ -49,13 +49,24 @@ const router = createRouter({
 // 游客(未登录)也可访问的页面:浏览公开内容即可学习,个性化功能需登录
 const GUEST_PATHS = new Set(['/', '/explore', '/news', '/login'])
 
+export function safeReturnTo(value) {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return '/kb'
+  try {
+    const decoded = decodeURIComponent(value)
+    if (decoded.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(decoded)) return '/kb'
+    const url = new URL(value, 'https://learning.local')
+    if (url.origin !== 'https://learning.local' || /^\/login(?:\/|$)/.test(decodeURIComponent(url.pathname))) return '/kb'
+    return url.pathname + url.search + url.hash
+  } catch { return '/kb' }
+}
+
 router.beforeEach((to) => {
   const { token, userInfo } = useUserStore()
   if (!GUEST_PATHS.has(to.path) && !token) {
-    return '/login'
+    return { path: '/login', query: { returnTo: to.fullPath } }
   }
   if (to.path === '/login' && token) {
-    return '/kb'
+    return safeReturnTo(to.query.returnTo)
   }
   if (to.meta.admin) {
     if (userInfo?.role !== 1) {

@@ -197,6 +197,17 @@ button, input, textarea { font: inherit; }
   box-shadow: 0 16px 48px rgba(2, 15, 28, .23), inset 0 1px 0 rgba(255,255,255,.85);
 }
 .page-card { padding: 30px; }
+/* 学习内容使用实底工作面，深蓝材质留在外壳和首页舞台。 */
+.workspace-view .page-card, .workspace-view .water-deck, .workspace-view .el-card {
+  background: #fbfdfe; border-color: #d5e1e8;
+  box-shadow: 0 3px 12px rgba(28, 59, 80, .045);
+}
+.workspace-view .el-card { --el-card-bg-color: #fbfdfe; }
+.workspace-view .page-heading { margin-bottom: 4px; }
+.workspace-view .page-heading p { max-width: 65ch; font-size: 15px; }
+.workspace-view .el-table { --el-table-header-bg-color: #eef4f7; }
+.workspace-view .bubble { font-size: 15px; line-height: 1.85; }
+.workspace-view .bubble.assistant { background: #fff; }
 .water-well { background: var(--well); border: 1px solid var(--well-line); border-radius: var(--radius-ctl); }
 .el-card { --el-card-bg-color: transparent; --el-card-border-color: var(--deck-line); }
 .el-card__header { border-bottom: 1px solid var(--line); }
@@ -208,8 +219,8 @@ button, input, textarea { font: inherit; }
 }
 .el-button--large { min-height: 44px; padding-inline: 23px; }
 .el-button--primary:not(.is-plain):not(.is-text):not(.is-link) {
-  border-color: #31739f; background: linear-gradient(180deg, #438fbd, #28688f);
-  color: #fff; box-shadow: 0 5px 14px rgba(29, 86, 125, .16), inset 0 1px 0 rgba(255,255,255,.25);
+  border-color: #2b6182; background: #2b6182;
+  color: #fff; box-shadow: 0 3px 8px rgba(29, 86, 125, .12);
 }
 .el-button--primary:not(.is-disabled):hover { filter: brightness(1.08); }
 .el-button:not(.is-disabled):active { transform: translateY(1px); }
@@ -297,7 +308,6 @@ html:not(.fx-on) .wf-burst { display: none; }
 }
 .ui-fx { transition: transform .25s var(--ease-out-quart), border-color .25s, box-shadow .25s; }
 .water-bg { transition: transform .4s var(--ease-out-quart), opacity .4s; }
-html.fx-on.card-entering .water-bg { transform: scale(1.015); opacity: .8; }
 .user-page { min-width: 0; display: grid; gap: 24px; color: var(--on-water); --empty-text: var(--on-water-2); }
 .page-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; min-width: 0; }
 .page-heading h2 { margin: 0 0 8px; font-size: clamp(24px, 2.4vw, 30px); color: var(--on-water); }

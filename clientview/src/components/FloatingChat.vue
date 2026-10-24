@@ -20,12 +20,12 @@
       v-if="open"
       ref="dialogRef"
       class="fc-dialog water-deck"
-      role="dialog" aria-label="浮动智能问答"
+      role="dialog" aria-label="浮动知识问答"
       @keydown.esc.stop.prevent="closeDialog"
       :style="{ left: dlg.x + 'px', top: dlg.y + 'px', width: dlg.w + 'px', height: dlg.h + 'px' }"
     >
       <div class="fc-head" @mousedown="startDlgDrag">
-        <span class="fc-title"><el-icon :size="15"><MagicStick /></el-icon>智能问答</span>
+        <span class="fc-title"><el-icon :size="15"><MagicStick /></el-icon>知识问答</span>
         <button type="button" class="fc-close" aria-label="关闭浮动问答" @click.stop="closeDialog"><el-icon :size="15"><Close /></el-icon></button>
       </div>
       <div class="fc-body">
@@ -183,6 +183,11 @@ onBeforeUnmount(() => window.removeEventListener('resize', fitToViewport))
   inset: 0;
   pointer-events: none;
   z-index: 3000;
+}
+
+/* 手机已有底部问答入口，避免悬浮按钮遮挡“更多”及作答操作。 */
+@media (max-width: 900px) {
+  .fc-root { display: none; }
 }
 
 /* 悬浮球出现在任何水深上:深水(海底/深海)与浅水(海面)都要看得见。

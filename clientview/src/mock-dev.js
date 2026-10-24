@@ -1,19 +1,22 @@
 // 演示数据层:仅当以 `npm run dev:mock` 启动(vite --mode mock)时加载,
 // 用于无后端环境预览/截图页面样式,正常开发与生产构建完全不受影响。
 import request from './utils/request'
+import { api } from './api'
 
 console.info('[mock] 已启用演示数据模式,所有接口返回内置示例数据')
+// 演示没有 SSE 服务，明确走同一请求参数的本地同步适配器，避免请求真实后端。
+api.askStream = async () => ({ completed: false, fallbackAllowed: true, error: null })
 
 const courses = [
-  { course_id: 1, subject_id: 1, subject_name: '数字媒体技术', owner_id: 1, visibility: 1, audit_status: 1, course_name: '数字图像处理', description: '数字媒体技术专业核心课程:图像变换、图像增强、图像分割、特征提取等', doc_count: 3 },
+  { course_id: 1, subject_id: 1, subject_name: '数字媒体技术', owner_id: 2, visibility: 1, audit_status: 1, course_name: '数字图像处理', description: '数字媒体技术专业核心课程:图像变换、图像增强、图像分割、特征提取等', doc_count: 3 },
   { course_id: 2, subject_id: 1, subject_name: '数字媒体技术', owner_id: 1, visibility: 1, audit_status: 1, course_name: '计算机图形学', description: '图形绘制管线、几何造型、真实感渲染、交互技术等', doc_count: 1 },
   { course_id: 3, subject_id: 1, subject_name: '数字媒体技术', owner_id: 1, visibility: 1, audit_status: 1, course_name: '数字视频处理', description: '视频编码、运动估计、目标跟踪、视频结构化分析等', doc_count: 1 }
 ]
 
 const docs = [
-  { resourceId: 1, userId: 1, courseId: 1, chapterId: 11, title: '第2章 数字图像处理基础.pptx', fileType: 'ppt', parseStatus: 1, chunkCount: 1, fileSize: 5242880, visibility: 1, auditStatus: 1, failReason: null, createTime: '2026-08-28 10:20:00' },
-  { resourceId: 2, userId: 1, courseId: 1, chapterId: 12, title: '第3章 图像增强与直方图均衡化.pdf', fileType: 'pdf', parseStatus: 1, chunkCount: 3, fileSize: 3145728, visibility: 1, auditStatus: 1, failReason: null, createTime: '2026-08-28 14:05:00' },
-  { resourceId: 3, userId: 1, courseId: 1, title: '第4章 图像复原(扫描版).pdf', fileType: 'pdf', parseStatus: 2, chunkCount: 0, fileSize: 8912896, visibility: 1, auditStatus: 1, failReason: '演示扫描件未解析', createTime: '2026-08-29 09:12:00' },
+  { resourceId: 1, userId: 2, courseId: 1, chapterId: 11, title: '第2章 数字图像处理基础.pptx', fileType: 'ppt', parseStatus: 1, chunkCount: 1, fileSize: 5242880, visibility: 1, auditStatus: 1, failReason: null, createTime: '2026-08-28 10:20:00' },
+  { resourceId: 2, userId: 2, courseId: 1, chapterId: 12, title: '第3章 图像增强与直方图均衡化.pdf', fileType: 'pdf', parseStatus: 1, chunkCount: 3, fileSize: 3145728, visibility: 1, auditStatus: 1, failReason: null, createTime: '2026-08-28 14:05:00' },
+  { resourceId: 3, userId: 2, courseId: 1, title: '第4章 图像复原(扫描版).pdf', fileType: 'pdf', parseStatus: 2, chunkCount: 0, fileSize: 8912896, visibility: 1, auditStatus: 1, failReason: '演示扫描件未解析', createTime: '2026-08-29 09:12:00' },
   { resourceId: 4, userId: 1, courseId: 2, chapterId: 21, title: '第5章 渲染管线与着色.docx', fileType: 'word', parseStatus: 1, chunkCount: 1, fileSize: 2097152, visibility: 1, auditStatus: 1, failReason: null, createTime: '2026-08-29 16:40:00' },
   { resourceId: 5, userId: 1, courseId: 3, chapterId: 31, title: '第6章 视频编码基础讲义.txt', fileType: 'txt', parseStatus: 0, chunkCount: 0, fileSize: 52480, visibility: 1, auditStatus: 1, failReason: null, createTime: '2026-08-30 10:02:00' }
 ]
@@ -414,7 +417,28 @@ async function route(method, url, params, body, headers) {
       ? { mastered: false, nextReviewTime: '2026-10-12 09:00:00' }
       : { mastered: false, nextReviewTime: '2026-10-09 21:00:00' }
   }
+  if (url === '/public/courses') return courses.filter(c => c.visibility === 1 && c.audit_status === 1).map(c => ({
+    courseId: c.course_id, courseName: c.course_name, subjectName: c.subject_name, description: c.description,
+    ownerName: '演示学习者', docCount: docs.filter(d => d.courseId === c.course_id && d.visibility === 1 && d.auditStatus === 1).length
+  }))
+  if (/^\/public\/courses\/\d+\/docs$/.test(url)) {
+    const id = Number(url.split('/')[3])
+    if (!courses.some(c => c.course_id === id && c.visibility === 1 && c.audit_status === 1)) throw new Error('课程未公开')
+    return docs.filter(d => d.courseId === id && d.visibility === 1 && d.auditStatus === 1).map(d => ({ ...d, ownerName: '演示学习者' }))
+  }
+  if (/^\/public\/docs\/\d+\/preview$/.test(url)) {
+    const resource = docs.find(d => d.resourceId === Number(url.split('/')[3]) && d.visibility === 1 && d.auditStatus === 1)
+    if (!resource || !courses.some(c => c.course_id === resource.courseId && c.visibility === 1 && c.audit_status === 1)) throw new Error('资料未公开')
+    return { resourceId: resource.resourceId, title: resource.title, ownerName: '演示学习者',
+      content: chunks.filter(c => c.resourceId === resource.resourceId).map(c => c.content).join('\n\n') }
+  }
   if (url === '/docs') return params.courseId ? docs.filter((d) => d.courseId === Number(params.courseId)) : docs
+  if (/^\/docs\/\d+\/reparse$/.test(url)) {
+    const resource = docs.find(d => d.resourceId === Number(url.split('/')[2]))
+    if (!resource) throw new Error('资料不存在')
+    if (resource.parseStatus !== 1) resource.failReason = '演示模式不执行文件解析，请在连接后端后重试。'
+    return resource
+  }
   if (/^\/docs\/\d+(\/file)?$/.test(url)) {
     const resource = docs.find((d) => d.resourceId === Number(url.split('/')[2]))
     if (!resource) throw new Error('资料不存在')
@@ -427,6 +451,16 @@ async function route(method, url, params, body, headers) {
   if (url === '/chat/favorites') return records.filter((r) => r.isFavorite === 1)
   if (url === '/chat/history') return records.filter((r) => !params.sessionId || r.sessionId === params.sessionId)
   if (url === '/chat/ask') {
+    if (body.courseId != null) {
+      const course = courses.find(c => c.course_id === body.courseId)
+      if (!course) throw new Error('课程不存在或无权限')
+      const scopedDocs = docs.filter(d => d.courseId === body.courseId && d.parseStatus === 1 && d.chunkCount > 0)
+      const scopedChunks = chunks.filter(c => scopedDocs.some(d => d.resourceId === c.resourceId)).slice(0, 2)
+      return { recordId: 129, answer: scopedChunks.length
+        ? '演示摘录：' + scopedChunks.map((c, i) => c.content + ` [${i + 1}]`).join('\n\n') : '知识库中暂无相关内容',
+      references: scopedChunks.map(c => ({ docId: c.resourceId, docTitle: scopedDocs.find(d => d.resourceId === c.resourceId).title,
+        snippet: c.content, chunkId: c.chunkId, page: c.pageNum })), elapsedMs: 0 }
+    }
     return { recordId: 129, answer, references: [source1, source2], elapsedMs: 3820 }
   }
   if (/^\/chat\/\d+\/favorite$/.test(url)) {

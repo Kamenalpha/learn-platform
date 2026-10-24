@@ -7,6 +7,7 @@
       </div>
       <span class="course-total">{{ courses.length }} 门课程</span>
     </header>
+    <p v-if="courseError" class="load-error" role="alert">{{ courseError }} <el-button link type="primary" @click="loadSubjects">重试</el-button></p>
 
     <div class="subject-bar">
       <span class="subject-caption">学科</span>
@@ -55,6 +56,15 @@
         </div>
       </div>
 
+      <div v-if="readyResources.length && canManageCourse" class="course-next water-deck">
+        <div><strong>资料已就绪，继续理解这门课</strong><p>{{ readyResources.length }} 份资料可用于检索，提问时限定在本课程。</p></div>
+        <div class="detail-actions">
+          <router-link :to="{ path: '/chat', query: { courseId: String(selectedCourse.course_id) } }" class="next-link">基于本课程提问 →</router-link>
+          <router-link :to="{ path: '/exam', query: { courseId: String(selectedCourse.course_id) } }" class="next-link">练习本课程 →</router-link>
+        </div>
+      </div>
+      <p v-if="resourceError" class="load-error" role="alert">{{ resourceError }} <el-button link type="primary" @click="loadCourseDetail">重试加载</el-button></p>
+      <p v-if="operationError" class="load-error" role="alert">{{ operationError }}</p>
       <div class="detail-grid">
         <section class="tree-card">
           <div class="sub-head"><h3>章节与知识点</h3><el-icon><Share /></el-icon></div>
@@ -86,6 +96,7 @@
                 <el-tooltip :content="row.failReason || ''" :disabled="!row.failReason">
                   <el-tag :type="statusTag(row.parseStatus)" size="small">{{ statusText(row.parseStatus) }}</el-tag>
                 </el-tooltip>
+                <p v-if="row.parseStatus === 2" class="parse-failure">{{ row.failReason || '未能提取有效文本，请检查文件后重试解析。' }}</p>
               </template>
             </el-table-column>
             <el-table-column prop="chunkCount" label="分块" width="76" />
@@ -94,7 +105,7 @@
                 <div class="doc-actions">
                   <el-button size="small" @click="preview(row)">预览</el-button>
                   <el-button size="small" @click="openFile(row)">原文件</el-button>
-                  <el-button size="small" type="primary" plain :loading="reparsing === row.resourceId" @click="reparse(row)">重解析</el-button>
+                  <el-button size="small" type="primary" plain :loading="reparsing === row.resourceId" :disabled="reparsing !== null && reparsing !== row.resourceId" @click="reparse(row)">{{ row.parseStatus === 2 ? '重试解析' : '重解析' }}</el-button>
                   <el-button size="small" type="danger" plain @click="removeDoc(row)">删除</el-button>
                 </div>
               </template>
@@ -140,19 +151,22 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Upload, ArrowLeft, ArrowRight, Collection, Document, Share } from '@element-plus/icons-vue'
 import { api } from '../api'
 import { useUserStore } from '../store/user'
 
 const userStore = useUserStore()
+const route = useRoute(), router = useRouter()
 const accept = '.pdf,.doc,.docx,.ppt,.pptx,.txt'
 
 const subjects = ref([])
 const courses = ref([])
 const activeSubject = ref('')
 const courseLoading = ref(false)
+const courseError = ref(''), resourceError = ref(''), operationError = ref('')
 
 const selectedCourse = ref(null)
 const resources = ref([])
@@ -171,16 +185,19 @@ const previewVisible = ref(false)
 const currentDoc = ref(null)
 const chunks = ref([])
 const reparsing = ref(null)
+const readyResources = computed(() => resources.value.filter(doc => doc.parseStatus === 1 && doc.chunkCount > 0))
 
 const visibleCourses = computed(() =>
   courses.value.filter((c) => String(c.subject_id) === activeSubject.value))
 
 const loadSubjects = async () => {
-  subjects.value = await api.listSubjects()
-  if (subjects.value.length) {
-    activeSubject.value = String(subjects.value[0].subjectId)
-  }
-  await loadCourses()
+  courseError.value = ''
+  try {
+    subjects.value = await api.listSubjects()
+    if (!activeSubject.value && subjects.value.length) activeSubject.value = String(subjects.value[0].subjectId)
+    await loadCourses()
+    await restoreCourse()
+  } catch { courseError.value = '课程加载失败，请检查连接后重试。' }
 }
 
 const loadCourses = async () => {
@@ -196,13 +213,16 @@ const onSubjectChange = () => {
   closeCourse()
 }
 
-const openCourse = async (c) => {
-  closeCourse()
+const openCourse = async (c, syncQuery = true) => {
+  closeCourse(false)
   selectedCourse.value = c
+  activeSubject.value = String(c.subject_id ?? activeSubject.value)
+  uploadCourseId.value = c.course_id
+  if (syncQuery) router.replace({ path: '/kb', query: { ...route.query, courseId: String(c.course_id) } })
   await loadCourseDetail()
 }
 
-const closeCourse = () => {
+const closeCourse = (syncQuery = true) => {
   courseVersion++
   selectedCourse.value = null
   resources.value = []
@@ -212,10 +232,34 @@ const closeCourse = () => {
   previewVisible.value = false
   currentDoc.value = null
   chunks.value = []
+  resourceError.value = ''
+  operationError.value = ''
+  if (syncQuery && route.query.courseId != null) {
+    const query = { ...route.query }; delete query.courseId
+    router.replace({ path: '/kb', query })
+  }
 }
 
+const restoreCourse = async () => {
+  const requested = route.query.courseId
+  if (requested == null) { if (selectedCourse.value) closeCourse(false); return }
+  if (String(selectedCourse.value?.course_id) === requested) return
+  const course = courses.value.find(item => String(item.course_id) === requested)
+  if (!course) {
+    closeCourse(false)
+    courseError.value = '该课程不存在或不在当前账号的课程列表中。'
+    return
+  }
+  courseError.value = ''
+  await openCourse(course, false)
+}
+watch(() => route.query.courseId, restoreCourse)
+
 const loadCourseDetail = async () => {
-  await Promise.all([loadResources(), loadChapters()])
+  const version = courseVersion
+  resourceError.value = ''
+  try { await Promise.all([loadResources(), loadChapters()]) }
+  catch { if (version === courseVersion) resourceError.value = '课程资料或章节加载失败，请重试。' }
 }
 
 const loadResources = async () => {
@@ -331,13 +375,16 @@ const doUpload = async () => {
   formData.append('courseId', courseId)
   try {
     const doc = await api.uploadDoc(formData)
-    ElMessage.success(doc.parseStatus === 1 ? '上传并解析成功' : '上传成功;解析失败可重新解析')
+    if (doc.parseStatus === 1 && doc.chunkCount > 0) ElMessage.success('上传并解析成功，可以开始课程提问')
+    else ElMessage.warning(doc.failReason || '资料已保存，但尚未解析成功，请在资料列表重试解析。')
     uploadVisible.value = false
     uploadFile.value = null
     uploadTitle.value = ''
     if (selectedCourse.value && String(selectedCourse.value.course_id) === String(courseId)) {
       await loadResources()
     }
+  } catch {
+    ElMessage.error('上传失败，已保留所选文件，请检查连接后重新上传。')
   } finally {
     uploading.value = false
   }
@@ -353,7 +400,7 @@ const preview = async (row) => {
   chunks.value = detail.chunks
   previewVisible.value = true
 }
-onBeforeUnmount(closeCourse)
+onBeforeUnmount(() => closeCourse(false))
 
 const openFile = async (row) => {
   try {
@@ -367,11 +414,20 @@ const openFile = async (row) => {
 }
 
 const reparse = async (row) => {
+  if (reparsing.value !== null) return
+  const version = courseVersion
   reparsing.value = row.resourceId
+  operationError.value = ''
   try {
     await api.reparseDoc(row.resourceId)
-    ElMessage.success('重新解析完成')
+    if (version !== courseVersion) return
     await loadResources()
+    if (version !== courseVersion) return
+    const updated = resources.value.find(doc => doc.resourceId === row.resourceId)
+    if (updated?.parseStatus === 1 && updated.chunkCount > 0) ElMessage.success('解析成功，可以开始课程提问')
+    else operationError.value = updated?.failReason || '仍未解析出有效文本，请检查文件或更换文字版资料后重试。'
+  } catch {
+    if (version === courseVersion) operationError.value = '重新解析失败，资料已保留，请稍后点击“重试解析”。'
   } finally {
     reparsing.value = null
   }
@@ -456,6 +512,11 @@ onMounted(async () => {
 
 <style scoped>
 .kb-root { min-height: 100%; }
+.course-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; padding: 20px; margin-bottom: 20px; }
+.course-next p { margin: 6px 0 0; font-size: 13px; color: var(--ink-2); }
+.next-link { color: var(--accent-strong); padding: 10px 0; font-size: 14px; font-weight: 600; }
+.load-error,.parse-failure { color: var(--el-color-danger); font-size: 13px; line-height: 1.6; }
+.parse-failure { margin: 5px 0 0; overflow-wrap: anywhere; font-size: 11px; }
 .kb-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 28px; }
 .heading-copy { display: flex; align-items: center; gap: 16px; min-width: 0; }
 .heading-icon { display: grid; place-items: center; flex-shrink: 0; width: 48px; height: 48px; border-radius: 14px; color: var(--accent-strong); background: var(--accent-wash-2); font-size: 25px; }

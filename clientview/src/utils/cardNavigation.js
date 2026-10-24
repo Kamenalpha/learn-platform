@@ -1,121 +1,124 @@
-import gsap from 'gsap'
 import { nextTick } from 'vue'
 import { motionEnabled } from './motionFx'
 
-// 一层转场跨越公开页与嵌套路由。路由守卫仍决定实际目的地。
-export function installCardNavigation(router, layer) {
-  let busy = false
-  let ghost = null
-  let tween = null
+// 浏览器保留整页快照，路由仍由 Vue Router 决定；不复制 DOM，也不拦截链接。
+export function installCardNavigation(router) {
+  const root = document.documentElement
+  let active = null
   let released = false
-  let finishTween = null
-  let run = 0
+  let pendingHistory = null
+  const directions = new WeakMap()
 
-  const cleanup = () => {
-    run++
-    tween?.kill()
-    tween = null
-    finishTween?.()
-    finishTween = null
-    ghost?.remove()
-    ghost = null
-    busy = false
-    document.documentElement.classList.toggle('card-entering', false)
+  function clearClasses() {
+    root.classList.remove('page-turning', 'page-turn-back', 'page-turn-compact')
   }
-  const animate = (el, values) => !el || !motionEnabled() ? Promise.resolve() : new Promise(resolve => {
-    finishTween = resolve
-    tween = gsap.to(el, { ...values, onComplete: () => {
-      finishTween = null
-      resolve()
-    } })
+  function cancel(state = active) {
+    if (!state) return
+    state.cancelled = true
+    // skipTransition 仍会调用更新回调，两个等待都必须放行，不能卡住导航。
+    state.releaseGuard?.()
+    state.releaseRender?.()
+    clearTimeout(state.layoutTimer)
+    state.releaseLayout?.()
+    state.transition?.skipTransition()
+    if (active === state) { active = null; clearClasses() }
+  }
+  function focusPage(state) {
+    if (state.cancelled || released || router.currentRoute.value.fullPath !== state.to.fullPath) return
+    const focused = document.activeElement
+    if (focused?.matches('input, textarea, select, [contenteditable="true"], [role="dialog"] *')) return
+    const surface = document.querySelector('#workspace-content, main, [data-page-surface]')
+    if (!surface) return
+    if (!surface.hasAttribute('tabindex')) surface.setAttribute('tabindex', '-1')
+    surface.focus({ preventScroll: true })
+  }
+
+  const offHistory = router.options.history.listen((to, _from, info) => {
+    pendingHistory = { fullPath: to, direction: info.direction }
   })
-  const stopMotion = () => {
-    if (motionEnabled()) return
-    tween?.kill()
-    tween = null
-    finishTween?.()
-    finishTween = null
-    ghost?.remove()
-    ghost = null
-    document.documentElement.classList.toggle('card-entering', false)
-  }
+  const offBefore = router.beforeEach((to) => {
+    // 在旧导航取消回调运行前消费历史方向，避免它覆盖这次返回的方向。
+    directions.set(to, pendingHistory?.fullPath === to.fullPath ? pendingHistory.direction : 'forward')
+    pendingHistory = null
+    cancel()
+  })
+  const offResolve = router.beforeResolve((to, from) => {
+    const backward = directions.get(to) === 'back'
+    if (released || !from.matched.length || to.path === from.path || document.hidden ||
+        !motionEnabled() || typeof document.startViewTransition !== 'function') return
 
-  async function enter(event) {
-    const link = event.target instanceof Element && event.target.closest('a[data-card-link]')
-    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
-        event.shiftKey || event.altKey || link.hasAttribute('download') ||
-        (link.target && link.target !== '_self')) return
-    const url = new URL(link.href, window.location.href)
-    if (url.origin !== window.location.origin) return
-    const to = url.pathname + url.search + url.hash
-    const startRoute = router.currentRoute.value.fullPath
-    if (to === startRoute) return
-    event.preventDefault()
-    if (busy) return
-    busy = true
-    const ticket = ++run
+    const state = { to, cancelled: false }
+    active = state
+    root.classList.add('page-turning')
+    root.classList.toggle('page-turn-back', backward)
+    root.classList.toggle('page-turn-compact', to.matched.length > 1 && from.matched.length > 1)
+    const rendered = new Promise(resolve => { state.releaseRender = resolve })
+    return new Promise(resolve => {
+      state.releaseGuard = resolve
+      try {
+        state.transition = document.startViewTransition(async () => {
+          // 旧快照就绪才提交路由，afterEach 再放行新快照；不能在这里再次 push。
+          state.releaseGuard()
+          await rendered
+        })
+        state.transition.ready.catch(() => { cancel(state) })
+        state.transition.finished.then(() => {
+          if (active !== state) return
+          active = null
+          clearClasses()
+          focusPage(state)
+        }, () => { cancel(state) })
+      } catch {
+        // 不支持的嵌入环境或快照异常只跳过装饰，仍完成真实导航。
+        cancel(state)
+      }
+    })
+  })
+  const offAfter = router.afterEach(async (to, _from, failure) => {
+    // 重复导航或前置守卫取消可能不经过本 beforeEach，只清理它自己的待消费方向。
+    if (!directions.has(to) && pendingHistory?.fullPath === to.fullPath) pendingHistory = null
+    const state = active
+    if (!state || state.to !== to) return
+    if (failure) { cancel(state); return }
     try {
-      if (!motionEnabled()) {
-        await router.push(to)
-        return
-      }
-      const from = link.getBoundingClientRect()
-      if (!from.width || !from.height) {
-        await router.push(to)
-        return
-      }
-      ghost = document.createElement('div')
-      ghost.className = 'card-transition-surface'
-      ghost.style.width = `${from.width}px`
-      ghost.style.height = `${from.height}px`
-      const title = document.createElement('p')
-      title.className = 'card-transition-title'
-      title.textContent = link.querySelector('[data-card-title]')?.textContent || '学习空间'
-      ghost.append(title)
-      layer.append(ghost)
-      document.documentElement.classList.toggle('card-entering', true)
-      gsap.set(ghost, { x: from.left, y: from.top })
-      // 先承接按压，再让新页面在卡片下直接渲染；不等接口返回才放行。
-      await animate(ghost, { scaleX: .985, scaleY: .985, duration: .1 })
-      if (released || ticket !== run || router.currentRoute.value.fullPath !== startRoute) return
-      const failure = await router.push(to)
-      if (failure || released || ticket !== run) return
-      const destination = router.currentRoute.value.fullPath
       await nextTick()
-      if (released || ticket !== run || router.currentRoute.value.fullPath !== destination) return
-      const surface = document.querySelector('[data-page-surface]') || document.querySelector('main')
-      const target = surface?.getBoundingClientRect()
-      if (!target || !target.width || !target.height) return
-      const height = Math.min(target.height, window.innerHeight - Math.max(0, target.top))
-      if (height <= 0) return
-      title.style.opacity = '0'
-      await animate(ghost, {
-        x: target.left, y: Math.max(0, target.top),
-        scaleX: target.width / from.width,
-        scaleY: height / from.height,
-        duration: .32, ease: 'power3.inOut'
+      if (active !== state) return
+      // 让当前同步 scrollBehavior 的微任务完成，保留返回位置。
+      // 原生快照更新期间渲染暂停，不能等待 requestAnimationFrame，否则会互等。
+      await new Promise(resolve => {
+        state.releaseLayout = resolve
+        state.layoutTimer = setTimeout(resolve, 0)
       })
-      if (released || ticket !== run || router.currentRoute.value.fullPath !== destination) return
-      await animate(ghost, { opacity: 0, duration: .16, ease: 'power2.out' })
-      if (released || ticket !== run || router.currentRoute.value.fullPath !== destination) return
-      surface.setAttribute('tabindex', '-1')
-      surface.focus({ preventScroll: true })
-    } catch (error) {
-      // 路由错误由 router.onError 处理。此处只确保页面不会被临时图层留住。
-      console.error('卡片导航失败', error)
+      if (active !== state) return
+      // 新快照使用内容入场后的状态，避免放大结束时标题/卡片才突然出现。
+      const content = document.querySelector('.app-content')
+      for (const animation of content?.getAnimations({ subtree: true }) || []) {
+        if (animation.effect?.getTiming().iterations !== Infinity) {
+          try { animation.finish() } catch { /* 无有限结束点的动画保留原状态。 */ }
+        }
+      }
     } finally {
-      if (ticket === run) cleanup()
+      state.releaseRender()
     }
-  }
+  })
+  const offError = router.onError((_error, to) => {
+    if (!to || (!directions.has(to) && pendingHistory?.fullPath === to.fullPath)) pendingHistory = null
+    if (!to || active?.to === to) cancel()
+  })
+  const stopMotion = () => { if (!motionEnabled()) cancel() }
+  const hide = () => { if (document.hidden) cancel() }
+  const resize = () => { cancel() }
 
-  document.addEventListener('click', enter, true)
-  window.addEventListener('popstate', cleanup)
   window.addEventListener('motionchange', stopMotion)
+  document.addEventListener('visibilitychange', hide)
+  window.addEventListener('resize', resize)
   return () => {
     released = true
-    document.removeEventListener('click', enter, true)
-    window.removeEventListener('popstate', cleanup)
+    pendingHistory = null
+    offBefore(); offResolve(); offAfter(); offError(); offHistory()
     window.removeEventListener('motionchange', stopMotion)
-    cleanup()
+    document.removeEventListener('visibilitychange', hide)
+    window.removeEventListener('resize', resize)
+    cancel()
   }
 }

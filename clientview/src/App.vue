@@ -2,11 +2,9 @@
   <WaterBackground />
   <RouteProgress />
   <div class="app-content">
-    <!-- 学习空间内的子路由共用一个 key，由 MainLayout 自己负责模块间转场 -->
+    <!-- 工作台共用实例；整页转场统一由路由控制器负责。 -->
     <router-view v-slot="{ Component, route }">
-      <transition name="route-fade">
-        <component :is="Component" :key="route.matched.length > 1 ? 'workspace' : route.path" />
-      </transition>
+      <component :is="Component" :key="route.matched.length > 1 ? 'workspace' : route.path" />
     </router-view>
   </div>
   <CardTransition />

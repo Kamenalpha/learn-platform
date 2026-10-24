@@ -20,12 +20,25 @@
 
     <!-- 右侧消息区 -->
     <div class="chat-main water-deck">
-      <header class="chat-toolbar"><h2>知识问答</h2><p>基于你的课程资料回答，并提供可追溯的来源。</p></header>
+      <header class="chat-toolbar">
+        <h2>知识问答</h2><p>检索范围：{{ scopeLabel }}。回答附带实际使用的资料来源。</p>
+        <div class="scope-controls">
+          <el-select :model-value="courseId" aria-label="选择提问课程范围" :disabled="scopeLoading" @change="changeScope">
+            <el-option label="我的全部课程" :value="0" />
+            <el-option v-for="course in courses" :key="course.course_id" :label="course.course_name" :value="course.course_id" />
+          </el-select>
+          <router-link :to="uploadTarget">管理课程资料</router-link>
+        </div>
+        <p v-if="historyScopeNotice" class="scope-note">历史记录未保存当时的课程范围。继续提问将使用上方所选范围。</p>
+        <p v-if="scopeError" role="alert" class="stream-error">{{ scopeError }} <el-button link @click="loadScope">重试</el-button></p>
+      </header>
       <div ref="msgListRef" class="msg-list">
         <div v-if="messages.length === 0" class="empty-tip">
-          <h3>从一个问题开始</h3>
-          <p>选择下方问题，或输入你想弄清楚的课程知识点。</p>
-          <el-space wrap>
+          <h3>{{ scopeLoaded && !readyDocs.length ? '先准备可检索的课程资料' : '从一个问题开始' }}</h3>
+          <p v-if="scopeLoaded && !readyDocs.length">当前范围还没有解析成功的资料。上传教材并完成解析后，就可以基于资料提问。</p>
+          <p v-else>选择下方问题，或输入你想弄清楚的课程知识点。</p>
+          <router-link v-if="scopeLoaded && !readyDocs.length" :to="uploadTarget" class="upload-entry">去上传或处理资料 →</router-link>
+          <el-space v-else wrap>
             <el-button v-for="q in sampleQuestions" :key="q" class="sample" plain @click="quickAsk(q)">{{ q }}</el-button>
           </el-space>
         </div>
@@ -79,7 +92,7 @@
           placeholder="输入你的问题,Ctrl+Enter 发送"
           @keydown.ctrl.enter.prevent="send"
         />
-        <el-button type="primary" :loading="asking" class="send-button" @click="send">
+        <el-button type="primary" :loading="asking" :disabled="scopeLoading || !!scopeError || (scopeLoaded && !readyDocs.length)" class="send-button" @click="send">
           发送
         </el-button>
       </div>
@@ -91,12 +104,26 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import CitationDrawer from '../components/CitationDrawer.vue'
 import { splitCitations } from '../utils/citations'
 import { api } from '../api'
+import { useUserStore } from '../store/user'
 
 const sessions = ref([])
+const route = useRoute(), router = useRouter()
+const user = useUserStore()
+const courses = ref([]), courseId = ref(0), scopeDocs = ref([])
+const scopeLoading = ref(false), scopeLoaded = ref(false), scopeError = ref('')
+const historyScopeNotice = ref(false)
+let scopeVersion = 0, scopeLoadVersion = 0, scopeSelectionVersion = 0
+const readyDocs = computed(() => scopeDocs.value.filter(doc => doc.parseStatus === 1 && doc.chunkCount > 0 &&
+  courses.value.some(course => Number(course.course_id) === Number(doc.courseId))))
+const scopeLabel = computed(() => courseId.value
+  ? (courses.value.find(course => course.course_id === courseId.value)?.course_name || '所选课程')
+  : '我的全部课程')
+const uploadTarget = computed(() => ({ path: '/kb', query: courseId.value ? { courseId: String(courseId.value) } : {} }))
 const sessionId = ref('')
 const messages = ref([])
 const input = ref('')
@@ -115,23 +142,88 @@ const cancelRequest = () => {
   citeVisible.value = false
 }
 
-const sampleQuestions = [
-  '什么是进程?进程和程序有什么区别?',
-  '导数的定义是什么?变化率怎么理解?',
-  '英语段落写作的主题句怎么写?'
-]
+const sampleQuestions = computed(() => readyDocs.value.slice(0, 3).map(doc =>
+  `请根据《${doc.title.replace(/\.[^.]+$/, '')}》解释主要知识点，并标出资料依据。`))
 
 const newSession = () => {
   cancelRequest()
   sessionId.value = crypto.randomUUID()
   messages.value = []
+  historyScopeNotice.value = false
 }
 
+const loadScopeDocs = async () => {
+  const version = ++scopeVersion
+  scopeLoading.value = true
+  scopeLoaded.value = false
+  scopeDocs.value = []
+  try {
+    const docs = await api.listDocs(courseId.value || undefined)
+    if (version !== scopeVersion) return
+    scopeDocs.value = docs
+    scopeLoaded.value = true
+    scopeError.value = ''
+  } catch {
+    if (version === scopeVersion) scopeError.value = '课程资料加载失败，暂时无法确认提问范围。'
+  } finally {
+    if (version === scopeVersion) scopeLoading.value = false
+  }
+}
+const changeScope = async (id) => {
+  if (id && !courses.value.some(course => course.course_id === id)) return
+  scopeSelectionVersion++
+  courseId.value = id || 0
+  scopeError.value = ''
+  newSession()
+  if (route.path === '/chat') {
+    const query = { ...route.query }
+    if (courseId.value) query.courseId = String(courseId.value)
+    else delete query.courseId
+    router.replace({ path: '/chat', query })
+  }
+  await loadScopeDocs()
+}
+const restoreScope = async () => {
+  const requested = route.query.courseId
+  const course = courses.value.find(item => String(item.course_id) === requested)
+  if (requested != null && !course) {
+    cancelRequest()
+    scopeVersion++
+    scopeDocs.value = []
+    scopeLoaded.value = false
+    scopeLoading.value = false
+    scopeError.value = '这门课程不在你的可提问范围内，请选择自己的课程。'
+    return
+  }
+  const id = course?.course_id || 0
+  if (courseId.value !== id) { courseId.value = id; newSession() }
+  await loadScopeDocs()
+}
+const loadScope = async () => {
+  const version = ++scopeLoadVersion
+  const selection = scopeSelectionVersion
+  scopeLoading.value = true
+  try {
+    const list = await api.listCourses()
+    if (version !== scopeLoadVersion) return
+    courses.value = list.filter(course => user.isAdmin || Number(course.owner_id) === Number(user.userInfo?.userId))
+    if (selection === scopeSelectionVersion) await restoreScope()
+    else await loadScopeDocs()
+  } catch { if (version === scopeLoadVersion) scopeError.value = '课程范围加载失败，请重试。' }
+  finally { if (version === scopeLoadVersion) scopeLoading.value = false }
+}
+watch(() => route.query.courseId, () => {
+  const requested = route.query.courseId
+  if (String(courseId.value || '') !== String(requested || '')) restoreScope()
+})
+
 const openSession = async (id) => {
+  changeScope(0)
   cancelRequest()
   const version = sessionVersion
   sessionId.value = id
   messages.value = []
+  historyScopeNotice.value = true
   const records = await api.history(id)
   if (version !== sessionVersion) return
   for (const r of records) {
@@ -154,7 +246,7 @@ const quickAsk = (q) => {
 
 const send = async () => {
   const question = input.value.trim()
-  if (!question || asking.value) return
+  if (!question || asking.value || scopeLoading.value || scopeError.value || (scopeLoaded.value && !readyDocs.value.length)) return
   if (!sessionId.value) sessionId.value = crypto.randomUUID()
   input.value = ''
   messages.value.push({ role: 'user', content: question })
@@ -164,6 +256,7 @@ const send = async () => {
   messages.value.push(msg)
   scrollBottom()
   const context = sessionId.value
+  const request = { sessionId: context, question, ...(courseId.value ? { courseId: courseId.value } : {}) }
   const version = sessionVersion
   const controller = new AbortController()
   activeRequest = controller
@@ -171,7 +264,7 @@ const send = async () => {
   let outcome = null
   try {
     outcome = await api.askStream(
-      { sessionId: context, question },
+      request,
       (type, data) => {
         if (version !== sessionVersion || completed) return
         if (type === 'refs') {
@@ -205,7 +298,7 @@ const send = async () => {
   if (version !== sessionVersion) return
   if (!completed && !msg.content && outcome?.fallbackAllowed) {
     try {
-      const resp = await api.ask({ sessionId: context, question })
+      const resp = await api.ask(request)
       if (version !== sessionVersion) return
       msg.content = resp.answer
       msg.references = resp.references
@@ -265,12 +358,17 @@ const formatTime = (t) => (t ? String(t).replace('T', ' ').slice(5, 16) : '')
 onMounted(() => {
   newSession()
   loadSessions()
+  loadScope()
 })
-onBeforeUnmount(cancelRequest)
+onBeforeUnmount(() => { scopeVersion++; scopeLoadVersion++; cancelRequest() })
 </script>
 
 <style scoped>
 .stream-error { margin-top: 8px; color: var(--el-color-danger); font-size: 13px; }
+.scope-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.scope-controls .el-select { width: min(250px, 100%); }
+.scope-controls a,.upload-entry { color: var(--accent-strong); font-size: 13px; }
+.scope-note { font-size: 12px; color: var(--ink-3); }
 .chat-wrap {
   display: flex;
   gap: 24px;

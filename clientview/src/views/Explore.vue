@@ -10,9 +10,10 @@
         <el-input v-model="keyword" size="large" placeholder="搜索公开课程或教材" clearable><template #prefix><el-icon><Search /></el-icon></template></el-input>
       </section>
       <section class="library">
-        <div class="library-head"><div><h2>公开教材库</h2><p>已收录 {{ visibleCourses.length }} 门公开课程,均由学习者上传并自主公开</p></div><el-button text type="primary" @click="login">上传自己的资料需登录 <el-icon><Right /></el-icon></el-button></div>
+        <div class="library-head"><div><h2>公开教材库</h2><p>已收录 {{ visibleCourses.length }} 门公开课程，均已通过公开审核</p></div><el-button text type="primary" @click="upload">{{ loggedIn ? '管理我的资料' : '上传自己的资料' }} <el-icon><Right /></el-icon></el-button></div>
+        <p v-if="listError" role="alert" class="load-error">{{ listError }} <el-button link type="primary" @click="loadCourses">重试</el-button></p>
         <div class="filter-row"><el-button v-for="item in filters" :key="item" :class="{ 'on-water': filter !== item }" :type="filter === item ? 'primary' : ''" round @click="filter = item">{{ item }}</el-button></div>
-        <div class="course-grid">
+        <div class="course-grid" v-loading="loading">
           <article v-for="course in visibleCourses" :key="course.name" class="public-course water-deck ui-fx" role="button" tabindex="0"
                    :aria-label="'浏览课程：' + course.name" @click="openCourse(course)"
                    @keydown.enter.self="openCourse(course)" @keydown.space.self.prevent="openCourse(course)">
@@ -23,7 +24,7 @@
             <el-button type="primary" plain @click.stop="openCourse(course)">浏览教材 <el-icon><Right /></el-icon></el-button>
           </article>
         </div>
-        <el-empty v-if="!visibleCourses.length" description="还没有公开课程,登录上传资料并设为公开,让更多人看到" />
+        <el-empty v-if="!loading && !listError && !visibleCourses.length" description="暂无符合条件的公开课程" />
       </section>
 
       <!-- 版权声明:公开内容注明来源与公开人,如若侵权可联系删除 -->
@@ -37,48 +38,52 @@
         </p>
       </section>
 
-      <section class="guest-notice"><div><el-icon><Lock /></el-icon><h2>登录后，建立你的专属学习空间</h2><p>上传资料、使用 AI 问答、制定计划、参加模拟考试，以及记录你的学习成长。浏览公开内容无需登录。</p></div><el-button type="primary" size="large" @click="login">登录 / 注册</el-button></section>
+      <section v-if="!loggedIn" class="guest-notice"><div><el-icon><Lock /></el-icon><h2>登录后，建立你的专属学习空间</h2><p>上传自己的资料、使用知识问答并记录学习进度。登录后会回到当前公开阅读位置。</p></div><el-button type="primary" size="large" @click="login">登录 / 注册</el-button></section>
     </main>
-    <el-drawer v-model="drawer" :title="selected?.name || '公开教材'" size="min(600px, 92vw)"><p class="drawer-intro">以下资料可供游客阅读。资料由用户上传并公开,版权归原作者所有,如若侵权可联系删除。登录后可收藏资料、进行智能问答与制定学习计划。</p><div v-if="docsLoading" class="drawer-loading"><el-icon class="is-loading"><Loading /></el-icon></div><div v-for="doc in selected?.docs || []" :key="doc.title" class="doc-item"><div><el-icon><Document /></el-icon><strong>{{ doc.title }}</strong><p>{{ doc.summary }}</p></div><el-button type="primary" plain @click="read(doc)">阅读</el-button></div></el-drawer>
-    <el-dialog v-model="reader" :title="currentDoc?.title" width="min(700px, 92vw)">
+    <el-drawer v-model="drawer" :title="selected?.name || '公开教材'" size="min(600px, 92vw)" @close="closeCourse">
+      <p class="drawer-intro">公开资料可直接阅读，版权归原作者所有。知识问答使用你自己的课程资料。</p>
+      <p v-if="docsError" role="alert" class="load-error">{{ docsError }} <el-button link @click="openCourse(selected, false)">重试</el-button></p>
+      <div v-if="docsLoading" class="drawer-loading"><el-icon class="is-loading"><Loading /></el-icon></div>
+      <div v-for="doc in selected?.docs || []" :key="doc.resourceId" class="doc-item"><div><el-icon><Document /></el-icon><strong>{{ doc.title }}</strong><p>{{ doc.summary }}</p></div><el-button type="primary" plain @click="read(doc)">阅读</el-button></div>
+      <el-empty v-if="!docsLoading && !docsError && !selected?.docs?.length" description="当前没有可阅读的公开资料" />
+    </el-drawer>
+    <el-dialog v-model="reader" :title="currentDoc?.title" width="min(700px, 92vw)" @close="closeReader">
       <p class="reading-source" v-if="currentDoc?.ownerName">上传公开：{{ currentDoc.ownerName }} · 内容版权归原作者所有</p>
-      <p class="reading-content">{{ currentDoc?.content }}</p>
-      <template #footer><el-button @click="reader = false">关闭</el-button><el-button type="primary" @click="login">登录后继续学习</el-button></template>
+      <p v-if="readingError" role="alert" class="load-error">{{ readingError }} <el-button link @click="read(currentDoc, false)">重试</el-button></p>
+      <p class="reading-content" v-loading="reading">{{ currentDoc?.content }}</p>
+      <template #footer><el-button @click="closeReader">关闭</el-button><el-button v-if="!loggedIn" type="primary" @click="login">登录并保留阅读位置</el-button><el-button v-else type="primary" @click="upload">进入我的知识库</el-button></template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Collection, Document, InfoFilled, Loading, Lock, Monitor, Right, Search } from '@element-plus/icons-vue'
 import { api } from '../api'
 import PublicHeader from '../components/PublicHeader.vue'
+import { useUserStore } from '../store/user'
 
-const router = useRouter(); const keyword = ref(''); const filter = ref('全部')
+const router = useRouter(), route = useRoute(), user = useUserStore()
+const loggedIn = computed(() => !!user.token)
+const keyword = ref(''); const filter = ref('全部')
 const drawer = ref(false); const reader = ref(false); const selected = ref(null); const currentDoc = ref(null)
-const docsLoading = ref(false)
+const docsLoading = ref(false), loading = ref(false), reading = ref(false)
+const listError = ref(''), docsError = ref(''), readingError = ref('')
+let docsVersion = 0, readingVersion = 0, selectionVersion = 0, alive = true
 
 const iconFor = (subject) => ({ '计算机': Monitor, '计算机类': Monitor, '数学': Collection, '数学类': Collection, '语言': Document, '语言类': Document }[subject] || Collection)
 const colorFor = (i) => ['blue', 'steel', 'orange', 'green'][i % 4]
 
-// 内置示例:无后端/演示模式时的兜底,展示公开资源栏目形态
-const doc = (title, summary, content) => ({ title, summary, content })
-const fallbackCourses = [
-  { name:'数字图像处理', subject:'计算机', color:'blue', icon:Monitor, ownerName:'示例用户', docCount:2, description:'从图像变换到增强、分割与特征提取的基础课程。', docs:[doc('图像增强与直方图均衡化','PDF · 已解析','图像增强用于改善图像视觉效果，常见方法包括空间域增强与频率域增强。直方图均衡化通过灰度累积分布函数拉伸图像的动态范围，从而提升整体对比度。'), doc('数字图像处理基础','课件 · 已解析','本教材介绍数字图像的基本表示、采样与量化，以及常用的灰度变换方法。')] },
-  { name:'计算机图形学', subject:'计算机', color:'steel', icon:Collection, ownerName:'示例用户', docCount:1, description:'了解几何造型、图形绘制管线和真实感渲染。', docs:[doc('渲染管线与着色','Word · 已解析','图形渲染管线通常包括应用程序、几何处理与光栅化三个阶段。') ] },
-  { name:'高等数学', subject:'数学', color:'orange', icon:Collection, ownerName:'示例用户', docCount:2, description:'函数、极限、微积分与常微分方程的系统学习。', docs:[doc('函数与极限导读','PDF · 已解析','极限用于描述变量无限接近某个值时函数的变化趋势，是微积分的基础概念。'), doc('导数与微分','课件 · 已解析','导数表示函数在某一点的瞬时变化率，可用于研究函数的单调性与极值。')] },
-  { name:'大学英语', subject:'语言', color:'green', icon:Document, ownerName:'示例用户', docCount:1, description:'词汇、阅读与写作技巧的公开学习资料。', docs:[doc('学术阅读策略','PDF · 已解析','学术阅读应先快速识别文章主题和结构，再围绕关键论点进行精读与笔记。')] }
-]
-
-const courses = ref(fallbackCourses)
-
-// 公开课程来自用户上传并公开(visibility=1);接口失败或空时回退到内置示例
-onMounted(async () => {
+const courses = ref([])
+const loadCourses = async () => {
+  if (loading.value) return
+  loading.value = true
+  listError.value = ''
   try {
     const list = await api.publicCourses()
-    if (Array.isArray(list) && list.length) {
-      courses.value = list.map((c, i) => ({
+    if (!alive) return
+    courses.value = (list || []).map((c, i) => ({
         id: c.courseId,
         name: c.courseName,
         description: c.description || '暂无简介',
@@ -88,10 +93,11 @@ onMounted(async () => {
         icon: iconFor(c.subjectName),
         color: colorFor(i),
         docs: null
-      }))
-    }
-  } catch (e) { /* 保持内置示例 */ }
-})
+    }))
+    await restoreSelection()
+  } catch { if (alive) listError.value = '公开课程加载失败，请检查连接后重试。' }
+  finally { loading.value = false }
+}
 
 const filters = computed(() => ['全部', ...new Set(courses.value.map((c) => c.subject))])
 const visibleCourses = computed(() =>
@@ -99,52 +105,114 @@ const visibleCourses = computed(() =>
     (filter.value === '全部' || c.subject === filter.value) &&
     `${c.name}${c.description}`.toLowerCase().includes(keyword.value.toLowerCase())))
 
-async function openCourse(course) {
+const updateQuery = (courseId, resourceId) => {
+  const query = { ...route.query }
+  if (courseId) query.courseId = String(courseId); else delete query.courseId
+  if (resourceId) query.resourceId = String(resourceId); else delete query.resourceId
+  router.replace({ path: '/explore', query })
+}
+
+async function openCourse(course, syncQuery = true) {
+  if (!course) return
+  const version = ++docsVersion
+  readingVersion++
   selected.value = course
   drawer.value = true
+  reader.value = false
+  currentDoc.value = null
+  docsError.value = ''
+  docsLoading.value = false
+  if (syncQuery) updateQuery(course.id)
   if (course.id && !course.docs) {
     docsLoading.value = true
     try {
       const docs = await api.publicCourseDocs(course.id)
+      if (version !== docsVersion) return
       course.docs = (docs || []).map((d) => ({
         title: d.title,
         summary: `${(d.fileType || '文件').toUpperCase()} · ${d.chunkCount ?? 0} 个知识块 · 由 ${d.ownerName} 公开`,
         resourceId: d.resourceId
       }))
     } catch (e) {
-      course.docs = []
+      if (version === docsVersion) docsError.value = '公开资料加载失败，可稍后重试。'
     } finally {
-      docsLoading.value = false
+      if (version === docsVersion) docsLoading.value = false
     }
   }
 }
 
-async function read(docItem) {
-  currentDoc.value = { title: docItem.title, content: '', ownerName: '' }
+async function read(docItem, syncQuery = true) {
+  if (!docItem?.resourceId) return
+  const version = ++readingVersion
+  currentDoc.value = { ...docItem, content: '', ownerName: '' }
   reader.value = true
-  if (docItem.resourceId) {
+  reading.value = true
+  readingError.value = ''
+  if (syncQuery) updateQuery(selected.value?.id, docItem.resourceId)
     try {
       const data = await api.publicDocPreview(docItem.resourceId)
+      if (version !== readingVersion) return
       currentDoc.value = {
+        resourceId: docItem.resourceId,
         title: data.title || docItem.title,
         ownerName: data.ownerName || '',
         content: data.content || '该资料暂无可试读文本(可能尚未解析完成)。'
       }
     } catch (e) {
-      currentDoc.value.content = '内容加载失败，请稍后重试。'
+      if (version === readingVersion) readingError.value = '内容加载失败，资料可能已取消公开，请重试。'
+    } finally {
+      if (version === readingVersion) reading.value = false
     }
-    return
-  }
-  currentDoc.value = { title: docItem.title, content: docItem.content, ownerName: '' }
 }
 
-const login = () => router.push({ path:'/login', query:{ tab:'login' } })
+const closeReader = () => {
+  const id = currentDoc.value?.resourceId
+  readingVersion++
+  reader.value = false
+  currentDoc.value = null
+  reading.value = false
+  if (id != null && String(id) === route.query.resourceId) updateQuery(selected.value?.id)
+}
+const closeCourse = () => {
+  docsVersion++; selectionVersion++
+  selected.value = null; drawer.value = false; docsLoading.value = false
+  closeReader()
+  if (route.query.courseId != null) updateQuery()
+}
+const restoreSelection = async () => {
+  const version = ++selectionVersion
+  const id = route.query.courseId
+  if (id == null) {
+    docsVersion++; readingVersion++
+    selected.value = null; currentDoc.value = null; drawer.value = false; reader.value = false
+    return
+  }
+  const course = courses.value.find(item => String(item.id) === id)
+  if (!course) { listError.value = '该公开课程暂时不可用，请选择其他课程。'; return }
+  if (selected.value?.id !== course.id) await openCourse(course, false)
+  if (version !== selectionVersion) return
+  const resourceId = route.query.resourceId
+  if (resourceId == null) { reader.value = false; currentDoc.value = null; return }
+  if (String(currentDoc.value?.resourceId) === resourceId) return
+  const item = course.docs?.find(doc => String(doc.resourceId) === resourceId)
+  if (item) await read(item, false)
+  else docsError.value = '该资料已不可公开阅读，请选择其他资料。'
+}
+watch(() => [route.query.courseId, route.query.resourceId], () => { if (!loading.value) restoreSelection() })
+const login = () => router.push({ path: '/login', query: { returnTo: router.resolve({
+  path: '/explore', query: { ...route.query, ...(selected.value?.id ? { courseId: String(selected.value.id) } : {}),
+    ...(currentDoc.value?.resourceId ? { resourceId: String(currentDoc.value.resourceId) } : {}) }
+}).fullPath } })
+const upload = () => router.push('/kb')
+onMounted(loadCourses)
+onBeforeUnmount(() => { alive = false; docsVersion++; readingVersion++; selectionVersion++ })
 </script>
 
 <style scoped>
 /* 水上的文字用 --on-water 一组 token(水体是深色,所以它们是浅色)。
    写 --on-water 而不是直接写 --paper,是为了让这一页将来换水层时文字自动跟着走。 */
 .explore-page { min-height: 100%; background: transparent; color: var(--on-water); }
+.load-error { color: var(--el-color-danger); font-size: 13px; line-height: 1.7; }
 
 /* 内容抬到场景层之上(场景是 fixed + z-index:0,默认会盖住静态流内内容) */
 .explore-page > .sink { position: relative; z-index: 1; }

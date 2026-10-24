@@ -77,6 +77,7 @@ import { ElMessage } from 'element-plus'
 import { api } from '../api'
 import { useUserStore } from '../store/user'
 import PublicHeader from '../components/PublicHeader.vue'
+import { safeReturnTo } from '../router'
 
 const router = useRouter()
 const route = useRoute()
@@ -91,6 +92,7 @@ watch(() => route.query.tab, (value) => {
 }, { immediate: true })
 
 const doLogin = async () => {
+  if (loading.value) return
   if (!loginForm.username || !loginForm.password) {
     ElMessage.warning('请输入用户名和密码')
     return
@@ -105,13 +107,14 @@ const doLogin = async () => {
       role: data.role
     })
     ElMessage.success('登录成功')
-    await router.push('/chat')
+    await router.replace(safeReturnTo(route.query.returnTo))
   } finally {
     loading.value = false
   }
 }
 
 const doRegister = async () => {
+  if (loading.value) return
   if (!regForm.username || !regForm.password) {
     ElMessage.warning('请输入用户名和密码')
     return

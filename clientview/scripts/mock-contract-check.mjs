@@ -5,13 +5,16 @@ import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
 
 const request = { defaults: {} }
+const api = {}
 const context = vm.createContext({ console: { info() {} }, Blob, structuredClone, setTimeout: (fn) => fn() })
 const module = new vm.SourceTextModule(await readFile(new URL('../src/mock-dev.js', import.meta.url), 'utf8'), { context })
 await module.link((name) => {
+  if (name === './api') return new vm.SyntheticModule(['api'], function () { this.setExport('api', api) }, { context })
   assert.equal(name, './utils/request')
   return new vm.SyntheticModule(['default'], function () { this.setExport('default', request) }, { context })
 })
 await module.evaluate()
+assert.equal((await api.askStream()).fallbackAllowed, true)
 const raw = (url, method = 'get', data, params = {}) => request.defaults.adapter({ url, method, params,
   data: data === undefined ? undefined : JSON.stringify(data), headers: {} })
 async function call(url, method, data, params) {
@@ -38,6 +41,21 @@ const file = await request.defaults.adapter({ url: '/docs/2/file', method: 'get'
 assert(file.data instanceof Blob)
 assert((await file.data.text()).includes('演示资料文本摘录'))
 console.log('PASS courses and resource preview contracts')
+
+const publicCourses = await call('/public/courses')
+assert(publicCourses.some(c => c.courseId === 1))
+const publicDocs = await call('/public/courses/1/docs')
+assert(publicDocs.every(d => d.courseId === 1))
+assert((await call('/public/docs/2/preview')).content.includes('直方图'))
+const scopedReply = await call('/chat/ask', 'post', { question: '课程知识点', courseId: 2 })
+assert(scopedReply.references.length > 0)
+assert(scopedReply.references.every(r => r.docId === 4))
+assert(scopedReply.references.every(r => r.snippet && r.chunkId))
+const demoStudent = await call('/auth/login', 'post', { username: 'student', password: 'demo' })
+assert(courses.some(c => c.owner_id === demoStudent.userId))
+assert(courses.some(c => c.owner_id !== demoStudent.userId && c.visibility === 1))
+await call('/auth/login', 'post', { username: 'admin', password: 'demo' })
+console.log('PASS public reading, course-scoped answers and student course ownership')
 
 const plan = (await call('/plans'))[0]
 let detail = await call('/plans/' + plan.planId)

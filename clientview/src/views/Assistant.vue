@@ -3,7 +3,7 @@
     <!-- 左边:助手列表 + 管理 -->
     <div class="asst-panel water-deck">
       <div class="panel-head">
-        <span class="panel-title">我的助手</span>
+        <span class="panel-title">定制助手</span>
         <el-button type="primary" size="small" :icon="Plus" @click="openManage(null)">新建</el-button>
       </div>
       <div v-for="a in assistants" :key="a.assistantId"
@@ -20,7 +20,7 @@
     <!-- 右边:对话 -->
     <div class="chat-panel water-deck">
       <div v-if="!current" class="chat-empty">
-        <el-empty description="选择或新建一个 AI 助手开始学习吧" />
+        <el-empty description="选择或新建定制助手，设置课程范围与回答方式" />
       </div>
       <template v-else>
         <div class="chat-head">
