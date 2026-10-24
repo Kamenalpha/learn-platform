@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * RAG 问答链路:问题向量化检索 -> Top-K召回 -> 组装上下文 -> 大模型生成 -> 引用溯源
@@ -85,23 +86,28 @@ public class ChatService {
         long start = System.currentTimeMillis();
         PreparedCtx ctx = prepare(userId, sessionId, question, courseIds, assistant);
 
-        String answer;
+        String answer = NO_CONTENT_MARK;
         try {
-            answer = chatClient.prompt()
-                    .system(ctx.sys())
-                    .user(ctx.userMessage())
-                    .call()
-                    .content();
+            if (ctx.hasKnowledge()) {
+                answer = chatClient.prompt()
+                        .system(ctx.sys())
+                        .user(ctx.userMessage())
+                        .call()
+                        .content();
+            }
         } catch (Exception e) {
             throw new BizException(ErrorText.of("大模型调用失败", e, "userId=" + userId));
         }
+        requireAnswer(answer);
 
         // 保存对话上下文(Redis)与问答记录(MySQL);拒答时上下文未被采用,引用来源不随回答返回
         List<Source> sources = isNoContentAnswer(answer) ? List.of() : ctx.sources();
-        saveHistory(userId, sessionId, question, answer, ctx.historyTurns());
         long elapsed = System.currentTimeMillis() - start;
         QaRecord record = persist(userId, sessionId, question, answer, sources, elapsed);
-        quotaService.record(userId, QuotaService.CHAT);
+        saveHistory(ctx.historyKey(), question, answer, ctx.historyTurns());
+        if (ctx.hasKnowledge()) {
+            quotaService.record(userId, QuotaService.CHAT);
+        }
 
         return new AskResp(record.getRecordId(), answer, sources, elapsed);
     }
@@ -114,33 +120,32 @@ public class ChatService {
                                   List<Long> courseIds, AssistantVO assistant) {
         // 配额检查放在方法进入时(请求线程,UserContext 可用);记账在流结束落库后
         quotaService.checkQuota(userId, QuotaService.CHAT);
-        long start = System.currentTimeMillis();
-        StringBuilder answer = new StringBuilder();
         return Flux.defer(() -> {
+            long start = System.currentTimeMillis();
+            StringBuilder answer = new StringBuilder();
             PreparedCtx ctx = prepare(userId, sessionId, question, courseIds, assistant);
             Flux<String> refs = Flux.just(event("refs", toJson(ctx.sources())));
-            Flux<String> deltas = chatClient.prompt()
+            Flux<String> content = ctx.hasKnowledge() ? chatClient.prompt()
                     .system(ctx.sys())
                     .user(ctx.userMessage())
                     .stream()
-                    .content()
-                    .map(chunk -> {
-                        if (chunk != null) {
-                            answer.append(chunk);
-                            return event("delta", chunk);
-                        }
-                        return null;
-                    })
-                    .filter(java.util.Objects::nonNull);
+                    .content() : Flux.just(NO_CONTENT_MARK);
+            Flux<String> deltas = content.map(chunk -> {
+                answer.append(chunk);
+                return event("delta", chunk);
+            });
             Mono<String> done = Mono.fromCallable(() -> {
                 String full = answer.toString();
+                requireAnswer(full);
                 // 拒答时上下文未被采用:落库空引用,并用 refused 标记通知前端撤下已推送的 refs
                 boolean refused = isNoContentAnswer(full);
                 List<Source> sources = refused ? List.of() : ctx.sources();
-                saveHistory(userId, sessionId, question, full, ctx.historyTurns());
                 long elapsed = System.currentTimeMillis() - start;
                 QaRecord record = persist(userId, sessionId, question, full, sources, elapsed);
-                quotaService.record(userId, QuotaService.CHAT);
+                saveHistory(ctx.historyKey(), question, full, ctx.historyTurns());
+                if (ctx.hasKnowledge()) {
+                    quotaService.record(userId, QuotaService.CHAT);
+                }
                 return event("done", objectMapper.writeValueAsString(
                         Map.of("recordId", record.getRecordId() == null ? 0L : record.getRecordId(),
                                 "elapsedMs", elapsed,
@@ -168,17 +173,21 @@ public class ChatService {
         SourceContext sc = buildSourceContext(hits);
 
         // 3. 携带最近多轮对话历史(Redis),支持上下文追问
-        String history = loadHistory(userId, sessionId, historyTurns);
+        String historyKey = historyKey(userId, sessionId, courseIds, assistant == null ? null : assistant.assistantId());
+        String history = loadHistory(userId, historyKey, historyTurns);
         String userMessage = (history.isEmpty() ? "" : "【对话历史】\n" + history + "\n")
                 + "【知识上下文】\n" + (sc.context().isEmpty() ? "(无)" : sc.context())
                 + "【问题】" + question + "\n请依据以上规则回答。";
 
         // 4. 平台知识库约束始终保留;助手提示词只能补充表达与教学偏好。
         String sys = buildSystemPrompt(cfg.promptSuffix(), assistant, withReference);
-        return new PreparedCtx(withReference ? sc.sources() : List.of(), userMessage, sys, historyTurns);
+        // 引用展示开关不影响是否有知识依据；无有效正文时直接拒答，不交给模型自由生成。
+        return new PreparedCtx(withReference ? sc.sources() : List.of(), userMessage, sys,
+                historyTurns, !sc.sources().isEmpty(), historyKey);
     }
 
-    private record PreparedCtx(List<Source> sources, String userMessage, String sys, int historyTurns) {
+    private record PreparedCtx(List<Source> sources, String userMessage, String sys,
+                               int historyTurns, boolean hasKnowledge, String historyKey) {
     }
 
     /** 引用来源与知识上下文的装配结果: sources 随回答返回供前端溯源跳转, context 拼进提示词 */
@@ -195,10 +204,13 @@ public class ChatService {
         StringBuilder context = new StringBuilder();
         int no = 1;
         for (Document hit : hits) {
+            String text = hit.getText();
+            if (text == null || text.isBlank()) {
+                continue;
+            }
             Map<String, Object> meta = hit.getMetadata();
             Long docId = parseLong(meta.get("docId"));
             Integer page = parsePage(meta.get("page"));
-            String text = hit.getText() == null ? "" : hit.getText();
             sources.add(new Source(docId, str(meta.get("docTitle")), page,
                     chunkIdOf(meta, docId), hit.getScore(), abbreviate(text, 200)));
             context.append('[').append(no++).append("] ")
@@ -231,13 +243,13 @@ public class ChatService {
         }
     }
 
-    private String loadHistory(Long userId, String sessionId, int historyTurns) {
+    private String loadHistory(Long userId, String key, int historyTurns) {
         if (historyTurns == 0) {
             return "";
         }
         List<String> list;
         try {
-            list = redis.opsForList().range(historyKey(userId, sessionId), -historyTurns * 2L, -1);
+            list = redis.opsForList().range(key, -historyTurns * 2L, -1);
         } catch (RuntimeException e) {
             log.warn("对话历史暂不可用,本次按单轮知识库问答处理 userId={}: {}", userId, e.getMessage());
             return "";
@@ -257,11 +269,10 @@ public class ChatService {
         return sb.toString();
     }
 
-    private void saveHistory(Long userId, String sessionId, String question, String answer, int historyTurns) {
+    private void saveHistory(String key, String question, String answer, int historyTurns) {
         if (historyTurns == 0) {
             return;
         }
-        String key = historyKey(userId, sessionId);
         try {
             redis.opsForList().rightPush(key, objectMapper.writeValueAsString(
                     Map.of("role", "user", "content", question)));
@@ -302,12 +313,22 @@ public class ChatService {
         }
     }
 
-    static String historyKey(Long userId, String sessionId) {
-        return "rag:chat:hist:" + userId + ":" + sessionId;
+    static String historyKey(Long userId, String sessionId, List<Long> courseIds, Long assistantId) {
+        String scope = courseIds == null ? "" : courseIds.stream().filter(Objects::nonNull).distinct().sorted()
+                .map(String::valueOf).collect(Collectors.joining(","));
+        // 旧键未记录课程范围，不再读入；相同会话的课程/助手切换必须隔离上下文。
+        return "rag:chat:hist:v2:" + userId + ":" + sessionId
+                + ":courses:" + scope + ":assistant:" + (assistantId == null ? "-" : assistantId);
     }
 
     static int normalizeHistoryTurns(Integer turns) {
         return turns == null ? DEFAULT_HISTORY_TURNS : Math.max(0, Math.min(turns, MAX_HISTORY_TURNS));
+    }
+
+    private static void requireAnswer(String answer) {
+        if (answer == null || answer.isBlank()) {
+            throw new BizException("模型未返回有效回答,请稍后重试");
+        }
     }
 
     /** 拒答判定:跳过开头可能的 Markdown 装饰(# 标题、* 加粗、> 引用等)后匹配拒答标志语 */

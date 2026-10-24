@@ -29,9 +29,17 @@ import static org.mockito.Mockito.when;
 class ChatServiceTest {
 
     @Test
-    void redisHistoryIsIsolatedByUserAndSession() {
-        assertEquals("rag:chat:hist:1:same", ChatService.historyKey(1L, "same"));
-        assertNotEquals(ChatService.historyKey(1L, "same"), ChatService.historyKey(2L, "same"));
+    void redisHistoryIsIsolatedByUserSessionCourseAndAssistant() {
+        String key = ChatService.historyKey(1L, "same", List.of(10L), null);
+        assertNotEquals(key, ChatService.historyKey(2L, "same", List.of(10L), null));
+        assertNotEquals(key, ChatService.historyKey(1L, "other", List.of(10L), null));
+        assertNotEquals(key, ChatService.historyKey(1L, "same", List.of(20L), null));
+        assertNotEquals(key, ChatService.historyKey(1L, "same", List.of(10L, 20L), null));
+        assertNotEquals(key, ChatService.historyKey(1L, "same", List.of(10L), 7L));
+        assertNotEquals(ChatService.historyKey(1L, "same", List.of(10L), 7L),
+                ChatService.historyKey(1L, "same", List.of(10L), 8L));
+        assertEquals(ChatService.historyKey(1L, "same", List.of(10L, 20L), 7L),
+                ChatService.historyKey(1L, "same", List.of(20L, 10L, 20L), 7L));
     }
 
     @Test
