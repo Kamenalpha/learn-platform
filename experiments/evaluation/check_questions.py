@@ -6,7 +6,7 @@
 检查: 字段/枚举/ID 唯一; 证据资料存在; 每个证据短语确实出现在标注的资料(及页)中;
 负例无证据; 输出按类型/语言/划分的统计。有错误时退出码为 1。
 """
-import json, re, sys
+import json, re, sys, unicodedata
 from collections import Counter
 from pathlib import Path
 
@@ -20,11 +20,37 @@ REQ = ["id", "q_lang", "type", "account", "answerable", "question", "evidence", 
 
 
 def norm(s):
-    """去掉所有空白并转小写: 兼容 PDF 断行、中英文混排。"""
+    """统一排版差异：兼容连字与英文单词的跨行断词，保留行内连字符。"""
+    s = unicodedata.normalize("NFKC", s)
+    s = re.sub(r"(?<=[A-Za-z])-[ \t]*\r?\n[ \t]*(?=[A-Za-z])", "", s)
     return re.sub(r"\s+", "", s).lower()
 
 
 _cache = {}
+
+
+def pdf_pages(path):
+    """优先使用可用的 PyMuPDF，缺失时保留 Poppler / pypdf 回退。
+
+    本机 rCore 字体映射在 pypdf 和部分 Poppler 版本下失真；不捕获解析异常，
+    以免把损坏文件或运行故障伪装成“没有证据”。
+    """
+    try:
+        import pymupdf
+    except ModuleNotFoundError as exc:
+        if exc.name != "pymupdf":
+            raise
+    else:
+        with pymupdf.open(path) as pdf:
+            return [page.get_text() for page in pdf]
+    import shutil, subprocess
+    if shutil.which("pdftotext"):
+        out = subprocess.run(["pdftotext", "-enc", "UTF-8", str(path), "-"],
+                             capture_output=True, check=True).stdout.decode("utf-8", "replace")
+        pages = out.split("\f")
+        return pages[:-1] if pages and not pages[-1].strip() else pages
+    from pypdf import PdfReader
+    return [p.extract_text() or "" for p in PdfReader(str(path)).pages]
 
 
 def doc_pages(doc):
@@ -40,8 +66,7 @@ def doc_pages(doc):
     elif path.suffix.lower() == ".txt":
         res = (None, path.read_text(encoding="utf-8"))
     elif path.suffix.lower() == ".pdf":
-        from pypdf import PdfReader
-        pages = [p.extract_text() or "" for p in PdfReader(str(path)).pages]
+        pages = pdf_pages(path)
         res = (pages, "".join(pages))
     else:
         raise ValueError(f"不支持的资料类型: {path.suffix}")

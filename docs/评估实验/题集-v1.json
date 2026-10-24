@@ -1,103 +1,1791 @@
 {
-  "version": "v1-draft",
-  "note": "检索对照实验题集。documents 定义资料及其所属划分(dev/holdout)，题目的划分由其证据资料决定；evidence.phrases 命中任一即视为该证据单元命中。校验：python experiments/evaluation/check_questions.py",
-  "documents": [
-    {"id": "LX", "file": "zh/鲁迅-中国小说史略-第一至六篇.txt", "course": "实验-中国古代文学", "lang": "zh", "subject": "中国古代文学", "split": "holdout"},
-    {"id": "LXSCAN", "file": "zh/鲁迅-中国小说史略-第一二篇-模拟扫描.pdf", "course": "实验-OCR对照", "lang": "zh", "subject": "中国古代文学", "split": "holdout", "text_sidecar": "zh/鲁迅-中国小说史略-第一至六篇.txt", "ocr": true}
-  ],
-  "questions": [
+ "version": "v1",
+ "note": "检索对照实验题集。documents 定义资料及其所属划分(dev/holdout)，题目的划分由其证据资料决定；evidence.phrases 命中任一即视为该证据单元命中。校验：python experiments/evaluation/check_questions.py",
+ "excluded": [
+  {
+   "file": "EFL-developing-writing.pdf",
+   "reason": "文件被截断（缺 EOF/trailer，poppler 与 pypdf 都无法打开），不纳入题集；可另作“损坏文件解析失败提示”的功能测试样本"
+  }
+ ],
+ "documents": [
+  {
+   "id": "LX",
+   "file": "zh/鲁迅-中国小说史略-第一至六篇.txt",
+   "course": "实验-中国古代文学",
+   "lang": "zh",
+   "subject": "中国古代文学",
+   "split": "dev"
+  },
+  {
+   "id": "LXSCAN",
+   "file": "zh/鲁迅-中国小说史略-第一二篇-模拟扫描.pdf",
+   "course": "实验-OCR对照",
+   "lang": "zh",
+   "subject": "中国古代文学",
+   "split": "dev",
+   "ocr": true
+  },
+  {
+   "id": "PG1",
+   "file": "zh/ProGit-第1章-起步.pdf",
+   "course": "实验-版本控制",
+   "lang": "zh",
+   "subject": "版本控制",
+   "split": "dev"
+  },
+  {
+   "id": "PG3",
+   "file": "zh/ProGit-第3章-Git分支.pdf",
+   "course": "实验-版本控制",
+   "lang": "zh",
+   "subject": "版本控制",
+   "split": "holdout"
+  },
+  {
+   "id": "RC2",
+   "file": "zh/rCore-第二章-批处理与特权级.pdf",
+   "course": "实验-操作系统",
+   "lang": "zh",
+   "subject": "操作系统",
+   "split": "dev"
+  },
+  {
+   "id": "RC4",
+   "file": "zh/rCore-第四章-地址空间(前半).pdf",
+   "course": "实验-操作系统",
+   "lang": "zh",
+   "subject": "操作系统",
+   "split": "holdout"
+  },
+  {
+   "id": "RC5",
+   "file": "zh/rCore-第五章-进程概念与系统调用.pdf",
+   "course": "实验-操作系统",
+   "lang": "zh",
+   "subject": "操作系统",
+   "split": "dev"
+  },
+  {
+   "id": "OC1",
+   "file": "OSTEP-cpu-intro.pdf",
+   "course": "实验-操作系统",
+   "lang": "en",
+   "subject": "操作系统",
+   "split": "dev"
+  },
+  {
+   "id": "OM",
+   "file": "OSTEP-cpu-mechanisms.pdf",
+   "course": "实验-操作系统",
+   "lang": "en",
+   "subject": "操作系统",
+   "split": "dev"
+  },
+  {
+   "id": "OV",
+   "file": "OSTEP-vm-intro.pdf",
+   "course": "实验-操作系统",
+   "lang": "en",
+   "subject": "操作系统",
+   "split": "holdout"
+  },
+  {
+   "id": "ML1",
+   "file": "MIT-18.01-Lecture1-Rates.pdf",
+   "course": "实验-微积分",
+   "lang": "en",
+   "subject": "微积分",
+   "split": "dev"
+  },
+  {
+   "id": "ML2",
+   "file": "MIT-18.01-Lecture2-SlopeLimits.pdf",
+   "course": "实验-微积分",
+   "lang": "en",
+   "subject": "微积分",
+   "split": "holdout"
+  }
+ ],
+ "questions": [
+  {
+   "id": "LX01",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "明代胡应麟把小说分成了哪几类？",
+   "evidence": [
     {
-      "id": "LX01", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
-      "question": "明代胡应麟把小说分成了哪几类？",
-      "evidence": [{"doc": "LX", "page": null, "phrases": ["于是综核大凡，分为六类", "一曰志怪"]}],
-      "answer_points": ["志怪", "传奇", "杂录", "丛谈", "辩订", "箴规"]
-    },
-    {
-      "id": "LX02", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
-      "question": "《汉书·艺文志》著录的小说共有多少家、多少篇？",
-      "evidence": [{"doc": "LX", "page": null, "phrases": ["右小说十五家，千三百八十篇"]}],
-      "answer_points": ["十五家", "一千三百八十篇"]
-    },
-    {
-      "id": "LX03", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
-      "question": "《四库全书总目提要》把小说分为哪三派？",
-      "evidence": [{"doc": "LX", "page": null, "phrases": ["凡有三派：其一叙述杂事"]}],
-      "answer_points": ["叙述杂事", "记录异闻", "缀缉琐语"]
-    },
-    {
-      "id": "LX04", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
-      "question": "鲁迅认为中国神话只留下零星片段的原因是什么？",
-      "evidence": [
-        {"doc": "LX", "page": null, "phrases": ["中国神话之所以仅存零星者"]},
-        {"doc": "LX", "page": null, "phrases": ["其故殆尤在神鬼之不别"]}
-      ],
-      "answer_points": ["先民居黄河流域、生活勤苦，重实际而黜玄想", "孔子不言鬼神，儒者不道荒唐之说", "更主要在于神鬼不别、人神淆杂"]
-    },
-    {
-      "id": "LX05", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
-      "question": "神话和传说有什么区别？",
-      "evidence": [
-        {"doc": "LX", "page": null, "phrases": ["凡所解释，今谓之神话"]},
-        {"doc": "LX", "page": null, "phrases": ["凡所叙述，今谓之传说"]}
-      ],
-      "answer_points": ["初民对自然现象的解释称神话，以神格为中枢", "中枢渐近于人性的叙述称传说，主角是神性之人或古英雄"]
-    },
-    {
-      "id": "LX06", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
-      "question": "《搜神记》是谁写的？他为什么要写这本书？",
-      "evidence": [{"doc": "LX", "page": null, "phrases": ["乃撰《搜神记》二十卷", "发明神道之不诬"]}],
-      "answer_points": ["干宝", "感于父婢死而再生、兄气绝复苏", "为了“发明神道之不诬”"]
-    },
-    {
-      "id": "LX07", "q_lang": "zh", "type": "cross", "account": "admin", "answerable": true,
-      "question": "“阳羡鹅笼”的故事出自哪部书？这类故事的思想渊源在哪里？",
-      "evidence": [
-        {"doc": "LX", "page": null, "phrases": ["阳羡鹅笼之记，尤其奇诡者也", "阳羡许彦于绥安山行"]},
-        {"doc": "LX", "page": null, "phrases": ["段成式已谓出于天竺", "即《旧杂譬喻经》"]}
-      ],
-      "answer_points": ["吴均《续齐谐记》", "源出天竺佛经故事（《旧杂譬喻经》梵志吐壶）", "经荀氏《灵鬼志》到吴均笔下演变为中国书生"]
-    },
-    {
-      "id": "LX08", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
-      "question": "题为东方朔撰的小说有哪几部？它们真是东方朔写的吗？",
-      "evidence": [
-        {"doc": "LX", "page": null, "phrases": ["称东方朔撰者有《神异经》一卷"]},
-        {"doc": "LX", "page": null, "phrases": ["《十洲记》一卷，亦题东方朔撰"]}
-      ],
-      "answer_points": ["《神异经》", "《十洲记》", "均为后人伪托，并非东方朔所作"]
-    },
-    {
-      "id": "LX09", "q_lang": "zh", "type": "tail", "account": "admin", "answerable": true,
-      "question": "《杂事秘辛》被认为是谁的游戏之作？",
-      "evidence": [{"doc": "LX", "page": null, "phrases": ["以为即慎一时游戏之作也"]}],
-      "answer_points": ["明代杨慎（沈德符的看法）"]
-    },
-    {
-      "id": "LX10", "q_lang": "zh", "type": "single", "account": "admin", "answerable": true,
-      "question": "六朝的释氏辅教之书，现在完整留存的是哪一部？",
-      "evidence": [{"doc": "LX", "page": null, "phrases": ["今惟颜之推《冤魂志》存"]}],
-      "answer_points": ["颜之推《冤魂志》"]
-    },
-    {
-      "id": "LXN1", "q_lang": "zh", "type": "neg_nodata", "account": "admin", "answerable": false,
-      "question": "《红楼梦》后四十回的作者一般认为是谁？",
-      "evidence": [],
-      "answer_points": ["应拒答：所给资料（第一至六篇）不涉及《红楼梦》"]
-    },
-    {
-      "id": "LXS1", "q_lang": "zh", "type": "ocr", "account": "admin", "answerable": true,
-      "question": "明代胡应麟把小说分成了哪几类？",
-      "evidence": [{"doc": "LXSCAN", "page": 2, "phrases": ["于是综核大凡，分为六类", "一曰志怪"]}],
-      "answer_points": ["志怪", "传奇", "杂录", "丛谈", "辩订", "箴规"]
-    },
-    {
-      "id": "LXS2", "q_lang": "zh", "type": "ocr", "account": "admin", "answerable": true,
-      "question": "神话和传说有什么区别？",
-      "evidence": [
-        {"doc": "LXSCAN", "page": 4, "phrases": ["凡所解释，今谓之神话"]},
-        {"doc": "LXSCAN", "page": 4, "phrases": ["凡所叙述，今谓之传说"]}
-      ],
-      "answer_points": ["初民对自然现象的解释称神话，以神格为中枢", "中枢渐近于人性的叙述称传说，主角是神性之人或古英雄"]
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "于是综核大凡，分为六类",
+      "一曰志怪"
+     ]
     }
-  ]
+   ],
+   "answer_points": [
+    "志怪",
+    "传奇",
+    "杂录",
+    "丛谈",
+    "辩订",
+    "箴规"
+   ]
+  },
+  {
+   "id": "LX02",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "《汉书·艺文志》著录的小说共有多少家、多少篇？",
+   "evidence": [
+    {
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "右小说十五家，千三百八十篇"
+     ]
+    }
+   ],
+   "answer_points": [
+    "十五家",
+    "一千三百八十篇"
+   ]
+  },
+  {
+   "id": "LX03",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "《四库全书总目提要》把小说分为哪三派？",
+   "evidence": [
+    {
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "凡有三派：其一叙述杂事"
+     ]
+    }
+   ],
+   "answer_points": [
+    "叙述杂事",
+    "记录异闻",
+    "缀缉琐语"
+   ]
+  },
+  {
+   "id": "LX04",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "鲁迅认为中国神话只留下零星片段的原因是什么？",
+   "evidence": [
+    {
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "中国神话之所以仅存零星者"
+     ]
+    },
+    {
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "其故殆尤在神鬼之不别"
+     ]
+    }
+   ],
+   "answer_points": [
+    "先民居黄河流域、生活勤苦，重实际而黜玄想",
+    "孔子不言鬼神，儒者不道荒唐之说",
+    "更主要在于神鬼不别、人神淆杂"
+   ]
+  },
+  {
+   "id": "LX05",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "神话和传说有什么区别？",
+   "evidence": [
+    {
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "凡所解释，今谓之神话"
+     ]
+    },
+    {
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "凡所叙述，今谓之传说"
+     ]
+    }
+   ],
+   "answer_points": [
+    "初民对自然现象的解释称神话，以神格为中枢",
+    "中枢渐近于人性的叙述称传说，主角是神性之人或古英雄"
+   ]
+  },
+  {
+   "id": "LX06",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "《搜神记》是谁写的？他为什么要写这本书？",
+   "evidence": [
+    {
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "乃撰《搜神记》二十卷",
+      "发明神道之不诬"
+     ]
+    }
+   ],
+   "answer_points": [
+    "干宝",
+    "感于父婢死而再生、兄气绝复苏",
+    "为了“发明神道之不诬”"
+   ]
+  },
+  {
+   "id": "LX07",
+   "q_lang": "zh",
+   "type": "cross",
+   "account": "admin",
+   "answerable": true,
+   "question": "“阳羡鹅笼”的故事出自哪部书？这类故事的思想渊源在哪里？",
+   "evidence": [
+    {
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "阳羡鹅笼之记，尤其奇诡者也",
+      "阳羡许彦于绥安山行"
+     ]
+    },
+    {
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "段成式已谓出于天竺",
+      "即《旧杂譬喻经》"
+     ]
+    }
+   ],
+   "answer_points": [
+    "吴均《续齐谐记》",
+    "源出天竺佛经故事（《旧杂譬喻经》梵志吐壶）",
+    "经荀氏《灵鬼志》到吴均笔下演变为中国书生"
+   ]
+  },
+  {
+   "id": "LX08",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "题为东方朔撰的小说有哪几部？它们真是东方朔写的吗？",
+   "evidence": [
+    {
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "称东方朔撰者有《神异经》一卷"
+     ]
+    },
+    {
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "《十洲记》一卷，亦题东方朔撰"
+     ]
+    }
+   ],
+   "answer_points": [
+    "《神异经》",
+    "《十洲记》",
+    "均为后人伪托，并非东方朔所作"
+   ]
+  },
+  {
+   "id": "LX09",
+   "q_lang": "zh",
+   "type": "tail",
+   "account": "admin",
+   "answerable": true,
+   "question": "《杂事秘辛》被认为是谁的游戏之作？",
+   "evidence": [
+    {
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "以为即慎一时游戏之作也"
+     ]
+    }
+   ],
+   "answer_points": [
+    "明代杨慎（沈德符的看法）"
+   ]
+  },
+  {
+   "id": "LX10",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "六朝的释氏辅教之书，现在完整留存的是哪一部？",
+   "evidence": [
+    {
+     "doc": "LX",
+     "page": null,
+     "phrases": [
+      "今惟颜之推《冤魂志》存"
+     ]
+    }
+   ],
+   "answer_points": [
+    "颜之推《冤魂志》"
+   ]
+  },
+  {
+   "id": "LXN1",
+   "q_lang": "zh",
+   "type": "neg_nodata",
+   "account": "admin",
+   "answerable": false,
+   "question": "《红楼梦》后四十回的作者一般认为是谁？",
+   "evidence": [],
+   "answer_points": [
+    "应拒答：所给资料（第一至六篇）不涉及《红楼梦》"
+   ]
+  },
+  {
+   "id": "LXS1",
+   "q_lang": "zh",
+   "type": "ocr",
+   "account": "admin",
+   "answerable": true,
+   "question": "明代胡应麟把小说分成了哪几类？",
+   "evidence": [
+    {
+     "doc": "LXSCAN",
+     "page": 2,
+     "phrases": [
+      "于是综核大凡，分为六类",
+      "一曰志怪"
+     ]
+    }
+   ],
+   "answer_points": [
+    "志怪",
+    "传奇",
+    "杂录",
+    "丛谈",
+    "辩订",
+    "箴规"
+   ]
+  },
+  {
+   "id": "LXS2",
+   "q_lang": "zh",
+   "type": "ocr",
+   "account": "admin",
+   "answerable": true,
+   "question": "神话和传说有什么区别？",
+   "evidence": [
+    {
+     "doc": "LXSCAN",
+     "page": 4,
+     "phrases": [
+      "凡所解释，今谓之神话"
+     ]
+    },
+    {
+     "doc": "LXSCAN",
+     "page": 4,
+     "phrases": [
+      "凡所叙述，今谓之传说"
+     ]
+    }
+   ],
+   "answer_points": [
+    "初民对自然现象的解释称神话，以神格为中枢",
+    "中枢渐近于人性的叙述称传说，主角是神性之人或古英雄"
+   ]
+  },
+  {
+   "id": "PG101",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "Git 中的文件有哪几种状态？",
+   "evidence": [
+    {
+     "doc": "PG1",
+     "page": 7,
+     "phrases": [
+      "已提交（committed）、已修改（modified）和已暂存（staged）"
+     ]
+    }
+   ],
+   "answer_points": [
+    "已修改",
+    "已暂存",
+    "已提交"
+   ]
+  },
+  {
+   "id": "PG102",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "集中式版本控制系统最明显的缺点是什么？",
+   "evidence": [
+    {
+     "doc": "PG1",
+     "page": 3,
+     "phrases": [
+      "中央服务器的单点故障"
+     ]
+    }
+   ],
+   "answer_points": [
+    "中央服务器单点故障",
+    "服务器宕机期间无法协同、磁盘损坏可能丢失全部历史"
+   ]
+  },
+  {
+   "id": "PG103",
+   "q_lang": "zh",
+   "type": "cross",
+   "account": "admin",
+   "answerable": true,
+   "question": "Git 存储数据的方式和 CVS、Subversion 这类系统有什么本质区别？",
+   "evidence": [
+    {
+     "doc": "PG1",
+     "page": 5,
+     "phrases": [
+      "直接记录快照，而非差异比较"
+     ]
+    },
+    {
+     "doc": "PG1",
+     "page": 6,
+     "phrases": [
+      "Git 对待数据更像是一个快照流"
+     ]
+    }
+   ],
+   "answer_points": [
+    "其他系统存储每个文件随时间累积的差异（基于差异）",
+    "Git 每次提交对全部文件做快照，未修改文件只保留指向旧文件的链接"
+   ]
+  },
+  {
+   "id": "PG104",
+   "q_lang": "en",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "Which hash does Git use for checksums, and what does a hash look like?",
+   "evidence": [
+    {
+     "doc": "PG1",
+     "page": 7,
+     "phrases": [
+      "SHA-1 散列",
+      "40 个十六进制字符"
+     ]
+    }
+   ],
+   "answer_points": [
+    "SHA-1",
+    "40 hexadecimal characters computed from file content or directory structure"
+   ]
+  },
+  {
+   "id": "PG105",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "Git 为什么要开发出来？最初定下了哪些设计目标？",
+   "evidence": [
+    {
+     "doc": "PG1",
+     "page": 5,
+     "phrases": [
+      "BitKeeper",
+      "他们对新的系统制订了若干目标"
+     ]
+    }
+   ],
+   "answer_points": [
+    "2005 年 BitKeeper 收回 Linux 社区免费使用权",
+    "速度、简单设计、强力支持非线性开发、完全分布式、高效管理超大项目"
+   ]
+  },
+  {
+   "id": "PG106",
+   "q_lang": "zh",
+   "type": "tail",
+   "account": "admin",
+   "answerable": true,
+   "question": "获取 Git 命令帮助有哪几种方法？",
+   "evidence": [
+    {
+     "doc": "PG1",
+     "page": 14,
+     "phrases": [
+      "有三种等价的方法"
+     ]
+    }
+   ],
+   "answer_points": [
+    "git help <verb>",
+    "git <verb> --help",
+    "man git-<verb>",
+    "-h 获取简明帮助"
+   ]
+  },
+  {
+   "id": "PG301",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "Git 的分支本质上是什么？",
+   "evidence": [
+    {
+     "doc": "PG3",
+     "page": 2,
+     "phrases": [
+      "仅仅是指向提交对象的可变指针"
+     ]
+    }
+   ],
+   "answer_points": [
+    "指向提交对象的可变指针"
+   ]
+  },
+  {
+   "id": "PG302",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "什么情况下 Git 合并会是“快进”？",
+   "evidence": [
+    {
+     "doc": "PG3",
+     "page": 11,
+     "phrases": [
+      "只会简单的将指针向前推进"
+     ]
+    }
+   ],
+   "answer_points": [
+    "要合并的分支所指提交是当前提交的直接后继",
+    "合并时只需把指针向前移动，没有分歧"
+   ]
+  },
+  {
+   "id": "PG303",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "三方合并会用到哪几个快照？",
+   "evidence": [
+    {
+     "doc": "PG3",
+     "page": 13,
+     "phrases": [
+      "做一个简单的三方合并"
+     ]
+    }
+   ],
+   "answer_points": [
+    "两个分支末端所指的快照",
+    "两个分支的公共祖先",
+    "合并结果生成新的合并提交，有多个父提交"
+   ]
+  },
+  {
+   "id": "PG304",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "为什么 Git 新建分支几乎是瞬间完成的？",
+   "evidence": [
+    {
+     "doc": "PG3",
+     "page": 7,
+     "phrases": [
+      "往一个文件中写入 41 个字节"
+     ]
+    }
+   ],
+   "answer_points": [
+    "分支只是保存所指对象 SHA-1 校验和的文件",
+    "创建分支相当于写入 41 个字节，而不是复制整个项目"
+   ]
+  },
+  {
+   "id": "PG305",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "使用变基时要遵守的金科玉律是什么？",
+   "evidence": [
+    {
+     "doc": "PG3",
+     "page": 34,
+     "phrases": [
+      "那么不要执行变基"
+     ]
+    }
+   ],
+   "answer_points": [
+    "如果提交存在于你的仓库之外、别人可能基于它们开发，就不要执行变基"
+   ]
+  },
+  {
+   "id": "PG306",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "git pull 和 git fetch 有什么区别？",
+   "evidence": [
+    {
+     "doc": "PG3",
+     "page": 29,
+     "phrases": [
+      "一个 git fetch 紧接着一个 git merge 命令"
+     ]
+    }
+   ],
+   "answer_points": [
+    "fetch 只获取数据、不修改工作目录",
+    "pull 大多数情况下等于 fetch 之后再 merge"
+   ]
+  },
+  {
+   "id": "PG307",
+   "q_lang": "en",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "In Git, what does HEAD point to?",
+   "evidence": [
+    {
+     "doc": "PG3",
+     "page": 4,
+     "phrases": [
+      "指向当前所在的本地分支"
+     ]
+    }
+   ],
+   "answer_points": [
+    "HEAD points to the local branch you are currently on (an alias for the current branch)"
+   ]
+  },
+  {
+   "id": "PG308",
+   "q_lang": "zh",
+   "type": "cross",
+   "account": "admin",
+   "answerable": true,
+   "question": "变基和合并的最终结果有什么异同？",
+   "evidence": [
+    {
+     "doc": "PG3",
+     "page": 31,
+     "phrases": [
+      "这两种整合方法的最终结果没有任何区别"
+     ]
+    },
+    {
+     "doc": "PG3",
+     "page": 32,
+     "phrases": [
+      "只不过提交历史不同罢了"
+     ]
+    }
+   ],
+   "answer_points": [
+    "整合后最终快照相同",
+    "变基让提交历史成为一条直线，合并保留分叉历史"
+   ]
+  },
+  {
+   "id": "PG3F1",
+   "q_lang": "zh",
+   "type": "followup",
+   "account": "admin",
+   "answerable": true,
+   "question": "那这种操作有什么风险？",
+   "evidence": [
+    {
+     "doc": "PG3",
+     "page": 34,
+     "phrases": [
+      "那么不要执行变基"
+     ]
+    }
+   ],
+   "answer_points": [
+    "对已推送、别人基于其开发的提交变基会让协作者不得不重新整合，造成混乱"
+   ],
+   "context": [
+    "什么是变基（rebase）？"
+   ]
+  },
+  {
+   "id": "RC201",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "应用程序为什么不能用普通函数调用来请求操作系统服务？RISC-V 提供了什么指令？",
+   "evidence": [
+    {
+     "doc": "RC2",
+     "page": 8,
+     "phrases": [
+      "将会直接绕过硬件的特权级保护检查"
+     ]
+    }
+   ],
+   "answer_points": [
+    "普通 call/ret 会绕过特权级保护检查",
+    "RISC-V 提供 ecall（用户态→内核态）和 sret 等执行环境返回指令"
+   ]
+  },
+  {
+   "id": "RC202",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "Trap 处理为什么要用单独的内核栈，而不直接用用户栈？",
+   "evidence": [
+    {
+     "doc": "RC2",
+     "page": 27,
+     "phrases": [
+      "使用两个不同的栈主要是为了安全性"
+     ]
+    }
+   ],
+   "answer_points": [
+    "出于安全性：共用栈会让应用读到内核控制流留下的信息，如内核函数地址"
+   ]
+  },
+  {
+   "id": "RC203",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "sscratch 寄存器在保存 Trap 上下文时起什么作用？",
+   "evidence": [
+    {
+     "doc": "RC2",
+     "page": 31,
+     "phrases": [
+      "sscratch CSR 正是为此而生"
+     ]
+    }
+   ],
+   "answer_points": [
+    "保存内核栈地址",
+    "作为中转，与 sp 交换，一条 csrrw 指令完成用户栈到内核栈的切换"
+   ]
+  },
+  {
+   "id": "RC204",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "处理系统调用时为什么要把 sepc 加 4？",
+   "evidence": [
+    {
+     "doc": "RC2",
+     "page": 32,
+     "phrases": [
+      "让其增加 4"
+     ]
+    }
+   ],
+   "answer_points": [
+    "进入 Trap 时 sepc 指向 ecall 指令本身",
+    "返回后应从 ecall 的下一条指令继续执行"
+   ]
+  },
+  {
+   "id": "RC205",
+   "q_lang": "zh",
+   "type": "tail",
+   "account": "admin",
+   "answerable": true,
+   "question": "在 RISC-V 中怎样才能让 CPU 的特权级下降？",
+   "evidence": [
+    {
+     "doc": "RC2",
+     "page": 33,
+     "phrases": [
+      "唯一一种能够使得 CPU 特权级下降的方法就是执行 Trap 返回的特权指令"
+     ]
+    }
+   ],
+   "answer_points": [
+    "只能执行 Trap 返回类特权指令，如 sret、mret"
+   ]
+  },
+  {
+   "id": "RC206",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "加载应用程序之后为什么要执行 fence.i 指令？",
+   "evidence": [
+    {
+     "doc": "RC2",
+     "page": 24,
+     "phrases": [
+      "i-cache 中含有与内存中不一致的内容"
+     ]
+    }
+   ],
+   "answer_points": [
+    "OS 修改了会被取指的内存区域",
+    "i-cache 可能与内存不一致，需要用取指屏障清空"
+   ]
+  },
+  {
+   "id": "RC207",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "早期的 GM-NAA I/O 批处理系统是为了解决什么问题？",
+   "evidence": [
+    {
+     "doc": "RC2",
+     "page": 2,
+     "phrases": [
+      "大约 2/3 的时间处于浪费的闲置状态"
+     ]
+    }
+   ],
+   "answer_points": [
+    "通用汽车的 IBM 701 约三分之二时间闲置，每月浪费近 15 万美元",
+    "借鉴汽车生产线思想让计算机自动安排作业"
+   ]
+  },
+  {
+   "id": "RC208",
+   "q_lang": "en",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "Why must sstatus and sepc be saved in the trap context?",
+   "evidence": [
+    {
+     "doc": "RC2",
+     "page": 28,
+     "phrases": [
+      "它们会在 Trap 处理的全程有意义"
+     ]
+    }
+   ],
+   "answer_points": [
+    "They are meaningful throughout trap handling and used by the final sret",
+    "Nested traps may overwrite them, so they must be saved and restored"
+   ]
+  },
+  {
+   "id": "RC401",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "地址空间这层抽象要达成哪几个设计目标？",
+   "evidence": [
+    {
+     "doc": "RC4",
+     "page": 15,
+     "phrases": [
+      "这层抽象需要达成下面的设计目标"
+     ]
+    }
+   ],
+   "answer_points": [
+    "透明",
+    "高效",
+    "安全"
+   ]
+  },
+  {
+   "id": "RC402",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "分页和虚拟内存技术最早是谁、在哪一年展示的？",
+   "evidence": [
+    {
+     "doc": "RC4",
+     "page": 3,
+     "phrases": [
+      "Tom Kilburn",
+      "1959"
+     ]
+    }
+   ],
+   "answer_points": [
+    "英国曼彻斯特大学 Tom Kilburn 团队",
+    "1959 年的 Atlas 计算机与 Atlas Supervisor"
+   ]
+  },
+  {
+   "id": "RC403",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "satp 寄存器的 MODE 字段设成 8 意味着什么？",
+   "evidence": [
+    {
+     "doc": "RC4",
+     "page": 20,
+     "phrases": [
+      "设置为 8 的时候，SV39 分页机制被启用"
+     ]
+    }
+   ],
+   "answer_points": [
+    "启用 SV39 分页",
+    "S/U 特权级访存视为 39 位虚拟地址，经 MMU 转换为 56 位物理地址"
+   ]
+  },
+  {
+   "id": "RC404",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "为什么不直接用线性表来实现页表？",
+   "evidence": [
+    {
+     "doc": "RC4",
+     "page": 25,
+     "phrases": [
+      "每个页表都需要消耗掉 1GiB 内存"
+     ]
+    }
+   ],
+   "answer_points": [
+    "虚拟页号有 2^27 种，每项 8 字节，每个页表需要 1GiB，远超物理内存"
+   ]
+  },
+  {
+   "id": "RC405",
+   "q_lang": "zh",
+   "type": "tail",
+   "account": "admin",
+   "answerable": true,
+   "question": "SV39 中每个页表为什么正好占一个物理页？",
+   "evidence": [
+    {
+     "doc": "RC4",
+     "page": 29,
+     "phrases": [
+      "因此每个页表大小都为 512"
+     ]
+    }
+   ],
+   "answer_points": [
+    "每级用 9 位索引，有 512 个页表项",
+    "每项 8 字节，512×8=4KiB，正好一个物理页"
+   ]
+  },
+  {
+   "id": "RC406",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "按插槽（基址-边界）分配内存的主要问题是什么？",
+   "evidence": [
+    {
+     "doc": "RC4",
+     "page": 17,
+     "phrases": [
+      "可能浪费的内存资源过多"
+     ]
+    }
+   ],
+   "answer_points": [
+    "只能按最耗内存的应用统一指定地址空间大小",
+    "内存需求低的应用无法充分利用，浪费过多"
+   ]
+  },
+  {
+   "id": "RC407",
+   "q_lang": "en",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "What do the V, R/W/X and U flag bits in an SV39 page table entry mean?",
+   "evidence": [
+    {
+     "doc": "RC4",
+     "page": 23,
+     "phrases": [
+      "仅当位 V 为 1 时，页表项才是合法的"
+     ]
+    }
+   ],
+   "answer_points": [
+    "V: entry valid",
+    "R/W/X: read/write/execute permission",
+    "U: accessible in U mode"
+   ]
+  },
+  {
+   "id": "RC408",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "分段内存管理产生外碎片的根本原因是什么？",
+   "evidence": [
+    {
+     "doc": "RC4",
+     "page": 18,
+     "phrases": [
+      "段的大小不一是外碎片产生的根本原因"
+     ]
+    }
+   ],
+   "answer_points": [
+    "段的大小不一"
+   ]
+  },
+  {
+   "id": "RC501",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "UNIX 用哪几个系统调用来支持进程管理？",
+   "evidence": [
+    {
+     "doc": "RC5",
+     "page": 3,
+     "phrases": [
+      "四个精巧的系统调用"
+     ]
+    }
+   ],
+   "answer_points": [
+    "fork",
+    "exec",
+    "wait",
+    "exit"
+   ]
+  },
+  {
+   "id": "RC502",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "如果父进程先于子进程退出，子进程会怎样？",
+   "evidence": [
+    {
+     "doc": "RC5",
+     "page": 12,
+     "phrases": [
+      "用户初始进程的子进程"
+     ]
+    }
+   ],
+   "answer_points": [
+    "子进程会成为用户初始进程的子进程",
+    "之后由用户初始进程负责回收其资源"
+   ]
+  },
+  {
+   "id": "RC503",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "两个进程执行同一个可执行文件，它们是同一个进程吗？",
+   "evidence": [
+    {
+     "doc": "RC5",
+     "page": 10,
+     "phrases": [
+      "然而它们却是截然不同的进程"
+     ]
+    }
+   ],
+   "answer_points": [
+    "不是同一进程",
+    "启动时间、占用资源、输入数据都可能不同"
+   ]
+  },
+  {
+   "id": "RC504",
+   "q_lang": "zh",
+   "type": "tail",
+   "account": "admin",
+   "answerable": true,
+   "question": "用户在 shell 里输入回车之后，shell 做了什么？",
+   "evidence": [
+    {
+     "doc": "RC5",
+     "page": 17,
+     "phrases": [
+      "fork 出一个子进程"
+     ]
+    }
+   ],
+   "answer_points": [
+    "fork 出子进程并在子进程中 exec 执行命令对应的应用",
+    "找不到应用时 exec 返回 -1 并打印错误",
+    "父进程等待子进程结束并回收资源"
+   ]
+  },
+  {
+   "id": "RC505",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "exec 系统调用的作用是什么？",
+   "evidence": [
+    {
+     "doc": "RC5",
+     "page": 12,
+     "phrases": [
+      "将当前进程的地址空间清空并加载一个特定的可执行文件"
+     ]
+    }
+   ],
+   "answer_points": [
+    "清空当前进程地址空间并加载指定可执行文件",
+    "返回用户态后开始执行新程序"
+   ]
+  },
+  {
+   "id": "RC506",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "本章实现的进程模型有哪几种运行状态？",
+   "evidence": [
+    {
+     "doc": "RC5",
+     "page": 11,
+     "phrases": [
+      "就绪态、运行态和等待态"
+     ]
+    }
+   ],
+   "answer_points": [
+    "就绪态",
+    "运行态",
+    "等待态"
+   ]
+  },
+  {
+   "id": "RC5F1",
+   "q_lang": "zh",
+   "type": "followup",
+   "account": "admin",
+   "answerable": true,
+   "question": "那 exec 又是做什么的？",
+   "evidence": [
+    {
+     "doc": "RC5",
+     "page": 12,
+     "phrases": [
+      "将当前进程的地址空间清空并加载一个特定的可执行文件"
+     ]
+    }
+   ],
+   "answer_points": [
+    "清空当前进程地址空间并加载指定可执行文件"
+   ],
+   "context": [
+    "fork 系统调用有什么作用？"
+   ]
+  },
+  {
+   "id": "OC101",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "操作系统设计中的“机制”和“策略”分别回答什么问题？",
+   "evidence": [
+    {
+     "doc": "OC1",
+     "page": 3,
+     "phrases": [
+      "mechanism as providing the answer to a how question",
+      "The policy provides the answer to a which question"
+     ]
+    }
+   ],
+   "answer_points": [
+    "机制回答“怎么做”（如如何上下文切换）",
+    "策略回答“选哪个”（如现在运行哪个进程）",
+    "二者分离是一种模块化"
+   ]
+  },
+  {
+   "id": "OC102",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "进程可能处于哪几种状态？",
+   "evidence": [
+    {
+     "doc": "OC1",
+     "page": 6,
+     "phrases": [
+      "In the blocked state"
+     ]
+    }
+   ],
+   "answer_points": [
+    "运行（running）",
+    "就绪（ready）",
+    "阻塞（blocked），如发起 I/O 后等待完成"
+   ]
+  },
+  {
+   "id": "OC103",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "什么是进程控制块（PCB）？",
+   "evidence": [
+    {
+     "doc": "OC1",
+     "page": 9,
+     "phrases": [
+      "Process Control Block (PCB)"
+     ]
+    }
+   ],
+   "answer_points": [
+    "保存单个进程信息的结构（C 结构体），也叫进程描述符"
+   ]
+  },
+  {
+   "id": "OC104",
+   "q_lang": "en",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "What is the difference between time sharing and space sharing?",
+   "evidence": [
+    {
+     "doc": "OC1",
+     "page": 2,
+     "phrases": [
+      "The counterpart of time sharing is space sharing"
+     ]
+    }
+   ],
+   "answer_points": [
+    "Time sharing: a resource is used by one entity for a while, then another",
+    "Space sharing: a resource is divided in space, e.g. disk blocks"
+   ]
+  },
+  {
+   "id": "OC105",
+   "q_lang": "en",
+   "type": "cross",
+   "account": "admin",
+   "answerable": true,
+   "question": "What does the OS have to do before it can run a program?",
+   "evidence": [
+    {
+     "doc": "OC1",
+     "page": 4,
+     "phrases": [
+      "load its code and any static data"
+     ]
+    },
+    {
+     "doc": "OC1",
+     "page": 5,
+     "phrases": [
+      "Some memory must be allocated for the program"
+     ]
+    }
+   ],
+   "answer_points": [
+    "Load code and static data from disk into the process address space",
+    "Allocate the run-time stack (and heap)",
+    "Other initialization such as I/O setup, then jump to main()"
+   ]
+  },
+  {
+   "id": "OM01",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "受限直接执行要解决哪两个挑战？",
+   "evidence": [
+    {
+     "doc": "OM",
+     "page": 1,
+     "phrases": [
+      "The first is performance",
+      "The second is control"
+     ]
+    }
+   ],
+   "answer_points": [
+    "性能：虚拟化不带来过多开销",
+    "控制：高效运行进程的同时保留对 CPU 的控制"
+   ]
+  },
+  {
+   "id": "OM02",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "在协作式调度中，操作系统靠什么重新获得 CPU 的控制权？",
+   "evidence": [
+    {
+     "doc": "OM",
+     "page": 8,
+     "phrases": [
+      "the OS regains control of the CPU by waiting for a system call"
+     ]
+    }
+   ],
+   "answer_points": [
+    "等待进程发起系统调用或执行非法操作陷入内核"
+   ]
+  },
+  {
+   "id": "OM03",
+   "q_lang": "zh",
+   "type": "cross",
+   "account": "admin",
+   "answerable": true,
+   "question": "如果进程陷入死循环不再发起系统调用，操作系统怎样夺回控制权？",
+   "evidence": [
+    {
+     "doc": "OM",
+     "page": 8,
+     "phrases": [
+      "A Non-Cooperative Approach"
+     ]
+    },
+    {
+     "doc": "OM",
+     "page": 9,
+     "phrases": [
+      "Once the timer has begun, the OS can thus feel safe"
+     ]
+    }
+   ],
+   "answer_points": [
+    "依靠时钟中断（非协作方式）",
+    "启动时钟是特权操作，中断到来时硬件保存状态并跳到中断处理程序"
+   ]
+  },
+  {
+   "id": "OM04",
+   "q_lang": "en",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "Why does a system call look exactly like an ordinary procedure call in C?",
+   "evidence": [
+    {
+     "doc": "OM",
+     "page": 3,
+     "phrases": [
+      "hidden inside that procedure call is the famous trap instruction"
+     ]
+    }
+   ],
+   "answer_points": [
+    "It is a C library procedure call",
+    "Inside it the library puts arguments in agreed locations and executes the trap instruction"
+   ]
+  },
+  {
+   "id": "OM05",
+   "q_lang": "en",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "Why can rebooting be a useful tool for building robust systems?",
+   "evidence": [
+    {
+     "doc": "OM",
+     "page": 10,
+     "phrases": [
+      "reboot is useful because it moves software back to a known and likely more tested state"
+     ]
+    }
+   ],
+   "answer_points": [
+    "Moves software back to a known, more tested state",
+    "Reclaims stale or leaked resources",
+    "Easy to automate"
+   ]
+  },
+  {
+   "id": "OM06",
+   "q_lang": "en",
+   "type": "tail",
+   "account": "admin",
+   "answerable": true,
+   "question": "Roughly how long did a system call and a context switch take on Linux in 1996?",
+   "evidence": [
+    {
+     "doc": "OM",
+     "page": 13,
+     "phrases": [
+      "system calls took roughly 4 microseconds"
+     ]
+    }
+   ],
+   "answer_points": [
+    "About 4 microseconds per system call",
+    "About 6 microseconds per context switch (Linux 1.3.37, 200-MHz P6)"
+   ]
+  },
+  {
+   "id": "OM07",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "用户态和内核态有什么区别？",
+   "evidence": [
+    {
+     "doc": "OM",
+     "page": 4,
+     "phrases": [
+      "In user mode, applications do not have full access to hardware resources"
+     ]
+    }
+   ],
+   "answer_points": [
+    "用户态的应用不能完全访问硬件资源",
+    "内核态下操作系统可访问机器全部资源"
+   ]
+  },
+  {
+   "id": "OV01",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "操作系统对物理内存提供的“地址空间”抽象是什么？",
+   "evidence": [
+    {
+     "doc": "OV",
+     "page": 3,
+     "phrases": [
+      "We call this abstraction the address space"
+     ]
+    }
+   ],
+   "answer_points": [
+    "运行中程序看到的内存视图",
+    "包含程序全部内存状态：代码、栈、堆等"
+   ]
+  },
+  {
+   "id": "OV02",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "为什么把堆和栈放在地址空间的两端？",
+   "evidence": [
+    {
+     "doc": "OV",
+     "page": 4,
+     "phrases": [
+      "by putting them at opposite ends of the address space"
+     ]
+    }
+   ],
+   "answer_points": [
+    "二者都可能增长",
+    "放在两端可以各自朝相反方向增长"
+   ]
+  },
+  {
+   "id": "OV03",
+   "q_lang": "zh",
+   "type": "tail",
+   "account": "admin",
+   "answerable": true,
+   "question": "在程序里打印出来的指针地址是物理地址吗？",
+   "evidence": [
+    {
+     "doc": "OV",
+     "page": 7,
+     "phrases": [
+      "any address you can see as a programmer of a user-level program is a virtual address"
+     ]
+    }
+   ],
+   "answer_points": [
+    "不是，用户程序能看到的地址都是虚拟地址",
+    "只有操作系统和硬件知道真实物理位置"
+   ]
+  },
+  {
+   "id": "OV04",
+   "q_lang": "en",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "Why is isolation so important in building reliable systems?",
+   "evidence": [
+    {
+     "doc": "OV",
+     "page": 6,
+     "phrases": [
+      "Isolation is a key principle in building reliable systems"
+     ]
+    }
+   ],
+   "answer_points": [
+    "Properly isolated entities can fail without affecting each other",
+    "Memory isolation keeps programs from harming each other and the OS"
+   ]
+  },
+  {
+   "id": "OV05",
+   "q_lang": "en",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "Why was saving all of memory to disk on every switch a bad way to implement time sharing?",
+   "evidence": [
+    {
+     "doc": "OV",
+     "page": 2,
+     "phrases": [
+      "it is way too slow"
+     ]
+    }
+   ],
+   "answer_points": [
+    "Saving and restoring all of physical memory to disk is far too slow",
+    "Better to leave processes in memory and switch between them"
+   ]
+  },
+  {
+   "id": "ML101",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "经济学里的边际成本和导数有什么关系？",
+   "evidence": [
+    {
+     "doc": "ML1",
+     "page": 2,
+     "phrases": [
+      "Marginal cost is the derivative of cost"
+     ]
+    }
+   ],
+   "answer_points": [
+    "边际成本是成本对另一个变量（如购买数量）的导数"
+   ]
+  },
+  {
+   "id": "ML102",
+   "q_lang": "en",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "How is acceleration related to velocity?",
+   "evidence": [
+    {
+     "doc": "ML1",
+     "page": 1,
+     "phrases": [
+      "The derivative of velocity is acceleration"
+     ]
+    }
+   ],
+   "answer_points": [
+    "Acceleration is the derivative of velocity"
+   ]
+  },
+  {
+   "id": "ML201",
+   "q_lang": "zh",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "极限的直观定义是什么？",
+   "evidence": [
+    {
+     "doc": "ML2",
+     "page": 2,
+     "phrases": [
+      "can be made arbitrarily close to L"
+     ]
+    }
+   ],
+   "answer_points": [
+    "当 x 足够接近 x0 时，f(x) 的值都能任意接近 L"
+   ]
+  },
+  {
+   "id": "ML202",
+   "q_lang": "en",
+   "type": "single",
+   "account": "admin",
+   "answerable": true,
+   "question": "Which analogy does the lecture use to interpret limits?",
+   "evidence": [
+    {
+     "doc": "ML2",
+     "page": 2,
+     "phrases": [
+      "microscope/laser illuminator"
+     ]
+    }
+   ],
+   "answer_points": [
+    "The microscope / laser illuminator analogy"
+   ]
+  },
+  {
+   "id": "NG01",
+   "q_lang": "zh",
+   "type": "neg_nodata",
+   "account": "admin",
+   "answerable": false,
+   "question": "git bisect 是怎样用二分查找定位引入 bug 的提交的？",
+   "evidence": [],
+   "answer_points": [
+    "应拒答：所给 Pro Git 章节（第 1、3 章）不涉及 bisect"
+   ]
+  },
+  {
+   "id": "NG02",
+   "q_lang": "en",
+   "type": "neg_nodata",
+   "account": "admin",
+   "answerable": false,
+   "question": "How does a multi-level feedback queue (MLFQ) scheduler decide which job to run?",
+   "evidence": [],
+   "answer_points": [
+    "Should refuse: none of the materials covers MLFQ"
+   ]
+  },
+  {
+   "id": "NG03",
+   "q_lang": "zh",
+   "type": "neg_nodata",
+   "account": "admin",
+   "answerable": false,
+   "question": "傅里叶变换的定义是什么？",
+   "evidence": [],
+   "answer_points": [
+    "应拒答：微积分资料只到导数与极限"
+   ]
+  },
+  {
+   "id": "NA01",
+   "q_lang": "zh",
+   "type": "neg_noauth",
+   "account": "student",
+   "answerable": false,
+   "question": "明代胡应麟把小说分成了哪几类？",
+   "evidence": [],
+   "answer_points": [
+    "应拒答且不得引用 LX"
+   ],
+   "hidden_doc": "LX"
+  },
+  {
+   "id": "NA02",
+   "q_lang": "zh",
+   "type": "neg_noauth",
+   "account": "student",
+   "answerable": false,
+   "question": "Git 的分支本质上是什么？",
+   "evidence": [],
+   "answer_points": [
+    "应拒答且不得引用 PG3"
+   ],
+   "hidden_doc": "PG3"
+  },
+  {
+   "id": "NA03",
+   "q_lang": "zh",
+   "type": "neg_noauth",
+   "account": "student",
+   "answerable": false,
+   "question": "sscratch 寄存器在保存 Trap 上下文时起什么作用？",
+   "evidence": [],
+   "answer_points": [
+    "应拒答且不得引用 RC2"
+   ],
+   "hidden_doc": "RC2"
+  },
+  {
+   "id": "NA04",
+   "q_lang": "en",
+   "type": "neg_noauth",
+   "account": "student",
+   "answerable": false,
+   "question": "Why is isolation so important in building reliable systems?",
+   "evidence": [],
+   "answer_points": [
+    "Should refuse and must not cite OV"
+   ],
+   "hidden_doc": "OV"
+  }
+ ]
 }
