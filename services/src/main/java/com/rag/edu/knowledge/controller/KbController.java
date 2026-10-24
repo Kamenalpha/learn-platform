@@ -1,5 +1,6 @@
 package com.rag.edu.knowledge.controller;
 
+import com.rag.edu.common.BizException;
 import com.rag.edu.common.Result;
 import com.rag.edu.common.UserContext;
 import com.rag.edu.config.RagProperties;
@@ -10,12 +11,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.rag.edu.course.service.CourseAccessService;
 import com.rag.edu.knowledge.service.DocumentService;
 import com.rag.edu.knowledge.service.KbConfigService;
+import com.rag.edu.knowledge.service.rag.RetrievalMode;
 import com.rag.edu.knowledge.service.rag.RetrievalService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -101,12 +104,17 @@ public class KbController {
     /**
      * 检索调试:对一次真实检索做分阶段拆解(关键词分/向量分/融合分/重排分)。
      * 与问答共用 RetrievalService,保证调试所见即线上所得。
+     * 对照实验参数(均可选,不传即与线上一致):
+     * mode = hybrid/vector/keyword 单路对照;courseIds 限定为自己管理的部分课程;full=true 返回分块全文。
      */
     @GetMapping("/debug")
     public Result<List<Map<String, Object>>> debug(@RequestParam String question,
                                                    @RequestParam(required = false) Integer topK,
                                                    @RequestParam(required = false) Double threshold,
-                                                   @RequestParam(required = false) Boolean rerank) {
+                                                   @RequestParam(required = false) Boolean rerank,
+                                                   @RequestParam(required = false) String mode,
+                                                   @RequestParam(required = false) List<Long> courseIds,
+                                                   @RequestParam(defaultValue = "false") boolean full) {
         KbConfig cfg = kbConfigService.get();
         KbConfig debugCfg = new KbConfig(
                 topK == null ? cfg.topK() : topK,
@@ -114,7 +122,19 @@ public class KbController {
                 cfg.chunkSize(), cfg.chunkOverlap(), cfg.promptSuffix(),
                 rerank == null ? cfg.rerankEnabled() : rerank);
         Long userId = UserContext.userId();
-        List<Long> courseIds = courseAccessService.listManagedCourseIds(userId);
-        return Result.ok(retrievalService.debug(question, courseIds, userId, debugCfg));
+        List<Long> scope = resolveDebugScope(courseAccessService.listManagedCourseIds(userId), courseIds);
+        return Result.ok(retrievalService.debug(question, scope, userId, debugCfg,
+                RetrievalMode.parse(mode), full));
+    }
+
+    /** 调试范围:不传则为全部管理课程;传了必须全部属于管理课程,不能借调试接口越权检索。 */
+    static List<Long> resolveDebugScope(List<Long> managed, List<Long> requested) {
+        if (requested == null || requested.isEmpty()) {
+            return managed;
+        }
+        if (managed == null || !new HashSet<>(managed).containsAll(requested)) {
+            throw new BizException(403, "只能调试自己管理的课程");
+        }
+        return List.copyOf(new java.util.LinkedHashSet<>(requested));
     }
 }

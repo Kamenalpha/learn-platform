@@ -60,9 +60,19 @@ public class RetrievalService {
 
     /** 检索入口:双路召回 -> 权限过滤 -> RRF 融合 -> (可选)重排 -> 截断 topK */
     public List<Document> retrieve(String query, List<Long> courseIds, Long userId, KbConfig cfg) {
+        return retrieve(query, courseIds, userId, cfg, RetrievalMode.HYBRID);
+    }
+
+    /**
+     * 指定检索模式的入口。生产调用方一律走四参数版本(HYBRID);
+     * VECTOR/KEYWORD 只关闭对应一路召回,其余阶段与生产完全一致,用于单路对照实验。
+     */
+    public List<Document> retrieve(String query, List<Long> courseIds, Long userId, KbConfig cfg,
+                                   RetrievalMode mode) {
         if (courseIds == null || courseIds.isEmpty()) {
             return List.of();
         }
+        RetrievalMode m = mode == null ? RetrievalMode.HYBRID : mode;
         int topK = cfg.topK() == null ? 5 : cfg.topK();
         double threshold = cfg.similarityThreshold() == null ? 0.5 : cfg.similarityThreshold();
         if (topK < 1 || topK > LEG_LIMIT || !Double.isFinite(threshold) || threshold < 0 || threshold > 1) {
@@ -71,31 +81,35 @@ public class RetrievalService {
         boolean rerank = Boolean.TRUE.equals(cfg.rerankEnabled())
                 && props.getRerankApiKey() != null && !props.getRerankApiKey().isBlank();
 
-        // 1. 向量路(语义,保持原有相似度阈值语义;失败即阻止全库回退)
-        List<Document> vectorHits;
-        try {
-            String expr = "courseId in ['" + courseIds.stream()
-                    .map(String::valueOf).collect(java.util.stream.Collectors.joining("', '")) + "']";
-            vectorHits = vectorStore.similaritySearch(SearchRequest.builder()
-                    .query(query).topK(LEG_LIMIT).similarityThreshold(threshold)
-                    .filterExpression(expr).build());
-        } catch (Exception e) {
-            log.error("限定课程向量检索失败,已阻止全库回退", e);
-            throw new BizException("知识库检索失败,请稍后重试");
-        }
-        if (vectorHits == null) {
-            vectorHits = List.of();
+        // 1. 向量路(语义,保持原有相似度阈值语义;失败即阻止全库回退);KEYWORD 对照模式跳过
+        List<Document> vectorHits = List.of();
+        if (m != RetrievalMode.KEYWORD) {
+            try {
+                String expr = "courseId in ['" + courseIds.stream()
+                        .map(String::valueOf).collect(java.util.stream.Collectors.joining("', '")) + "']";
+                vectorHits = vectorStore.similaritySearch(SearchRequest.builder()
+                        .query(query).topK(LEG_LIMIT).similarityThreshold(threshold)
+                        .filterExpression(expr).build());
+            } catch (Exception e) {
+                log.error("限定课程向量检索失败,已阻止全库回退", e);
+                throw new BizException("知识库检索失败,请稍后重试");
+            }
+            if (vectorHits == null) {
+                vectorHits = List.of();
+            }
         }
 
-        // 2. 关键词路(MySQL ngram;索引缺失时降级为仅向量)
+        // 2. 关键词路(MySQL ngram;索引缺失时降级为仅向量);VECTOR 对照模式跳过
         List<Map<String, Object>> keywordRows = List.of();
-        try {
-            keywordRows = chunkMapper.keywordSearch(query, courseIds, LEG_LIMIT);
-        } catch (Exception e) {
-            log.warn("关键词检索不可用(未建全文索引?),降级为仅向量检索: {}", e.getMessage());
-        }
-        if (keywordRows == null) {
-            keywordRows = List.of();
+        if (m != RetrievalMode.VECTOR) {
+            try {
+                keywordRows = chunkMapper.keywordSearch(query, courseIds, LEG_LIMIT);
+            } catch (Exception e) {
+                log.warn("关键词检索不可用(未建全文索引?),降级为仅向量检索: {}", e.getMessage());
+            }
+            if (keywordRows == null) {
+                keywordRows = List.of();
+            }
         }
 
         // 3. 权限过滤(资料级召回后校验,越权内容不进入后续任何阶段)
@@ -131,8 +145,17 @@ public class RetrievalService {
 
     /** 调试使用同一次生产检索,保留实际Top-K、失败及降级语义。 */
     public List<Map<String, Object>> debug(String query, List<Long> courseIds, Long userId, KbConfig cfg) {
+        return debug(query, courseIds, userId, cfg, RetrievalMode.HYBRID, false);
+    }
+
+    /**
+     * 调试/对照实验入口:可指定检索模式;full=true 时返回分块全文
+     * (实验按原文短语判定证据命中,160 字摘要不够),否则返回摘要。
+     */
+    public List<Map<String, Object>> debug(String query, List<Long> courseIds, Long userId, KbConfig cfg,
+                                           RetrievalMode mode, boolean full) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Document doc : retrieve(query, courseIds, userId, cfg)) {
+        for (Document doc : retrieve(query, courseIds, userId, cfg, mode)) {
             Map<String, Object> meta = doc.getMetadata();
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("rank", out.size() + 1);
@@ -140,7 +163,7 @@ public class RetrievalService {
             row.put("docId", meta.get("docId"));
             row.put("docTitle", meta.get("docTitle"));
             row.put("page", meta.get("page"));
-            row.put("snippet", abbreviate(doc.getText(), 160));
+            row.put("snippet", full ? Objects.toString(doc.getText(), "") : abbreviate(doc.getText(), 160));
             row.put("vectorScore", meta.get("vectorScore"));
             row.put("keywordScore", meta.get("keywordScore"));
             row.put("rrfScore", meta.get("rrfScore"));

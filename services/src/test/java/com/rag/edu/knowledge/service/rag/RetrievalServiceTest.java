@@ -21,6 +21,8 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 class RetrievalServiceTest {
 
@@ -160,6 +162,86 @@ class RetrievalServiceTest {
         when(access.canReadResource(1L, 7L)).thenReturn(true);
         assertEquals(1, service.debug("问题", List.of(10L), 7L,
                 new KbConfig(1, 0.5, null, null, null, false)).size());
+    }
+
+    // ---------- 单路对照模式(只供调试接口做实验,生产入口保持 HYBRID) ----------
+
+    @Test
+    void vectorModeSkipsKeywordLegButKeepsPermissionFilter() {
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(
+                Document.builder().text("可读向量内容")
+                        .metadata(Map.of("docId", 1L, "docTitle", "教材A", "vectorId", "v1")).score(0.9).build(),
+                Document.builder().text("越权向量内容")
+                        .metadata(Map.of("docId", 2L, "docTitle", "他人资料", "vectorId", "v2")).score(0.95).build()));
+        when(access.canReadResource(1L, 7L)).thenReturn(true);
+        when(access.canReadResource(2L, 7L)).thenReturn(false);
+
+        List<Document> hits = service.retrieve("问题", List.of(10L), 7L, CFG, RetrievalMode.VECTOR);
+
+        verify(chunkMapper, never()).keywordSearch(anyString(), anyList(), anyInt());
+        assertEquals(List.of("可读向量内容"), hits.stream().map(Document::getText).toList());
+        assertNull(hits.get(0).getMetadata().get("keywordScore"));
+    }
+
+    @Test
+    void keywordModeSkipsVectorLegEvenWhenVectorStoreIsDown() {
+        // 向量库故障时生产模式会抛异常;关键词单路模式根本不调用向量库,应正常返回
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenThrow(new RuntimeException("chroma down"));
+        when(chunkMapper.keywordSearch(anyString(), anyList(), anyInt())).thenReturn(List.of(
+                keywordRow(1L, 2L, "教材A", 3, "v1", "关键词命中", 5.0),
+                keywordRow(2L, 9L, "他人资料", 1, "v9", "越权关键词命中", 8.0)));
+        when(access.canReadResource(1L, 7L)).thenReturn(true);
+        when(access.canReadResource(2L, 7L)).thenReturn(false);
+
+        List<Document> hits = service.retrieve("问题", List.of(10L), 7L, CFG, RetrievalMode.KEYWORD);
+
+        verify(vectorStore, never()).similaritySearch(any(SearchRequest.class));
+        assertEquals(List.of("关键词命中"), hits.stream().map(Document::getText).toList());
+        assertNull(hits.get(0).getMetadata().get("vectorScore"));
+        assertThrows(BizException.class, () -> service.retrieve("问题", List.of(10L), 7L, CFG));
+    }
+
+    @Test
+    void defaultEntryIsExactlyHybridMode() {
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(
+                Document.builder().text("内容A").metadata(Map.of("docId", 1L, "vectorId", "a")).score(0.9).build(),
+                Document.builder().text("内容B").metadata(Map.of("docId", 1L, "vectorId", "b")).score(0.8).build()));
+        when(chunkMapper.keywordSearch(anyString(), anyList(), anyInt())).thenReturn(List.of(
+                keywordRow(1L, 5L, "教材A", 1, "b", "内容B", 4.0)));
+        when(access.canReadResource(1L, 7L)).thenReturn(true);
+
+        List<Document> byDefault = service.retrieve("问题", List.of(10L), 7L, CFG);
+        List<Document> hybrid = service.retrieve("问题", List.of(10L), 7L, CFG, RetrievalMode.HYBRID);
+        List<Document> nullMode = service.retrieve("问题", List.of(10L), 7L, CFG, null);
+
+        // 内容B 两路都命中,融合后排第一
+        assertEquals(List.of("内容B", "内容A"), byDefault.stream().map(Document::getText).toList());
+        assertEquals(byDefault.stream().map(Document::getScore).toList(), hybrid.stream().map(Document::getScore).toList());
+        assertEquals(byDefault.stream().map(Document::getText).toList(), nullMode.stream().map(Document::getText).toList());
+    }
+
+    @Test
+    void debugFullReturnsWholeChunkTextOtherwiseAbbreviates() {
+        String longText = "长".repeat(400);
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of(
+                Document.builder().text(longText).metadata(Map.of("docId", 1L, "vectorId", "a")).score(0.9).build()));
+        when(access.canReadResource(1L, 7L)).thenReturn(true);
+
+        String full = (String) service.debug("问题", List.of(10L), 7L, CFG, RetrievalMode.VECTOR, true)
+                .get(0).get("snippet");
+        String brief = (String) service.debug("问题", List.of(10L), 7L, CFG).get(0).get("snippet");
+
+        assertEquals(longText, full);
+        assertTrue(brief.length() < longText.length());
+    }
+
+    @Test
+    void retrievalModeParsing() {
+        assertEquals(RetrievalMode.HYBRID, RetrievalMode.parse(null));
+        assertEquals(RetrievalMode.HYBRID, RetrievalMode.parse(" "));
+        assertEquals(RetrievalMode.VECTOR, RetrievalMode.parse("vector"));
+        assertEquals(RetrievalMode.KEYWORD, RetrievalMode.parse(" Keyword "));
+        assertThrows(BizException.class, () -> RetrievalMode.parse("bm25"));
     }
 
     private static Map<String, Object> keywordRow(Long resourceId, Long chunkId, String title,
