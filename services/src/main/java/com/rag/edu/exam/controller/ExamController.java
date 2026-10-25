@@ -5,6 +5,7 @@ import com.rag.edu.common.UserContext;
 import com.rag.edu.exam.dto.QuestionDtos.GenerateReq;
 import com.rag.edu.exam.dto.QuestionDtos.GradeReq;
 import com.rag.edu.exam.service.ExamPracticeService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,7 +23,7 @@ public class ExamController {
     private final ExamPracticeService examPracticeService;
 
     @PostMapping("/generate")
-    public Result<Map<String, Object>> generate(@RequestBody GenerateReq req) {
+    public Result<Map<String, Object>> generate(@Valid @RequestBody GenerateReq req) {
         return Result.ok(examPracticeService.generate(UserContext.userId(), req));
     }
 
@@ -37,7 +38,7 @@ public class ExamController {
     }
 
     @PostMapping("/submit")
-    public Result<Map<String, Object>> submit(@RequestBody GradeReq req) {
+    public Result<Map<String, Object>> submit(@Valid @RequestBody GradeReq req) {
         return Result.ok(examPracticeService.grade(UserContext.userId(), req));
     }
 

@@ -5,6 +5,7 @@ import com.rag.edu.common.UserContext;
 import com.rag.edu.learning.entity.PlanTask;
 import com.rag.edu.learning.entity.StudyPlan;
 import com.rag.edu.learning.service.StudyPlanService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,12 +32,12 @@ public class StudyPlanController {
     }
 
     @PostMapping
-    public Result<StudyPlan> add(@RequestBody StudyPlan plan) {
+    public Result<StudyPlan> add(@Valid @RequestBody StudyPlan plan) {
         return Result.ok(studyPlanService.save(plan, UserContext.userId()));
     }
 
     @PutMapping
-    public Result<StudyPlan> update(@RequestBody StudyPlan plan) {
+    public Result<StudyPlan> update(@Valid @RequestBody StudyPlan plan) {
         return Result.ok(studyPlanService.save(plan, UserContext.userId()));
     }
 
@@ -47,13 +48,13 @@ public class StudyPlanController {
     }
 
     @PostMapping("/{planId}/tasks")
-    public Result<PlanTask> addTask(@PathVariable Long planId, @RequestBody PlanTask task) {
+    public Result<PlanTask> addTask(@PathVariable Long planId, @Valid @RequestBody PlanTask task) {
         task.setPlanId(planId);
         return Result.ok(studyPlanService.addTask(task, UserContext.userId()));
     }
 
     @PutMapping("/tasks")
-    public Result<Void> updateTask(@RequestBody PlanTask task) {
+    public Result<Void> updateTask(@Valid @RequestBody PlanTask task) {
         studyPlanService.updateTask(task, UserContext.userId());
         return Result.ok();
     }

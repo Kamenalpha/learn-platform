@@ -5,6 +5,7 @@ import com.rag.edu.common.UserContext;
 import com.rag.edu.project.dto.ProjectDtos.CreateReq;
 import com.rag.edu.project.entity.ProjectCase;
 import com.rag.edu.project.service.ProjectService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,7 +32,7 @@ public class ProjectController {
     }
 
     @PostMapping
-    public Result<ProjectCase> create(@RequestBody CreateReq req) {
+    public Result<ProjectCase> create(@Valid @RequestBody CreateReq req) {
         return Result.ok(projectService.create(UserContext.userId(), req));
     }
 

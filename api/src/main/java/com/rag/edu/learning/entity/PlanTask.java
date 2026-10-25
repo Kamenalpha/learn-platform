@@ -3,6 +3,8 @@ package com.rag.edu.learning.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.time.LocalDate;
@@ -18,6 +20,7 @@ public class PlanTask {
     @TableId(value = "task_id", type = IdType.AUTO)
     private Long taskId;
 
+    /** addTask 时由路径参数覆写,校验不加必填 */
     private Long planId;
 
     private Long courseId;
@@ -26,6 +29,8 @@ public class PlanTask {
 
     private Long kpId;
 
+    @NotBlank(message = "任务标题不能为空")
+    @Size(max = 200, message = "任务标题不能超过200字")
     private String title;
 
     private LocalDate planDate;

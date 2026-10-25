@@ -1,5 +1,7 @@
 package com.rag.edu.exam.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.util.List;
 
 /**
@@ -9,7 +11,7 @@ public class QuestionDtos {
 
     /** 出题请求:出处/题型/题量/难度 */
     public record GenerateReq(
-            Long courseId,
+            @NotNull(message = "课程不能为空") Long courseId,
             Long resourceId,
             Integer sourceType,   // 0教材块 1用户重点 2样卷
             Integer count,
@@ -41,6 +43,8 @@ public class QuestionDtos {
     }
 
     /** 交卷请求 */
-    public record GradeReq(Long examId, List<GradeItem> answers) {
+    public record GradeReq(
+            @NotNull(message = "试卷不能为空") Long examId,
+            @NotNull(message = "作答不能为空") List<GradeItem> answers) {
     }
 }

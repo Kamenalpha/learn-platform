@@ -8,6 +8,7 @@ import com.rag.edu.community.entity.Answer;
 import com.rag.edu.community.entity.Comment;
 import com.rag.edu.community.entity.Post;
 import com.rag.edu.community.service.CommunityService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -36,7 +37,7 @@ public class CommunityController {
     }
 
     @PostMapping("/posts")
-    public Result<Post> create(@RequestBody CreatReq req) {
+    public Result<Post> create(@Valid @RequestBody CreatReq req) {
         Post post = new Post();
         post.setTitle(req.title());
         post.setContent(req.content());
@@ -53,7 +54,7 @@ public class CommunityController {
     }
 
     @PostMapping("/posts/{postId}/answers")
-    public Result<Answer> addAnswer(@PathVariable Long postId, @RequestBody ReplyReq req) {
+    public Result<Answer> addAnswer(@PathVariable Long postId, @Valid @RequestBody ReplyReq req) {
         return Result.ok(communityService.addAnswer(postId, UserContext.userId(), req.content()));
     }
 
@@ -70,7 +71,7 @@ public class CommunityController {
     }
 
     @PostMapping("/posts/{postId}/comments")
-    public Result<Comment> addComment(@PathVariable Long postId, @RequestBody ReplyReq req) {
+    public Result<Comment> addComment(@PathVariable Long postId, @Valid @RequestBody ReplyReq req) {
         return Result.ok(communityService.addComment(postId, req.answerId(), UserContext.userId(), req.content()));
     }
 
