@@ -4,6 +4,7 @@ import com.rag.edu.common.Result;
 import com.rag.edu.common.UserContext;
 import com.rag.edu.course.entity.Subject;
 import com.rag.edu.course.service.SubjectService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,14 +26,14 @@ public class SubjectController {
     }
 
     @PostMapping
-    public Result<Void> add(@RequestBody Subject subject) {
+    public Result<Void> add(@Valid @RequestBody Subject subject) {
         UserContext.requireAdmin();
         subjectService.save(subject);
         return Result.ok();
     }
 
     @PutMapping
-    public Result<Void> update(@RequestBody Subject subject) {
+    public Result<Void> update(@Valid @RequestBody Subject subject) {
         UserContext.requireAdmin();
         subjectService.save(subject);
         return Result.ok();

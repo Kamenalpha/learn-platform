@@ -4,6 +4,7 @@ import com.rag.edu.common.Result;
 import com.rag.edu.common.UserContext;
 import com.rag.edu.course.entity.KnowledgePoint;
 import com.rag.edu.course.service.KnowledgePointService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,13 +26,13 @@ public class KnowledgePointController {
     }
 
     @PostMapping
-    public Result<Void> add(@RequestBody KnowledgePoint knowledgePoint) {
+    public Result<Void> add(@Valid @RequestBody KnowledgePoint knowledgePoint) {
         knowledgePointService.save(knowledgePoint, UserContext.userId());
         return Result.ok();
     }
 
     @PutMapping
-    public Result<Void> update(@RequestBody KnowledgePoint knowledgePoint) {
+    public Result<Void> update(@Valid @RequestBody KnowledgePoint knowledgePoint) {
         knowledgePointService.save(knowledgePoint, UserContext.userId());
         return Result.ok();
     }

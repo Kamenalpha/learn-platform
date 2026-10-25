@@ -4,6 +4,7 @@ import com.rag.edu.common.Result;
 import com.rag.edu.common.UserContext;
 import com.rag.edu.course.entity.Chapter;
 import com.rag.edu.course.service.ChapterService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,13 +26,13 @@ public class ChapterController {
     }
 
     @PostMapping
-    public Result<Void> add(@RequestBody Chapter chapter) {
+    public Result<Void> add(@Valid @RequestBody Chapter chapter) {
         chapterService.save(chapter, UserContext.userId());
         return Result.ok();
     }
 
     @PutMapping
-    public Result<Void> update(@RequestBody Chapter chapter) {
+    public Result<Void> update(@Valid @RequestBody Chapter chapter) {
         chapterService.save(chapter, UserContext.userId());
         return Result.ok();
     }
