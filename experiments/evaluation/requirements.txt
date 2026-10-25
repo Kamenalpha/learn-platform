@@ -1,0 +1,6 @@
+# 评估脚本依赖 — docs/评估实验/README.md "改题后"流程第 1 步安装
+# 背景: 2026-10-24 体检发现本目录无依赖清单, 新环境缺 pymupdf 时校验器静默回退
+# Poppler/pypdf, 对 rCore 字体映射失真, 产生 22 个"短语找不到"假错。
+pymupdf>=2.0   # check_questions.py PDF 提取首选提取器(缺失回退会失真)
+Pillow>=10     # make_fake_scan.py 生成模拟扫描件
+img2pdf>=0.5   # 同上

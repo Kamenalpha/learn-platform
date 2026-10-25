@@ -40,6 +40,7 @@ PDF 优先使用可用的 `pymupdf`，缺失时依次回退到 PATH 中的 `pdft
 ## 改题后
 
 ```
+pip install -r experiments/evaluation/requirements.txt
 python experiments/evaluation/check_questions.py
 python -m unittest discover -s experiments/evaluation -p "test_*.py"
 ```

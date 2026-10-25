@@ -29,6 +29,21 @@ def norm(s):
 _cache = {}
 
 
+_extractor_logged = False
+
+
+def _log_extractor(name, warning=""):
+    """打印实际命中的 PDF 提取器（整个进程一次），回退时警示失真风险。
+
+    2026-10-24 事故: venv 缺 pymupdf 时静默回退 Poppler/pypdf, rCore 字体
+    映射失真被误判成题集损坏(22 个假错)。回退提取器的失败 ≠ 题集损坏。
+    """
+    global _extractor_logged
+    if not _extractor_logged:
+        print(f"PDF 提取器: {name}{warning}", file=sys.stderr)
+        _extractor_logged = True
+
+
 def pdf_pages(path):
     """优先使用可用的 PyMuPDF，缺失时保留 Poppler / pypdf 回退。
 
@@ -41,15 +56,20 @@ def pdf_pages(path):
         if exc.name != "pymupdf":
             raise
     else:
+        _log_extractor("pymupdf")
         with pymupdf.open(path) as pdf:
             return [page.get_text() for page in pdf]
     import shutil, subprocess
     if shutil.which("pdftotext"):
+        _log_extractor("pdftotext (Poppler 回退)",
+                       "  ← 非首选, rCore 等字体可能失真, 请 pip install pymupdf")
         out = subprocess.run(["pdftotext", "-enc", "UTF-8", str(path), "-"],
                              capture_output=True, check=True).stdout.decode("utf-8", "replace")
         pages = out.split("\f")
         return pages[:-1] if pages and not pages[-1].strip() else pages
     from pypdf import PdfReader
+    _log_extractor("pypdf (回退)",
+                   "  ← 非首选, rCore 等字体可能失真, 请 pip install pymupdf")
     return [p.extract_text() or "" for p in PdfReader(str(path)).pages]
 
 
