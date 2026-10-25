@@ -1,5 +1,8 @@
 package com.rag.edu.knowledge.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
 import java.util.List;
 
 /**
@@ -10,7 +13,7 @@ public class AssistantDtos {
     /** 保存/更新助手(含绑定课程) */
     public record AssistantSaveReq(
             Long assistantId,
-            String name,
+            @NotBlank(message = "助手名称不能为空") @Size(max = 100, message = "助手名称不能超过100字") String name,
             String avatar,
             String systemPrompt,
             String model,

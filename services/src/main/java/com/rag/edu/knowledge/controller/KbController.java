@@ -13,6 +13,7 @@ import com.rag.edu.knowledge.service.DocumentService;
 import com.rag.edu.knowledge.service.KbConfigService;
 import com.rag.edu.knowledge.service.rag.RetrievalMode;
 import com.rag.edu.knowledge.service.rag.RetrievalService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -54,7 +55,7 @@ public class KbController {
     }
 
     @PutMapping("/config")
-    public Result<KbConfig> updateConfig(@RequestBody KbConfig config) {
+    public Result<KbConfig> updateConfig(@Valid @RequestBody KbConfig config) {
         kbConfigService.update(config);
         return Result.ok(kbConfigService.get());
     }

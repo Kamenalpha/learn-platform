@@ -5,6 +5,7 @@ import com.rag.edu.common.UserContext;
 import com.rag.edu.knowledge.dto.AssistantDtos.AssistantSaveReq;
 import com.rag.edu.knowledge.dto.AssistantDtos.AssistantVO;
 import com.rag.edu.knowledge.service.AssistantService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,12 +32,12 @@ public class AssistantController {
     }
 
     @PostMapping
-    public Result<AssistantVO> add(@RequestBody AssistantSaveReq req) {
+    public Result<AssistantVO> add(@Valid @RequestBody AssistantSaveReq req) {
         return Result.ok(assistantService.save(req, UserContext.userId()));
     }
 
     @PutMapping
-    public Result<AssistantVO> update(@RequestBody AssistantSaveReq req) {
+    public Result<AssistantVO> update(@Valid @RequestBody AssistantSaveReq req) {
         return Result.ok(assistantService.save(req, UserContext.userId()));
     }
 
