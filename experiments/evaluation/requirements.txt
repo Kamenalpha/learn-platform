@@ -4,3 +4,4 @@
 pymupdf>=2.0   # check_questions.py PDF 提取首选提取器(缺失回退会失真)
 Pillow>=10     # make_fake_scan.py 生成模拟扫描件
 img2pdf>=0.5   # 同上
+PyMySQL>=1.1  # ingest_dataset.py / chunk_token_stats.py 直连 MySQL

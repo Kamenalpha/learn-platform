@@ -21,6 +21,7 @@
 
 ## 实验环境约定
 
+- **一键入库**：后端(8080)与嵌入服务(9100)启动后，`python experiments/evaluation/ingest_dataset.py`（幂等：按题集 documents 建课上传，OCR 资料自动跳过——本机未部署 OCR 服务）。
 - **入库**：每份资料按 `documents.course` 建课程、用 admin 账号上传；课程保持**私有**（不公开、不分享），否则越权负例（`neg_noauth`，用 student 账号提问）不成立。
 - **检索范围**（调试接口的 `courseIds` 参数）：普通题在除 `实验-OCR对照` 以外的全部实验课程中检索，让同学科、异语言的资料互为干扰项（如 rCore 第四章与 OSTEP 地址空间）；`ocr` 题只在 `实验-OCR对照` 中检索。
 - **划分**：留出集 = Pro Git 第 3 章、rCore 第四章、OSTEP 地址空间、MIT 第 2 讲；其余为开发集。调参只看开发集，冻结后再跑留出集。
