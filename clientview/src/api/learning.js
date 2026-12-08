@@ -5,10 +5,8 @@ export const learningApi = {
   listPlans: () => request.get('/plans'),
   planDetail: (id) => request.get(`/plans/${id}`),
   addPlan: (data) => request.post('/plans', data),
-  updatePlan: (data) => request.put('/plans', data),
   deletePlan: (id) => request.delete(`/plans/${id}`),
   addPlanTask: (planId, data) => request.post(`/plans/${planId}/tasks`, data),
-  updatePlanTask: (data) => request.put('/plans/tasks', data),
   togglePlanTask: (taskId) => request.post(`/plans/tasks/${taskId}/toggle`),
   deletePlanTask: (taskId) => request.delete(`/plans/tasks/${taskId}`),
 

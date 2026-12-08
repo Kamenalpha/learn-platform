@@ -24,7 +24,4 @@ public class ChatDtos {
 
     public record AskResp(Long recordId, String answer, List<Source> references, long elapsedMs) {
     }
-
-    public record SessionVO(String sessionId, String lastQuestion, String lastTime, Long msgCount) {
-    }
 }

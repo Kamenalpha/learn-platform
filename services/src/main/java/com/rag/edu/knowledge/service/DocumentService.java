@@ -74,8 +74,6 @@ public class DocumentService {
         res.setFileUrl(storedName);
         res.setFileSize(file.getSize());
         res.setParseStatus(0);
-        res.setVisibility(0);
-        res.setAuditStatus(0);
         resourceMapper.insert(res);
 
         // 同步解析入库(课件一般几十页,耗时数秒;失败不影响记录,可重新解析)
@@ -95,13 +93,12 @@ public class DocumentService {
         if (courseId != null) {
             wrapper.eq(DocResource::getCourseId, courseId);
         }
-        wrapper.and(w -> w.eq(DocResource::getUserId, userId)
-                .or().eq(DocResource::getVisibility, 1)
-                .eq(DocResource::getAuditStatus, 1));
+        // 资料不做公开流转:普通用户只看自己的,管理员可见全部。
+        if (!courseAccessService.isAdmin()) {
+            wrapper.eq(DocResource::getUserId, userId);
+        }
         wrapper.orderByDesc(DocResource::getCreateTime);
-        return resourceMapper.selectList(wrapper).stream()
-                .filter(resource -> courseAccessService.canReadResource(resource.getResourceId(), userId))
-                .toList();
+        return resourceMapper.selectList(wrapper);
     }
 
     public Map<String, Object> detail(Long resourceId, Long userId) {
@@ -133,16 +130,6 @@ public class DocumentService {
     public int reparse(Long resourceId, Long userId) {
         courseAccessService.requireManagedResource(resourceId, userId);
         return ingestService.ingest(resourceId);
-    }
-
-    /** 设置资料可见性(归属者或管理员):公开(1)会(重新)进入审核,通过后游客可见 */
-    public void setVisibility(Long resourceId, Integer visibility, Long userId) {
-        courseAccessService.requireManagedResource(resourceId, userId);
-        if (visibility == null || visibility < 0 || visibility > 2) {
-            throw new BizException("非法的可见性取值");
-        }
-        // 只写用户请求的字段,避免旧资源快照覆盖正在切换的向量代次。
-        resourceMapper.setVisibility(resourceId, visibility);
     }
 
     /** 文件预览/下载 */

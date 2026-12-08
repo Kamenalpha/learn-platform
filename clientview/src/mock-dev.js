@@ -71,31 +71,6 @@ const graph = {
   ]
 }
 
-const examText = `# 第三章 图像增强 · 知识点梳理与练习题
-
-一、知识点梳理
-1. 图像增强分类:空间域方法(直接处理像素)与频率域方法(经傅里叶变换后处理)[1];
-2. 灰度变换:线性/对数/伽马变换,直方图均衡化与直方图规定化 [1][2];
-3. 空间滤波:平滑滤波(均值、中值)与锐化滤波(Laplacian、Sobel)[2];
-4. 自适应增强:CLAHE 分块均衡化与对比度限制 [1]。
-
-二、重点考点
-1. 直方图均衡化的推导与应用(简答/计算,常考);
-2. 中值滤波与均值滤波对椒盐噪声的处理效果对比(简答);
-3. Laplacian 算子锐化的原理(名词解释)。
-
-三、练习题
-1.(名词解释)直方图均衡化:
-   答:通过累积分布函数变换使图像灰度级近似均匀分布、扩展动态范围的增强方法。
-2.(简答)比较均值滤波与中值滤波:
-   答:均值滤波线性平滑、对椒盐噪声效果差且模糊边缘;中值滤波非线性、能有效去除椒盐噪声并较好保护边缘。
-3.(计算)给出一幅 3bit 灰度图像的直方图,求均衡化后的灰度映射表。
-   答:统计各灰度级频数 → 归一化 → 累积分布 → 乘以(L-1)=7 取整映射。
-4.(简答)为什么 CLAHE 能抑制噪声放大?
-   答:对每个子块的累积直方图设置幅度上限,超出部分均匀重分配,避免局部对比度被过度拉伸。
-5.(应用)设计一张暗背景通知照片的增强流程。
-   答:伽马校正提亮 → CLAHE 局部增强 → 轻度中值滤波去噪。`
-
 const kbConfig = { topK: 5, similarityThreshold: 0.5, chunkSize: 500, chunkOverlap: 50, promptSuffix: '' }
 
 const kbStatus = { chromaUrl: 'localhost:8000', collection: 'rag_edu_knowledge', embedBatchSize: 16, chunkSize: 500, chunkOverlap: 50, docTotal: 7, docParsed: 6 }
@@ -419,19 +394,8 @@ async function route(method, url, params, body, headers) {
   }
   if (url === '/public/courses') return courses.filter(c => c.visibility === 1 && c.audit_status === 1).map(c => ({
     courseId: c.course_id, courseName: c.course_name, subjectName: c.subject_name, description: c.description,
-    ownerName: '演示学习者', docCount: docs.filter(d => d.courseId === c.course_id && d.visibility === 1 && d.auditStatus === 1).length
+    ownerName: '演示学习者'
   }))
-  if (/^\/public\/courses\/\d+\/docs$/.test(url)) {
-    const id = Number(url.split('/')[3])
-    if (!courses.some(c => c.course_id === id && c.visibility === 1 && c.audit_status === 1)) throw new Error('课程未公开')
-    return docs.filter(d => d.courseId === id && d.visibility === 1 && d.auditStatus === 1).map(d => ({ ...d, ownerName: '演示学习者' }))
-  }
-  if (/^\/public\/docs\/\d+\/preview$/.test(url)) {
-    const resource = docs.find(d => d.resourceId === Number(url.split('/')[3]) && d.visibility === 1 && d.auditStatus === 1)
-    if (!resource || !courses.some(c => c.course_id === resource.courseId && c.visibility === 1 && c.audit_status === 1)) throw new Error('资料未公开')
-    return { resourceId: resource.resourceId, title: resource.title, ownerName: '演示学习者',
-      content: chunks.filter(c => c.resourceId === resource.resourceId).map(c => c.content).join('\n\n') }
-  }
   if (url === '/docs') return params.courseId ? docs.filter((d) => d.courseId === Number(params.courseId)) : docs
   if (/^\/docs\/\d+\/reparse$/.test(url)) {
     const resource = docs.find(d => d.resourceId === Number(url.split('/')[2]))
@@ -544,7 +508,6 @@ async function route(method, url, params, body, headers) {
     return makePaper(mistake.courseId, 3, 3)
   }
   if (url === '/assist/graph') return graph
-  if (url === '/assist/exam') return examText
   if (url === '/admin/kb/config') return kbConfig
   if (url === '/admin/kb/status') return kbStatus
   if (/^\/admin\/kb\/rebuild\/\d+$/.test(url)) return { total: 7, success: 6, failed: 1 }

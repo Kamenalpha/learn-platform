@@ -453,53 +453,19 @@ test('登录成功replace回原位置，重复点击不重复请求', async () =
   assert.deepEqual(destinations, ['/explore?courseId=1&resourceId=2'])
 })
 
-test('公开课程与资料从query恢复，登录后继续阅读且不再显示登录入口', async () => {
-  const user = Vue.reactive({ token: '' }), destinations = []
-  const app = await setup('src/views/Explore.vue', {
-    publicCourses: async () => [{ courseId: 1, courseName: '公开课程', docCount: 1 }],
-    publicCourseDocs: async () => [{ resourceId: 2, title: '公开教材', chunkCount: 1 }],
-    publicDocPreview: async () => ({ title: '公开教材', content: '真实试读文本', ownerName: '作者' })
-  }, {
-    route: Vue.reactive({ path: '/explore', query: { courseId: '1', resourceId: '2' } }), userStore: user,
-    router: { replace: async () => {}, push: async (to) => destinations.push(to),
-      resolve: (to) => ({ fullPath: to.path + '?' + new URLSearchParams(to.query) }) }
-  })
-  await app.mount()
-  assert.equal(app.state.selected.value.id, 1)
-  assert.equal(app.state.reader.value, true)
-  assert.equal(app.state.currentDoc.value.resourceId, 2)
-  assert.equal(app.state.currentDoc.value.content, '真实试读文本')
-  app.state.login()
-  assert.equal(destinations[0].query.returnTo, '/explore?courseId=1&resourceId=2')
-  user.token = 'token'
-  assert.equal(app.state.loggedIn.value, true)
-  app.dispose()
-})
-
-test('公开资料错误可重试，旧试读响应不覆盖新阅读，空接口不伪造示例', async () => {
-  const old = deferred()
-  const app = await setup('src/views/Explore.vue', {
-    publicCourses: async () => [], publicDocPreview: (id) => id === 1 ? old.promise : Promise.resolve({ content: 'B' })
-  })
-  await app.mount()
-  assert.equal(app.state.courses.value.length, 0)
-  const first = app.state.read({ resourceId: 1, title: 'A' }, false)
-  await app.state.read({ resourceId: 2, title: 'B' }, false)
-  old.resolve({ content: 'A' }); await first
-  assert.equal(app.state.currentDoc.value.content, 'B')
-  app.dispose()
+test('公开课程列表加载失败可重试，空接口不伪造示例', async () => {
   let fail = true
-  const broken = await setup('src/views/Explore.vue', { publicCourses: async () => {
+  const app = await setup('src/views/Explore.vue', { publicCourses: async () => {
     if (fail) throw Error('offline')
     return [{ courseId: 1, courseName: '恢复的课程' }]
   } })
-  await broken.mount()
-  assert(broken.state.listError.value)
-  assert.equal(broken.state.courses.value.length, 0)
-  fail = false; await broken.state.loadCourses()
-  assert.equal(broken.state.listError.value, '')
-  assert.equal(broken.state.courses.value.length, 1)
-  broken.dispose()
+  await app.mount()
+  assert(app.state.listError.value)
+  assert.equal(app.state.courses.value.length, 0)
+  fail = false; await app.state.loadCourses()
+  assert.equal(app.state.listError.value, '')
+  assert.equal(app.state.courses.value.length, 1)
+  app.dispose()
 })
 
 test('知识库按实际课程恢复学科与资料，重解析失败不报成功且可再次重试', async () => {

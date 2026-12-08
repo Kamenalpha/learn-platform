@@ -37,7 +37,7 @@ import java.util.Objects;
 public class GraphService {
 
     private static final String PROMPT = """
-            你是数字媒体技术专业的助教。下面编号列出了某课程的部分知识块文本,
+            你是一位课程助教。下面编号列出了某课程的部分知识块文本,
             请为每个知识块抽取2-4个最重要的知识点关键词(专业术语,2-8个字)。
             只输出 JSON,格式:{"chunks":[{"id":1,"keywords":["词1","词2"]}, ...]},不要输出任何其他内容。
             """;
@@ -75,9 +75,10 @@ public class GraphService {
             }
         }
 
+        // requireManagedCourse 已保证「归属者或管理员」:归属者只看自己的资料,管理员可看该课程全部资料。
         String resourceScope = "SELECT resource_id FROM resource WHERE course_id = " + courseId;
         if (Objects.equals(course.getOwnerId(), userId)) {
-            resourceScope += " AND (user_id = " + userId + " OR visibility = 1 AND audit_status = 1)";
+            resourceScope += " AND user_id = " + userId;
         }
         List<DocChunk> chunks = chunkMapper.selectList(
                 new LambdaQueryWrapper<DocChunk>()

@@ -119,13 +119,11 @@ public class ExamPracticeService {
                 || (req.qtypes() != null && req.qtypes().stream().anyMatch(t -> t == null || t < 0 || t > 4))) {
             throw new BizException("出题出处、题型或难度不合法");
         }
-        if (sourceType != 1) {
-            courseAccessService.requireManagedCourse(req.courseId(), userId);
-            if (req.resourceId() != null) {
-                DocResource resource = courseAccessService.requireManagedResource(req.resourceId(), userId);
-                if (!Objects.equals(resource.getCourseId(), req.courseId())) {
-                    throw new BizException("资料不属于所选课程");
-                }
+        courseAccessService.requireManagedCourse(req.courseId(), userId);
+        if (req.resourceId() != null) {
+            DocResource resource = courseAccessService.requireManagedResource(req.resourceId(), userId);
+            if (!Objects.equals(resource.getCourseId(), req.courseId())) {
+                throw new BizException("资料不属于所选课程");
             }
         }
         String material = gatherMaterial(userId, req);
@@ -684,19 +682,13 @@ public class ExamPracticeService {
     }
 
     private String gatherMaterial(Long userId, GenerateReq req) {
-        int sourceType = req.sourceType() == null ? 0 : req.sourceType();
         StringBuilder sb = new StringBuilder();
-        if (sourceType == 1) {
-            List<String> kps = sourceMapper.userKeypoints(userId, 30);
-            kps.forEach(k -> sb.append(k).append('\n'));
-        } else {
-            List<Map<String, Object>> chunks = sourceMapper.courseChunks(
-                    userId, req.courseId(), req.resourceId(), 100);
-            for (Map<String, Object> c : chunks) {
-                Object content = c.get("content");
-                if (content != null) {
-                    sb.append(content).append('\n');
-                }
+        List<Map<String, Object>> chunks = sourceMapper.courseChunks(
+                userId, req.courseId(), req.resourceId(), 100);
+        for (Map<String, Object> c : chunks) {
+            Object content = c.get("content");
+            if (content != null) {
+                sb.append(content).append('\n');
             }
         }
         String s = sb.toString();

@@ -47,14 +47,5 @@ public class DocResource {
     /** 当前可检索的向量代次;NULL兼容升级前的向量。 */
     private String vectorGeneration;
 
-    /** 是否扫描件(需OCR):0否 1是 */
-    private Integer isScanned;
-
-    /** 可见性:0私有 1公开(审核) 2分享 */
-    private Integer visibility;
-
-    /** 审核状态:0待审 1通过 2驳回 */
-    private Integer auditStatus;
-
     private LocalDateTime createTime;
 }

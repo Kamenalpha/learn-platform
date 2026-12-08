@@ -26,10 +26,6 @@ public class SysUser {
     /** 头像URL */
     private String avatar;
 
-    private String email;
-
-    private String phone;
-
     /** 角色:0用户(学习者) 1管理员 */
     private Integer role;
 

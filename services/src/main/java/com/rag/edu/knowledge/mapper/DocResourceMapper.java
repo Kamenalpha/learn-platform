@@ -22,9 +22,6 @@ public interface DocResourceMapper extends BaseMapper<DocResource> {
     @Update("UPDATE resource SET parse_status = #{status}, fail_reason = #{reason} WHERE resource_id = #{resourceId}")
     int markIngestFailed(@Param("resourceId") Long resourceId, @Param("status") int status, @Param("reason") String reason);
 
-    @Update("UPDATE resource SET visibility = #{visibility}, audit_status = 0 WHERE resource_id = #{resourceId}")
-    int setVisibility(@Param("resourceId") Long resourceId, @Param("visibility") int visibility);
-
     /** 各课程资料数量统计 */
     @Select("""
             SELECT c.course_name AS name, COUNT(r.resource_id) AS value

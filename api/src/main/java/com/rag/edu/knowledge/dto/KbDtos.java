@@ -1,7 +1,5 @@
 package com.rag.edu.knowledge.dto;
 
-import jakarta.validation.constraints.NotNull;
-
 import java.util.List;
 
 /**
@@ -22,9 +20,5 @@ public class KbDtos {
     }
 
     public record GraphEdge(String source, String target, int weight) {
-    }
-
-    /** 考点生成请求 */
-    public record ExamReq(@NotNull(message = "课程不能为空") Long courseId, String chapter) {
     }
 }

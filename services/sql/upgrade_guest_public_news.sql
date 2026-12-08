@@ -24,5 +24,5 @@ CREATE TABLE IF NOT EXISTS knowledge_news (
   KEY idx_fetched_at (fetched_at)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '每日知识资讯(自动抓取,标注来源,如若侵权可联系删除)';
 
--- 说明:公开课程复用 course.visibility = 1(公开)与 resource.visibility = 1,
--- 无需新增列;游客通过 /api/public/** 只读访问,登录后才可使用个人知识库等个性化功能。
+-- 说明:公开课程复用 course.visibility = 1 且 course.audit_status = 1,
+-- 无需新增列;游客通过 /api/public/courses 只读浏览课程元信息,登录后才可使用个人知识库等个性化功能。

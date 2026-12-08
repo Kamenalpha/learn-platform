@@ -449,13 +449,13 @@ const visTag = (c) => {
   if (Number(c?.visibility) === 1) {
     return Number(c?.audit_status) === 1 ? 'success' : Number(c?.audit_status) === 2 ? 'danger' : 'warning'
   }
-  return { 0: 'info', 2: 'warning' }[c?.visibility] ?? 'info'
+  return 'info'
 }
 const visText = (c) => {
   if (Number(c?.visibility) === 1) {
     return Number(c?.audit_status) === 1 ? '公开' : Number(c?.audit_status) === 2 ? '未通过' : '待审核'
   }
-  return { 0: '私有', 2: '分享' }[c?.visibility] ?? '未知'
+  return '私有'
 }
 
 // 课程公开申请:归属者或管理员可发起,审核通过后游客可见

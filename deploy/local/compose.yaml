@@ -20,7 +20,7 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
       # 首次启动(空数据卷)按文件名字母序执行 services/sql/*.sql:
-      # init.sql(旧版遗留,会多建一个不用的 rag_edu 库) → init_learning.sql(learn_platform 35 张表) → upgrade_*.sql(增量)
+      # init_learning.sql(learn_platform 29 张表) → upgrade_*.sql(增量,均幂等)
       # services/sql/demo/ 下的脚本不会被自动执行(子目录被入口脚本忽略),见 README「答辩演示数据准备」
       - ./services/sql:/docker-entrypoint-initdb.d:ro
     healthcheck:

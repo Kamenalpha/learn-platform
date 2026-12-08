@@ -38,8 +38,5 @@ public class PlanTask {
     /** 是否完成:0否 1是 */
     private Integer done;
 
-    /** 是否提醒:0否 1是 */
-    private Integer reminder;
-
     private LocalDateTime createTime;
 }

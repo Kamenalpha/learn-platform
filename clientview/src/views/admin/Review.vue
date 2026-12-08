@@ -2,7 +2,7 @@
   <div class="page-card">
     <div class="audit-head">
       <span class="audit-title">内容审核</span>
-      <span class="audit-tip">用户申请公开的课程与教材、社区发帖均经审核:公开内容通过后游客可见;社区帖通过后对他人可见,驳回则不展示。</span>
+      <span class="audit-tip">用户申请公开的课程、社区发帖均经审核:公开课程通过后游客可见;社区帖通过后对他人可见,驳回则不展示。</span>
     </div>
 
     <el-tabs v-model="tab">
@@ -24,33 +24,6 @@
             <template #default="{ row }">
               <el-button size="small" type="success" plain @click="decide('course', row, 'approve')">通过</el-button>
               <el-button size="small" type="danger" plain @click="decide('course', row, 'reject')">驳回</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-tab-pane>
-
-      <el-tab-pane :label="`公开教材申请 (${resources.length})`" name="resource">
-        <el-table :data="resources" v-loading="loading" stripe>
-          <el-table-column prop="title" label="教材标题" min-width="200" show-overflow-tooltip />
-          <el-table-column prop="courseName" label="所属课程" min-width="160" />
-          <el-table-column label="类型" width="90">
-            <template #default="{ row }">
-              <el-tag size="small" effect="plain">{{ (row.fileType || '').toUpperCase() }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="ownerName" label="上传人" width="120" />
-          <el-table-column label="状态" width="100">
-            <template #default="{ row }">
-              <el-tag :type="statusTag(row.auditStatus)" size="small">{{ statusText(row.auditStatus) }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="申请时间" width="170">
-            <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
-          </el-table-column>
-          <el-table-column label="操作" width="200">
-            <template #default="{ row }">
-              <el-button size="small" type="success" plain @click="decide('resource', row, 'approve')">通过</el-button>
-              <el-button size="small" type="danger" plain @click="decide('resource', row, 'reject')">驳回</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -92,7 +65,6 @@ import { api } from '../../api'
 
 const tab = ref('course')
 const courses = ref([])
-const resources = ref([])
 const posts = ref([])
 const loading = ref(false)
 
@@ -101,7 +73,6 @@ const load = async () => {
   try {
     const data = await api.auditPending()
     courses.value = data?.courses || []
-    resources.value = data?.resources || []
     posts.value = data?.posts || []
   } finally {
     loading.value = false
@@ -115,8 +86,6 @@ const decide = (type, row, action) => {
     .then(async () => {
       if (type === 'course') {
         await api.auditCourse(row.courseId, action)
-      } else if (type === 'resource') {
-        await api.auditResource(row.resourceId, action)
       } else {
         await api.auditPost(row.postId, action)
       }

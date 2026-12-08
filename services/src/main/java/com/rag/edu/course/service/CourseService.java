@@ -33,6 +33,9 @@ public class CourseService {
         if (course.getVisibility() == null) {
             course.setVisibility(db == null ? 0 : db.getVisibility());
         }
+        if (course.getVisibility() != 0 && course.getVisibility() != 1) {
+            throw new BizException("课程可见性仅支持私有(0)或公开(1)");
+        }
         // 审核状态由服务端裁定,不信任前端传值:公开 = (重新)提交审核(0);
         // 已通过审核且公开状态未改动的课程维持通过(1)
         boolean keepApproved = db != null

@@ -6,10 +6,8 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.rag.edu.common.BizException;
 import com.rag.edu.common.Result;
 import com.rag.edu.course.entity.Course;
-import com.rag.edu.knowledge.entity.DocResource;
 import com.rag.edu.community.entity.Post;
 import com.rag.edu.course.mapper.CourseMapper;
-import com.rag.edu.knowledge.mapper.DocResourceMapper;
 import com.rag.edu.community.mapper.PostMapper;
 import com.rag.edu.course.mapper.SubjectMapper;
 import com.rag.edu.system.mapper.SysUserMapper;
@@ -32,19 +30,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 审核模块测试:课程/教材/社区帖三类审核决定,含非法动作拒绝与待审列表.
+ * 审核模块测试:课程/社区帖两类审核决定,含非法动作拒绝与待审列表.
  */
 class AdminAuditControllerTest {
 
     private final CourseMapper courseMapper = mock(CourseMapper.class);
-    private final DocResourceMapper resourceMapper = mock(DocResourceMapper.class);
     private final PostMapper postMapper = mock(PostMapper.class);
     private final AdminAuditController controller = new AdminAuditController(
-            courseMapper, resourceMapper, mock(SubjectMapper.class), mock(SysUserMapper.class), postMapper);
+            courseMapper, mock(SubjectMapper.class), mock(SysUserMapper.class), postMapper);
 
     @BeforeAll
     static void initTableInfo() {
-        for (Class<?> type : List.of(Course.class, DocResource.class, Post.class)) {
+        for (Class<?> type : List.of(Course.class, Post.class)) {
             TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), type);
         }
     }
@@ -80,29 +77,9 @@ class AdminAuditControllerTest {
     }
 
     @Test
-    void decideResourceInvalidActionThrows() {
-        assertThrows(BizException.class, () -> controller.decideResource(20L, "delete"));
-        verify(resourceMapper, never()).update(any(), any());
-    }
-
-    @Test
-    void resourceAuditCannotOverwriteGenerationOrParseFields() {
-        when(resourceMapper.update(isNull(), any())).thenReturn(1);
-
-        controller.decideResource(20L, "approve");
-
-        ArgumentCaptor<LambdaUpdateWrapper<DocResource>> update = ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
-        verify(resourceMapper).update(isNull(), update.capture());
-        assertAuditOnly(update.getValue(), "resource_id", 20L, 1);
-        assertTrue(update.getValue().getSqlSegment().contains("visibility"));
-        verify(resourceMapper, never()).selectById(any());
-        verify(resourceMapper, never()).updateById(any(DocResource.class));
-    }
-
-    @Test
-    void resourceWithdrawnFromPublicApplicationCannotBeApproved() {
-        BizException denied = assertThrows(BizException.class, () -> controller.decideResource(20L, "approve"));
-        assertEquals(404, denied.getCode());
+    void decideCourseInvalidActionThrows() {
+        assertThrows(BizException.class, () -> controller.decideCourse(10L, "delete"));
+        verify(courseMapper, never()).update(any(), any());
     }
 
     @Test

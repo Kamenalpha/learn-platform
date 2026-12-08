@@ -72,41 +72,27 @@ class CourseAccessServiceTest {
     }
 
     @Test
-    void publicResourceAlsoRequiresPublicApprovedCourse() {
-        DocResource resource = resource(20L, 1L, 10L, 1, 1);
+    void resourceIsLimitedToOwnerAndAdministrator() {
+        DocResource resource = resource(20L, 1L, 10L);
         when(resourceMapper.selectById(20L)).thenReturn(resource);
-        when(courseMapper.selectById(10L)).thenReturn(course(10L, 1L, 0, 0));
-        assertThrows(BizException.class, () -> access.requireReadableResource(20L, 2L));
 
-        when(courseMapper.selectById(10L)).thenReturn(course(10L, 1L, 1, 1));
-        assertEquals(resource, access.requireReadableResource(20L, 2L));
+        assertEquals(resource, access.requireReadableResource(20L, 1L));
+        BizException denied = assertThrows(BizException.class,
+                () -> access.requireReadableResource(20L, 2L));
+        assertEquals(403, denied.getCode());
     }
 
     @Test
     void administratorCanManageForeignData() {
         Course course = course(10L, 1L, 0, 0);
-        DocResource resource = resource(20L, 1L, 10L, 0, 0);
+        DocResource resource = resource(20L, 1L, 10L);
         when(courseMapper.selectById(10L)).thenReturn(course);
         when(resourceMapper.selectById(20L)).thenReturn(resource);
         UserContext.set(new LoginUser(99L, "admin", 1));
 
         assertDoesNotThrow(() -> access.requireManagedCourse(10L, 99L));
         assertDoesNotThrow(() -> access.requireManagedResource(20L, 99L));
-    }
-
-    @Test
-    void publicPreviewIgnoresAdminIdentityAndRequiresBothApprovals() {
-        UserContext.set(new LoginUser(99L, "admin", 1));
-        DocResource resource = resource(20L, 1L, 10L, 0, 0);
-        when(resourceMapper.selectById(20L)).thenReturn(resource);
-        when(courseMapper.selectById(10L)).thenReturn(course(10L, 1L, 1, 1));
-        assertThrows(BizException.class, () -> access.requirePublicResource(20L));
-        resource.setVisibility(1);
-        resource.setAuditStatus(1);
-        when(courseMapper.selectById(10L)).thenReturn(course(10L, 1L, 1, 0));
-        assertThrows(BizException.class, () -> access.requirePublicResource(20L));
-        when(courseMapper.selectById(10L)).thenReturn(course(10L, 1L, 1, 1));
-        assertEquals(resource, access.requirePublicResource(20L));
+        assertDoesNotThrow(() -> access.requireReadableResource(20L, 99L));
     }
 
     @Test
@@ -152,14 +138,11 @@ class CourseAccessServiceTest {
         return course;
     }
 
-    private static DocResource resource(Long id, Long userId, Long courseId,
-                                        int visibility, int auditStatus) {
+    private static DocResource resource(Long id, Long userId, Long courseId) {
         DocResource resource = new DocResource();
         resource.setResourceId(id);
         resource.setUserId(userId);
         resource.setCourseId(courseId);
-        resource.setVisibility(visibility);
-        resource.setAuditStatus(auditStatus);
         return resource;
     }
 }

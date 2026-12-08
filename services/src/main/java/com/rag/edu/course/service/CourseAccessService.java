@@ -55,22 +55,10 @@ public class CourseAccessService {
                 .stream().map(Course::getCourseId).toList();
     }
 
+    /** 资料不做公开流转:仅归属者与管理员可读。 */
     public DocResource requireReadableResource(Long resourceId, Long userId) {
         DocResource resource = requireResource(resourceId);
-        if (isAdmin() || userId != null && userId.equals(resource.getUserId())) {
-            return resource;
-        }
-        return requirePublicResource(resource);
-    }
-
-    /** 游客试读始终只认公开审核状态,不使用当前线程的登录身份。 */
-    public DocResource requirePublicResource(Long resourceId) {
-        return requirePublicResource(requireResource(resourceId));
-    }
-
-    private DocResource requirePublicResource(DocResource resource) {
-        Course course = courseMapper.selectById(resource.getCourseId());
-        if (!isPublic(resource) || course == null || !isPublic(course)) {
+        if (!isAdmin() && (userId == null || !userId.equals(resource.getUserId()))) {
             throw new BizException(403, "无权访问该资料");
         }
         return resource;
@@ -91,6 +79,11 @@ public class CourseAccessService {
         } catch (BizException e) {
             return false;
         }
+    }
+
+    public boolean isAdmin() {
+        LoginUser user = UserContext.get();
+        return user != null && Integer.valueOf(1).equals(user.getRole());
     }
 
     private Course requireCourse(Long courseId) {
@@ -116,15 +109,5 @@ public class CourseAccessService {
     private static boolean isPublic(Course course) {
         return Integer.valueOf(1).equals(course.getVisibility())
                 && Integer.valueOf(1).equals(course.getAuditStatus());
-    }
-
-    private static boolean isPublic(DocResource resource) {
-        return Integer.valueOf(1).equals(resource.getVisibility())
-                && Integer.valueOf(1).equals(resource.getAuditStatus());
-    }
-
-    private static boolean isAdmin() {
-        LoginUser user = UserContext.get();
-        return user != null && Integer.valueOf(1).equals(user.getRole());
     }
 }

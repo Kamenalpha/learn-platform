@@ -396,10 +396,6 @@ public class RetrievalService {
         }
     }
 
-    private static double round3(double v) {
-        return Math.round(v * 1000) / 1000.0;
-    }
-
     private static String abbreviate(String s, int max) {
         if (s == null) {
             return "";
